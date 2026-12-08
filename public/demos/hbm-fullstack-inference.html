@@ -1,0 +1,550 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>从单个 Token 到智算中心：HBM 原理与大模型推理全栈架构交互图解</title>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --card: #1e293b;
+      --card2: #0f172a;
+      --fg: #f8fafc;
+      --muted: #94a3b8;
+      --border: #334155;
+      --primary: #3b82f6;
+      --emerald: #10b981;
+      --amber: #f59e0b;
+      --rose: #f43f5e;
+      --purple: #8b5cf6;
+      --cyan: #06b6d4;
+    }
+    @media (prefers-color-scheme: light) {
+      :root {
+        --bg: #f8fafc;
+        --card: #ffffff;
+        --card2: #f1f5f9;
+        --fg: #0f172a;
+        --muted: #475569;
+        --border: #cbd5e1;
+        --primary: #2563eb;
+      }
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "PingFang SC", "Microsoft YaHei", sans-serif;
+      background: var(--bg);
+      color: var(--fg);
+      padding: 16px;
+      line-height: 1.6;
+    }
+    .container {
+      max-width: 1140px;
+      margin: 0 auto;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 20px;
+      box-shadow: 0 8px 28px rgba(0,0,0,0.2);
+    }
+    .tldr {
+      background: rgba(59, 130, 246, 0.1);
+      border-left: 4px solid var(--primary);
+      padding: 12px 16px;
+      border-radius: 8px;
+      margin-bottom: 18px;
+      font-size: 13.5px;
+    }
+    .tldr strong { color: var(--primary); }
+    .tldr ol { padding-left: 18px; margin-top: 6px; }
+    .header {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 14px;
+      margin-bottom: 16px;
+    }
+    .header h1 { font-size: 18px; font-weight: 700; }
+    .header p { font-size: 12.5px; color: var(--muted); }
+    .tabs {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      background: var(--card2);
+      padding: 4px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+    }
+    .tab-btn {
+      border: none;
+      background: transparent;
+      color: var(--muted);
+      font-size: 12.5px;
+      font-weight: 600;
+      padding: 7px 14px;
+      border-radius: 6px;
+      cursor: pointer;
+    }
+    .tab-btn.active {
+      background: var(--primary);
+      color: #fff;
+    }
+    .panel { display: none; }
+    .panel.active { display: block; }
+    .step-controls {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 14px;
+      flex-wrap: wrap;
+    }
+    .btn {
+      background: var(--primary);
+      color: #fff;
+      border: none;
+      padding: 7px 14px;
+      border-radius: 6px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .btn.secondary {
+      background: var(--card2);
+      color: var(--fg);
+      border: 1px solid var(--border);
+    }
+    .pyramid {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      margin: 14px 0;
+    }
+    .layer-box {
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px 16px;
+      background: var(--card2);
+      transition: all 0.25s;
+      cursor: pointer;
+      position: relative;
+    }
+    .layer-box.active-step {
+      border: 2px solid var(--primary);
+      box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.22);
+    }
+    .layer-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+      font-weight: 700;
+      font-size: 14px;
+    }
+    .badge {
+      font-size: 11.5px;
+      padding: 2px 8px;
+      border-radius: 99px;
+      font-weight: 600;
+    }
+    .b-cyan { background: rgba(6,182,212,0.18); color: var(--cyan); }
+    .b-emerald { background: rgba(16,185,129,0.18); color: var(--emerald); }
+    .b-amber { background: rgba(245,158,11,0.18); color: var(--amber); }
+    .b-purple { background: rgba(139,92,246,0.18); color: var(--purple); }
+    .b-rose { background: rgba(244,63,94,0.18); color: var(--rose); }
+    .bar-wrap {
+      height: 8px;
+      background: rgba(148,163,184,0.18);
+      border-radius: 4px;
+      margin: 8px 0;
+      overflow: hidden;
+    }
+    .bar-fill { height: 100%; border-radius: 4px; }
+    .detail-card {
+      margin-top: 14px;
+      padding: 16px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--card2);
+      font-size: 13.5px;
+    }
+    .grid-2 {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+      gap: 14px;
+      margin-top: 12px;
+    }
+    .box {
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 14px;
+      background: var(--card2);
+    }
+    .box h3 { font-size: 14px; margin-bottom: 8px; }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 12.5px;
+      margin-top: 10px;
+    }
+    th, td {
+      border: 1px solid var(--border);
+      padding: 8px 10px;
+      text-align: left;
+    }
+    th { background: var(--card2); font-weight: 700; }
+    .slider-row {
+      margin: 10px 0;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      font-size: 13px;
+    }
+    select, input[type="range"] {
+      width: 100%;
+      padding: 6px;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+      background: var(--card);
+      color: var(--fg);
+    }
+    .metric-big {
+      font-size: 22px;
+      font-weight: 800;
+      color: var(--emerald);
+    }
+    pre {
+      background: rgba(15, 23, 42, 0.65);
+      color: #e2e8f0;
+      padding: 12px;
+      border-radius: 8px;
+      overflow-x: auto;
+      font-size: 12px;
+      line-height: 1.45;
+      margin-top: 8px;
+    }
+  </style>
+
+  <style id="blog-back-nav-style">
+    .blog-back-nav {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 8px 16px;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      font-size: 12px;
+      background: rgba(15, 23, 42, 0.92);
+      color: #cbd5e1;
+      border-bottom: 1px solid rgba(148, 163, 184, 0.18);
+      position: sticky;
+      top: 0;
+      z-index: 9999;
+      backdrop-filter: blur(8px);
+    }
+    .blog-back-nav a {
+      color: #e2e8f0;
+      text-decoration: none;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 10px;
+      border-radius: 6px;
+      border: 1px solid rgba(148, 163, 184, 0.25);
+      transition: border-color 0.15s, color 0.15s;
+    }
+    .blog-back-nav a:hover {
+      border-color: #38bdf8;
+      color: #38bdf8;
+    }
+    .blog-back-nav .blog-home-link {
+      border: none;
+      color: #94a3b8;
+      padding: 4px 6px;
+    }
+  </style>
+</head>
+<body>
+<nav class="blog-back-nav" aria-label="返回博客">
+  <a href="/demos/"><span>←</span><span>返回交互图解目录</span></a>
+  <a class="blog-home-link" href="/">远垌的木屋</a>
+</nav>
+
+<div class="container">
+  <div class="tldr">
+    <strong>三句核心结论（先抓主干）</strong>
+    <ol>
+      <li><strong>为什么 HBM 是推理的命门</strong>：Decode 每蹦出 1 个 token 都必须把整座模型权重（如 Qwen3-8B 的 15.1 GB）+ KV Cache 从显存完整搬进计算核一次；<strong>HBM 把显存总线从平面的 512-bit 换成 3D 堆叠的 6144-bit“垂直电梯”</strong>，直接决定了单卡每秒能吐多少 token。</li>
+      <li><strong>为什么算法能“虚拟扩容” HBM</strong>：你在 <code>nano-vllm</code> 做的 <strong>DSpark 投机解码</strong>（读 1 次权重验 8 个位置、平均出 ~3 个 token），本质上就是<strong>在不换硬件的前提下把有效 HBM 带宽放大了 ~2.5 倍</strong>。</li>
+      <li><strong>智算中心为什么长这样</strong>：从芯片内 <code>SRAM (20 TB/s)</code> → 封装内 <code>HBM (3.35~8 TB/s)</code> → 机柜内 <code>Scale-Up NVLink (450 GB/s)</code> → 机房级 <code>Scale-Out RoCE 叶脊网 (12.5~50 GB/s)</code>，<strong>每一层并行技术（算子融合 → 单卡投机 → TP/EP/同机PD → 跨机PD/DP）都是为了不让数据掉进下一层更慢的管道里</strong>。</li>
+    </ol>
+  </div>
+
+  <div class="header">
+    <div>
+      <h1>从单个 Token 到智算中心：HBM × 并行架构 × 网络拓扑全栈交互看板</h1>
+      <p>结合 nano-vLLM 实测数据（Colab G4 单卡 & NTU 集群双卡/跨节点探针）与金融云 Spine-Leaf / RoCE 背景对照</p>
+    </div>
+    <div class="tabs">
+      <button class="tab-btn active" onclick="switchTab(0)">1. 单 Token 七层闯关动画</button>
+      <button class="tab-btn" onclick="switchTab(1)">2. HBM vs GDDR7 物理对比与计算器</button>
+      <button class="tab-btn" onclick="switchTab(2)">3. 芯片到智算中心全景映射表</button>
+    </div>
+  </div>
+
+  <!-- TAB 0: 7-Layer Step-by-Step Animator -->
+  <div class="panel active" id="tab-0">
+    <div class="step-controls">
+      <button class="btn secondary" onclick="prevStep()">◀ 上一层</button>
+      <button class="btn" onclick="nextStep()">下一层 ▶</button>
+      <span id="step-indicator" style="font-size:13px;font-weight:700;color:var(--primary)"></span>
+      <span style="font-size:12px;color:var(--muted)">（也可直接点击下方任意层级卡片切换）</span>
+    </div>
+
+    <div class="pyramid" id="pyramid-list"></div>
+    <div class="detail-card" id="step-detail"></div>
+  </div>
+
+  <!-- TAB 1: HBM vs GDDR7 & Interactive Calculator -->
+  <div class="panel" id="tab-1">
+    <div class="grid-2">
+      <div class="box">
+        <h3>物理结构对比：为什么 GDDR 撞墙，必须上 3D HBM？</h3>
+        <pre>
+【A. GDDR7（如 RTX PRO 6000：平面铺在 PCB 电路板上）】
+  [GDDR7] [GDDR7]      - 显存颗粒围着 GPU 平铺在电路板上
+  [GDDR7] [ GPU ]      - 电路板走线太挤，总位宽最多 384~512 bit
+  [GDDR7] [GDDR7]      - 想提带宽只能猛拉频率 -> 功耗暴涨
+  实测带宽：1.79 TB/s (SOL 实测可达 1.52 TB/s)
+
+【B. HBM3 / HBM3e（如 H100 / H200 / B200：3D 摩天楼 + 硅中介层）】
+       [12层 DRAM 垂直叠]     [12层 DRAM 垂直叠]
+       (TSV 硅穿孔电梯)       (TSV 硅穿孔电梯)
+             ║                     ║
+  ═══════════╩═════════════════════╩═══════════
+   [ 硅中介层 Silicon Interposer (CoWoS 封装) ]
+  ══════════════════════╦══════════════════════
+                    [ GPU 核心 ]
+  - 6~8 颗 HBM 堆叠，每颗 1024-bit -> 总位宽 6144~8192 bit（宽 12~16 倍！）
+  - 频率不用高，靠“超宽车道”拿到 3.35 TB/s (H100) ~ 8.0 TB/s (B200)</pre>
+      </div>
+
+      <div class="box">
+        <h3>交互式推演：显存带宽 × 投机解码如何决定单步耗时</h3>
+        <div class="slider-row">
+          <label><strong>1. 选择 GPU 显存档位：</strong></label>
+          <select id="gpu-select" onchange="updateCalc()">
+            <option value="1790">RTX PRO 6000 Blackwell (GDDR7 · 1,790 GB/s · 本项目主卡)</option>
+            <option value="3350">NVIDIA H100 SXM (HBM3 · 3,350 GB/s)</option>
+            <option value="4800">NVIDIA H200 SXM (HBM3e · 4,800 GB/s)</option>
+            <option value="8000">NVIDIA B200 (HBM3e · 8,000 GB/s)</option>
+            <option value="900">消费级 RTX 4090 (GDDR6X · 1,008 GB/s)</option>
+          </select>
+        </div>
+        <div class="slider-row">
+          <label><strong>2. 并发请求数 C（每条上下文 2048 tokens）：</strong> <span id="c-val">8</span></label>
+          <input type="range" id="c-slider" min="1" max="64" value="8" oninput="updateCalc()" />
+        </div>
+        <div class="slider-row">
+          <label><strong>3. 投机解码每轮平均产出 token 数 (τ)：</strong> <span id="tau-val">3.0 (DSpark k=7)</span></label>
+          <input type="range" id="tau-slider" min="10" max="45" value="30" oninput="updateCalc()" />
+        </div>
+
+        <div id="calc-output" style="margin-top:12px;padding:12px;border-radius:8px;background:var(--card);border:1px solid var(--border);font-size:13px;"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- TAB 2: Full-Stack Architecture Mapping -->
+  <div class="panel" id="tab-2">
+    <div class="box">
+      <h3>从芯片晶体管到万卡智算中心：全栈五级对照表</h3>
+      <table>
+        <thead>
+          <tr>
+            <th>层级</th>
+            <th>硬件载体</th>
+            <th>典型带宽与延迟</th>
+            <th>解决的推理矛盾</th>
+            <th>对应的软件 / 并行手段</th>
+            <th>本项目 (nano-vLLM) 对应实现与实测</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><strong>L0 片上层</strong><br>(On-Chip)</td>
+            <td>寄存器 + SRAM<br>(Shared Memory / L1 / L2)</td>
+            <td><strong>~20,000 GB/s</strong><br>(ns 级，仅几十 MB)</td>
+            <td>防中间结果频繁写回 HBM</td>
+            <td><strong>Operator Fusion（算子融合）</strong><br>FlashAttention、Triton 融合核</td>
+            <td><code>@torch.compile</code> 将 RMSNorm / RoPE 融合成单趟 Triton 内核，36 层仅 <code>0.26 ms</code></td>
+          </tr>
+          <tr>
+            <td><strong>L1 单卡封装层</strong><br>(On-Package)</td>
+            <td><strong>HBM3 / HBM3e</strong><br>或 GDDR7</td>
+            <td><strong>1,790～8,000 GB/s</strong><br>(~0.2 ms 搬 288 MiB)</td>
+            <td>Decode 每步重读 15 GB 权重的显存墙</td>
+            <td><strong>Speculative Decoding（投机解码）</strong><br>量化 (FP8/INT4)、PagedAttention</td>
+            <td>DSpark (<code>k=7</code>) 读一次权重验 8 个位置，<code>C=1</code> 吞吐从 <code>81.5 → 162.3 tok/s (2.0×)</code>；G4 单卡双流 PD 在 <code>C=32</code> 提速 <code>+8.1%</code></td>
+          </tr>
+          <tr>
+            <td><strong>L2 节点内 Scale-Up</strong><br>(Intra-Node)</td>
+            <td><strong>NVLink + NVSwitch</strong><br>或 <strong>PCIe 5.0 Switch (`PIX`)</strong></td>
+            <td>NVLink: <strong>450 GB/s</strong><br>PCIe P2P: <strong>52.8 GB/s</strong><br>*(退回 SHM: 22 GB/s)*</td>
+            <td>单卡 HBM 装不下大模型，或单卡算力+带宽无法同时顾及 Prefill 与 Decode</td>
+            <td><strong>TP（张量并行）</strong>、<strong>EP（专家并行）</strong>、<br><strong>同机双卡 PD 分离</strong></td>
+            <td><code>feat/pd-disagg</code> 双线程 <code>KVCacheTransfer</code>：走 PCIe P2P 异步流搬运 36 层主 KV + 5 层草稿 KV（288 MiB 耗时 <code>5.7 ms</code>，重叠后仅拖慢 D 步 <code>2%~8%</code>）</td>
+          </tr>
+          <tr>
+            <td><strong>L3 机柜间 Scale-Out</strong><br>(Inter-Node RDMA)</td>
+            <td><strong>RoCEv2 / InfiniBand</strong><br>(100G~800G 网卡 + <strong>轨优/叶脊网</strong>)</td>
+            <td>100G RoCE: <strong>12.2 GB/s</strong><br>400G IB/RoCE: <strong>~48 GB/s</strong></td>
+            <td>单机 8 卡装不下超大 MoE（如 DeepSeek-V3 671B），或 msc 配额单机卡数受限</td>
+            <td><strong>跨节点 PD 分离</strong>、<strong>PP（流水线并行）</strong>、<br><strong>Wide-EP</strong>（配合 GPUDirect RDMA）</td>
+            <td>集群 <code>pro6000-5 ↔ pro6000-8</code> 100G RoCE 实测 <code>12.2 GB/s</code>（线速 97%，288 MiB 耗时 <code>24.8 ms</code>），相比 TCP <code>3.7 GB/s (80.9 ms)</code> 快 3.3 倍</td>
+          </tr>
+          <tr>
+            <td><strong>L4 智算中心网关层</strong><br>(Datacenter Pod)</td>
+            <td>全局路由 / 负载均衡<br>(Spine-Leaf + L3GW + Router)</td>
+            <td>千兆/万兆业务网<br>(ms 级)</td>
+            <td>全网成百上千个 P 节点与 D 节点的流量调度、前缀缓存命中与故障隔离</td>
+            <td><strong>DP（注意力数据并行）</strong>、<br>KV 感知路由 (Prefix-Aware Router)、<strong>SLO 弹性配比 (xP:yD)</strong></td>
+            <td>根据负载动态调配 P 卡与 D 卡比例（如长输入场景 <code>3P:1D</code>，长输出场景 <code>1P:3D</code>），守住 <code>TTFT</code> 与 <code>ITL p99</code></td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<script>
+const STEPS = [
+  {
+    title: "第 0 层：GPU 片上 SRAM 与寄存器（计算核的办公桌）",
+    badge: "~20,000 GB/s · 容量 ~几十 MB",
+    badgeClass: "b-cyan",
+    pct: 100,
+    color: "#06b6d4",
+    what: "这是 GPU 每一个 SM（流多处理器）肚子里的贴身高速缓存（Register File + Shared Memory / L1 + L2 Cache）。Tensor Core 算矩阵乘时，数据必须先搬到这里才能点火计算。",
+    why: "带宽高达 20 TB/s，但容量只有几十 MB（连 Qwen3-8B 的 1 层权重都放不下）。如果算完一个碎算子（比如乘个系数）就把结果踢回外面的 HBM 显存，下一个算子再从 HBM 读进来，90% 的时间都浪费在路上。",
+    code: "你在 nano-vllm 里看到的 FlashAttention（把 Q×K^T、Softmax、×V 全锁在 SRAM 里一次算完不落盘）和 @torch.compile 生成的 triton_red_fused（融合 RMSNorm/RoPE），干的全是同一件事：在 L0 办公桌上把活干完，少去 L1 仓库跑腿。"
+  },
+  {
+    title: "第 1 层：HBM 高带宽显存 / GDDR7（贴着计算核建的立体仓库）",
+    badge: "1,790 ~ 8,000 GB/s · 容量 80~192 GB",
+    badgeClass: "b-emerald",
+    pct: 78,
+    color: "#10b981",
+    what: "整座大模型权重（Qwen3-8B 占 15.1 GB）和所有并发请求的 KV Cache 住的地方。HBM 通过 3D 硅穿孔堆叠 + CoWoS 硅中介层，把显存位宽拉到 6144-bit，提供数 TB/s 的吞吐。",
+    why: "Decode 阶段每生成 1 个 token，计算核都得把 15.1 GB 权重从这层仓库完整搬去 L0 一次！算力早就过剩了，快慢完全取决于这扇仓库大门有多宽（即 MBU 模型带宽利用率）。",
+    code: "硬件不够算法凑：① 量化（FP8/INT4）把货物压缩一半；② 我们的 DSpark 投机解码（k=7）每搬一次 15.1 GB 权重同时验证 8 个位置、平均蹦出 ~3 个 token，相当于直接把 RTX PRO 6000 的 1.79 TB/s 显存带宽当成 4.5 TB/s 的 HBM3e 来花！"
+  },
+  {
+    title: "第 2 层：节点内 Scale-Up 高速专网（NVLink / 同交换机 PCIe P2P PIX）",
+    badge: "NVLink 450 GB/s · PCIe P2P 52.8 GB/s",
+    badgeClass: "b-amber",
+    pct: 48,
+    color: "#f59e0b",
+    what: "一台 8 卡服务器内部连接各张 GPU 的专用高速公路。高端卡走 NVSwitch 全互联（单向 450 GB/s），工作站/服务器卡走主板上的 PCIe 5.0 Switch（PIX/PXB，实测 52.8 GB/s）。",
+    why: "当单张卡的 HBM 装不下模型（如 70B/671B），或者单卡既做 Prefill 又做 Decode 导致高达 22.2% 的步数互相卡顿时，必须把工作拆给多张卡（TP 张量并行 / 同机 PD 分离）。",
+    code: "我们在 feat/pd-disagg 里写的 KVCacheTransfer：P 卡（GPU 0）专注算 Prefill，算完通过专门的 transfer_stream + d_transfer_stream 走 PCIe P2P 异步把 288 MiB KV Cache 塞进 D 卡（GPU 1，耗时仅 5.7 ms），D 卡全程跑满 CUDA Graph 零停顿。"
+  },
+  {
+    title: "第 3 层：同节点跨根桥 / 退回 SHM 共享内存（应该避开的减速带）",
+    badge: "NODE/SYS 38~48 GB/s · SHM 20~24 GB/s",
+    badgeClass: "b-rose",
+    pct: 28,
+    color: "#f43f5e",
+    what: "两张卡没插在同一颗 PCIe Switch 下（跨了 CPU 根桥 NODE 或跨了双路 CPU 插槽 SYS），或者落在 QEMU 虚拟机上被掐断 P2P，被迫绕道 CPU 主机内存（/dev/shm）转手两跳。",
+    why: "一旦退回 SHM，数据要先从 GPU 0 拷到 CPU 内存条，再从 CPU 内存条拷进 GPU 1，带宽从 52.8 GB/s 直接腰斩到 22 GB/s，小包延迟暴涨 3.5 倍（15 µs -> 54 µs）。",
+    code: "这就是为什么我们在 Slurm 脚本里写死两条铁律：① --exclude=gpu-pro6000-[1-4,11,13,14] 排除所有虚拟机节点；② export NCCL_P2P_LEVEL=SYS 允许跨 CPU 根桥继续走硬件 P2P，绝不退回 SHM。"
+  },
+  {
+    title: "第 4 层：机柜间 Scale-Out RDMA 计算网（RoCEv2 / InfiniBand 轨优叶脊网）",
+    badge: "100G RoCE 实测 12.2 GB/s (400G 可达 48 GB/s)",
+    badgeClass: "b-purple",
+    pct: 16,
+    color: "#8b5cf6",
+    what: "跨服务器、跨机柜的无损高速网络。每台 GPU 服务器配 1~8 张 RDMA 智能网卡（如集群上的 mlx5_0），通过 Rail-Optimized（轨道优化）+ Spine-Leaf 叶脊交换机互联。",
+    why: "单机最多插 8~10 张卡；到了千卡智算中心，跨机器搬运 KV Cache（跨机 PD 分离）或跨机器做 MoE 专家路由（Wide-EP），如果走传统 TCP 内核协议栈只有 3.7 GB/s（搬 288 MiB 要 80.9 ms），走 RoCE RDMA 直接拉满线速 12.2 GB/s（24.8 ms）。",
+    code: "这里正好接上你上一份金融云网络的看家本领：Underlay 跑 Spine-Leaf 等价多路径（ECMP），开启 PFC / ECN / DCQCN 防丢包，让网卡通过 GPUDirect RDMA 直接读写显存。"
+  },
+  {
+    title: "第 5 层：智算中心全局调度与业务接入层（xP:yD 弹性池化）",
+    badge: "全局 Prefix-Aware Router · 动态配比",
+    badgeClass: "b-cyan",
+    pct: 8,
+    color: "#3b82f6",
+    what: "整座智算中心最顶层的流量指挥官（Global Router / Scheduler）。底下管着成百上千个 Prefill 实例池（Compute-heavy）和 Decode 实例池（HBM-bandwidth-heavy）。",
+    why: "真实业务中，Prefill 和 Decode 对硬件的胃口截然相反：Prefill 要算力（FLOPs），Decode 要 HBM 带宽。合在一起买卡必然有一半硬件闲置；拆成两个池子后，甚至可以拿算力卡（如 L40S/PRO 6000）做 P 池、高带宽 HBM 卡（如 H200）做 D 池！",
+    code: "全局路由器做两件事：① Prefix-Aware 路由（把有相同系统提示词的请求派给已经有 Prefix Cache 的 P 节点）；② 按实时负载调整 P 节点与 D 节点的数量比（如 2P:3D），守住全站 TTFT 与 ITL 的 SLO。"
+  }
+];
+
+let currentStep = 0;
+
+function renderPyramid() {
+  const list = document.getElementById("pyramid-list");
+  list.innerHTML = STEPS.map((s, idx) => `
+    <div class="layer-box ${idx === currentStep ? 'active-step' : ''}" onclick="selectStep(${idx})">
+      <div class="layer-head">
+        <span>${s.title}</span>
+        <span class="badge ${s.badgeClass}">${s.badge}</span>
+      </div>
+      <div class="bar-wrap">
+        <div class="bar-fill" style="width:${s.pct}%;background:${s.color}"></div>
+      </div>
+    </div>
+  `).join("");
+
+  const s = STEPS[currentStep];
+  document.getElementById("step-indicator").textContent = `当前层级：${currentStep + 1} / ${STEPS.length}`;
+  document.getElementById("step-detail").innerHTML = `
+    <h3 style="margin-bottom:8px;color:${s.color}">${s.title}</h3>
+    <p style="margin-bottom:8px"><strong>【物理本质】</strong> ${s.what}</p>
+    <p style="margin-bottom:8px"><strong>【为什么重要 / 卡在哪】</strong> ${s.why}</p>
+    <p><strong>【对应到我们的代码与架构】</strong> ${s.code}</p>
+  `;
+}
+
+function selectStep(i) { currentStep = i; renderPyramid(); }
+function prevStep() { currentStep = (currentStep - 1 + STEPS.length) % STEPS.length; renderPyramid(); }
+function nextStep() { currentStep = (currentStep + 1) % STEPS.length; renderPyramid(); }
+
+function switchTab(idx) {
+  document.querySelectorAll(".tab-btn").forEach((b, i) => b.classList.toggle("active", i === idx));
+  document.querySelectorAll(".panel").forEach((p, i) => p.classList.toggle("active", i === idx));
+}
+
+function updateCalc() {
+  const bw = parseFloat(document.getElementById("gpu-select").value); // GB/s
+  const effBw = bw * 0.84; // typical achievable SOL (~84%)
+  const c = parseInt(document.getElementById("c-slider").value, 10);
+  const tau = parseInt(document.getElementById("tau-slider").value, 10) / 10.0;
+
+  document.getElementById("c-val").textContent = c;
+  document.getElementById("tau-val").textContent = tau === 1.0 ? "1.0 (k0 普通解码)" : `${tau.toFixed(1)} (投机解码每轮平均产出)`;
+
+  const weightGB = 15.14; // Qwen3-8B bf16
+  const kvPerReqGB = (2048 * 147456) / 1e9; // ~0.302 GB per 2048-tok request
+  const totalKVGB = c * kvPerReqGB;
+  const draftOverheadMs = tau > 1.0 ? 2.8 : 0.0;
+  const stepMs = ((weightGB + totalKVGB) / effBw) * 1000 + draftOverheadMs;
+  const itlMs = stepMs / tau;
+  const tokPerSec = (c * tau) / (stepMs / 1000);
+  const virtualBwGain = (tau * ((weightGB + totalKVGB) / effBw * 1000) / stepMs).toFixed(2);
+
+  document.getElementById("calc-output").innerHTML = `
+    <div>每步必须从显存读取：<strong>模型权重 ${weightGB.toFixed(1)} GB</strong> + <strong>${c} 条 KV Cache ${totalKVGB.toFixed(2)} GB</strong> = <strong>${(weightGB + totalKVGB).toFixed(2)} GB</strong></div>
+    <div style="margin-top:6px">单轮 GPU 耗时：<strong>${stepMs.toFixed(2)} ms</strong> &nbsp;|&nbsp; 等效每 token 间隔 (ITL)：<strong>${itlMs.toFixed(2)} ms</strong></div>
+    <div style="margin-top:8px">稳态总吞吐：<span class="metric-big">${tokPerSec.toFixed(0)} tok/s</span> &nbsp;（投机解码等效把显存带宽放大了 <strong>${virtualBwGain}×</strong>）</div>
+  `;
+}
+
+renderPyramid();
+updateCalc();
+</script>
+</body>
+</html>

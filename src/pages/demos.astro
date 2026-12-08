@@ -41,6 +41,42 @@ const demos: DemoItem[] = [
 		tags: ["nano-vLLM", "PD Disaggregation", "CUDA Event", "P2P DMA"],
 	},
 	{
+		title: "从单个 Token 到智算中心：HBM 原理与全栈推理架构图解",
+		subtitle: "硬件到集群交互图解",
+		category: "AI 基础设施",
+		href: "/demos/hbm-fullstack-inference.html",
+		summary:
+			"串联 HBM 显存带宽墙、Roofline 拐点、PagedAttention 块表与多机智算集群通信路径，一页看清全栈推理瓶颈。",
+		tags: ["HBM", "Roofline", "KV Cache", "智算中心"],
+	},
+	{
+		title: "PyTorch Profiler 与 Nsight 性能调优实战看板",
+		subtitle: "nano-vLLM 一手案例剖析",
+		category: "性能调优",
+		href: "/demos/pytorch-profiler-nsight.html",
+		summary:
+			"基于真实 Trace 与 Kernel 剖析案例，拆解 CPU Launch Bound、CUDA Graph 捕获边界、算子融合与 HBM 带宽利用率定位方法。",
+		tags: ["PyTorch Profiler", "Nsight", "CUDA Graph", "性能分析"],
+	},
+	{
+		title: "nano-vLLM 架构演进与 SOL 建模看板",
+		subtitle: "Speed-of-Light 量化看板",
+		category: "推理引擎",
+		href: "/demos/nanovllm-sol-evolution.html",
+		summary:
+			"以硬件 Speed-of-Light（SOL）为标尺，梳理 nano-vLLM 从基础循环到投机解码、Prefix Cache 与多卡分离的关键工程取舍。",
+		tags: ["nano-vLLM", "SOL 建模", "架构演进"],
+	},
+	{
+		title: "nano-vLLM 交互源码学习页：控制流、请求状态与 KV 数据流",
+		subtitle: "离线带学 / 速查双模式",
+		category: "源码精读",
+		href: "/demos/nanovllm-source-learning.html",
+		summary:
+			"基于真实源码构建的交互式学习工作台，支持逐步追踪 Scheduler、BlockManager 与 ModelRunner 的状态流转与实现边界。",
+		tags: ["nano-vLLM", "源码精读", "Scheduler", "KV Cache"],
+	},
+	{
 		title: "金融私有云（华为云 Stack 8.5）· 低倾角立体架构分镜",
 		subtitle: "3b1b 风格 2.5D 六层架构图",
 		category: "云基础设施",
@@ -52,7 +88,7 @@ const demos: DemoItem[] = [
 ];
 ---
 
-<MainGridLayout title="交互图解" description="3b1b 风格大模型推理、架构演进与云基础设施交互学习页面">
+<MainGridLayout title="交互图解" description="3b1b 风格大模型推理、性能调优、源码精读与云基础设施交互学习页面">
     <div class="flex w-full rounded-[var(--radius-large)] overflow-hidden relative min-h-32">
         <div class="card-base z-10 px-6 md:px-9 py-6 relative w-full">
             <div class="mb-6">
@@ -60,7 +96,7 @@ const demos: DemoItem[] = [
                     交互图解
                 </h1>
                 <p class="text-sm text-black/60 dark:text-white/60">
-                    收录用于辅助学习的 3b1b 风格 2.5D 架构剖面与动画演示，点击卡片即可全屏交互体验。
+                    收录用于辅助学习的 3b1b 风格 2.5D 架构剖面、性能剖析看板与源码交互工作台，点击卡片即可全屏体验。
                 </p>
             </div>
 

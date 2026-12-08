@@ -1,0 +1,2518 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="color-scheme" content="light dark">
+  <title>PyTorch Profiler 与 Nsight 性能调优实战看板 | nano-vLLM 一手案例</title>
+  <style>
+    @layer base, theme, layout, components, utilities;
+
+    @property --fade-start {
+      syntax: "<length>";
+      inherits: false;
+      initial-value: 0px;
+    }
+
+    @property --fade-end {
+      syntax: "<length>";
+      inherits: false;
+      initial-value: 0px;
+    }
+
+    @layer theme {
+      :root {
+        /* Raw light & dark palette tokens */
+        --bg-light: #f4f6fb;
+        --bg-dark: #0b1120;
+        --surface-light: #ffffff;
+        --surface-dark: #131c31;
+        --surface-2-light: #eef2f9;
+        --surface-2-dark: #1b2742;
+        --surface-3-light: #e2e8f0;
+        --surface-3-dark: #253454;
+        --fg-light: #0f172a;
+        --fg-dark: #f1f5f9;
+        --muted-light: #475569;
+        --muted-dark: #94a3b8;
+        --border-light: #94a3b8;
+        --border-dark: #475569;
+        --border-subtle-light: #cbd5e1;
+        --border-subtle-dark: #2d3e5e;
+
+        --accent-light: #1d4ed8;
+        --accent-dark: #60a5fa;
+        --accent-bg-light: #dbeafe;
+        --accent-bg-dark: #1e3a8a;
+
+        --gemm-light: #047857;
+        --gemm-dark: #34d399;
+        --gemm-bg-light: #d1fae5;
+        --gemm-bg-dark: #064e3b;
+
+        --attn-light: #b45309;
+        --attn-dark: #fbbf24;
+        --attn-bg-light: #fef3c7;
+        --attn-bg-dark: #78350f;
+
+        --sample-light: #6d28d9;
+        --sample-dark: #c084fc;
+        --sample-bg-light: #ede9fe;
+        --sample-bg-dark: #4c1d95;
+
+        --danger-light: #be123c;
+        --danger-dark: #fb7185;
+        --danger-bg-light: #ffe4e6;
+        --danger-bg-dark: #881337;
+
+        --scroll-thumb-light: #64748b;
+        --scroll-thumb-dark: #94a3b8;
+        --scroll-track-light: #e2e8f0;
+        --scroll-track-dark: #131c31;
+
+        /* Baseline fallback before light-dark() */
+        --bg: var(--bg-light);
+        --surface: var(--surface-light);
+        --surface-2: var(--surface-2-light);
+        --surface-3: var(--surface-3-light);
+        --fg: var(--fg-light);
+        --muted: var(--muted-light);
+        --border: var(--border-light);
+        --border-subtle: var(--border-subtle-light);
+        --accent: var(--accent-light);
+        --accent-bg: var(--accent-bg-light);
+        --gemm: var(--gemm-light);
+        --gemm-bg: var(--gemm-bg-light);
+        --attn: var(--attn-light);
+        --attn-bg: var(--attn-bg-light);
+        --sample: var(--sample-light);
+        --sample-bg: var(--sample-bg-light);
+        --danger: var(--danger-light);
+        --danger-bg: var(--danger-bg-light);
+        --scrollbar-thumb: var(--scroll-thumb-light);
+        --scrollbar-track: var(--scroll-track-light);
+
+        @media (prefers-color-scheme: dark) {
+          --bg: var(--bg-dark);
+          --surface: var(--surface-dark);
+          --surface-2: var(--surface-2-dark);
+          --surface-3: var(--surface-3-dark);
+          --fg: var(--fg-dark);
+          --muted: var(--muted-dark);
+          --border: var(--border-dark);
+          --border-subtle: var(--border-subtle-dark);
+          --accent: var(--accent-dark);
+          --accent-bg: var(--accent-bg-dark);
+          --gemm: var(--gemm-dark);
+          --gemm-bg: var(--gemm-bg-dark);
+          --attn: var(--attn-dark);
+          --attn-bg: var(--attn-bg-dark);
+          --sample: var(--sample-dark);
+          --sample-bg: var(--sample-bg-dark);
+          --danger: var(--danger-dark);
+          --danger-bg: var(--danger-bg-dark);
+          --scrollbar-thumb: var(--scroll-thumb-dark);
+          --scrollbar-track: var(--scroll-track-dark);
+        }
+
+        @supports (color: light-dark(white, black)) {
+          --bg: light-dark(var(--bg-light), var(--bg-dark));
+          --surface: light-dark(var(--surface-light), var(--surface-dark));
+          --surface-2: light-dark(var(--surface-2-light), var(--surface-2-dark));
+          --surface-3: light-dark(var(--surface-3-light), var(--surface-3-dark));
+          --fg: light-dark(var(--fg-light), var(--fg-dark));
+          --muted: light-dark(var(--muted-light), var(--muted-dark));
+          --border: light-dark(var(--border-light), var(--border-dark));
+          --border-subtle: light-dark(var(--border-subtle-light), var(--border-subtle-dark));
+          --accent: light-dark(var(--accent-light), var(--accent-dark));
+          --accent-bg: light-dark(var(--accent-bg-light), var(--accent-bg-dark));
+          --gemm: light-dark(var(--gemm-light), var(--gemm-dark));
+          --gemm-bg: light-dark(var(--gemm-bg-light), var(--gemm-bg-dark));
+          --attn: light-dark(var(--attn-light), var(--attn-dark));
+          --attn-bg: light-dark(var(--attn-bg-light), var(--attn-bg-dark));
+          --sample: light-dark(var(--sample-light), var(--sample-dark));
+          --sample-bg: light-dark(var(--sample-bg-light), var(--sample-bg-dark));
+          --danger: light-dark(var(--danger-light), var(--danger-dark));
+          --danger-bg: light-dark(var(--danger-bg-light), var(--danger-bg-dark));
+          --scrollbar-thumb: light-dark(var(--scroll-thumb-light), var(--scroll-thumb-dark));
+          --scrollbar-track: light-dark(var(--scroll-track-light), var(--scroll-track-dark));
+        }
+
+        @media (forced-colors: active) {
+          --bg: Canvas;
+          --surface: Canvas;
+          --surface-2: Canvas;
+          --surface-3: ButtonFace;
+          --fg: CanvasText;
+          --muted: GrayText;
+          --border: ButtonText;
+          --border-subtle: GrayText;
+          --accent: Highlight;
+          --accent-bg: Canvas;
+          --gemm: Highlight;
+          --gemm-bg: Canvas;
+          --attn: Highlight;
+          --attn-bg: Canvas;
+          --sample: Highlight;
+          --sample-bg: Canvas;
+          --danger: Highlight;
+          --danger-bg: Canvas;
+        }
+
+        color-scheme: light dark;
+        accent-color: var(--accent);
+        scrollbar-width: thin;
+        scrollbar-color: var(--scrollbar-thumb) var(--scrollbar-track);
+        --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+        --font-mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace;
+      }
+    }
+
+    @layer base {
+      :where(html, body, main, header, footer, section, article, aside, nav, div, figure, figcaption, h1, h2, h3, p, ul, ol, li, dl, dt, dd, table, thead, tbody, tr, th, td, details, summary, pre, code, button, span) {
+        box-sizing: border-box;
+      }
+
+      :where(body, h1, h2, h3, p, ul, ol, dl, dd, figure, pre) {
+        margin: 0;
+      }
+
+      body {
+        font-family: var(--font-sans);
+        background-color: var(--bg);
+        color: var(--fg);
+        line-height: 1.6;
+        padding-block: 20px 44px;
+        padding-inline: clamp(12px, 2.5vw, 28px);
+      }
+
+      code, kbd, samp, pre {
+        font-family: var(--font-mono);
+      }
+
+      :where(p, li, td, dd) code {
+        font-size: 0.88em;
+        background-color: var(--surface-2);
+        border: 1px solid var(--border-subtle);
+        padding-block: 1px;
+        padding-inline: 5px;
+        border-radius: 4px;
+      }
+
+      kbd {
+        display: inline-block;
+        font-size: 0.82em;
+        font-weight: 700;
+        line-height: 1.2;
+        padding-block: 2px;
+        padding-inline: 6px;
+        border-radius: 4px;
+        background-color: var(--surface-3);
+        border: 1px solid var(--border);
+      }
+
+      :where(a:any-link, button, summary, [tabindex="0"]):focus-visible {
+        outline: 2.5px solid var(--accent);
+        outline-offset: 2px;
+      }
+
+      @supports not (scrollbar-color: auto) {
+        :where(.scroller, .trace-scroll, .table-wrapper, pre)::-webkit-scrollbar {
+          width: 10px;
+          height: 10px;
+        }
+        :where(.scroller, .trace-scroll, .table-wrapper, pre)::-webkit-scrollbar-thumb {
+          background: var(--scrollbar-thumb);
+          border-radius: 5px;
+        }
+        :where(.scroller, .trace-scroll, .table-wrapper, pre)::-webkit-scrollbar-track {
+          background: var(--scrollbar-track);
+        }
+      }
+    }
+
+    @layer layout {
+      .shell {
+        max-inline-size: 1220px;
+        margin-inline: auto;
+      }
+
+      .hero-card {
+        background-color: var(--surface);
+        border: 1px solid var(--border-subtle);
+        border-radius: 14px;
+        padding-block: 18px;
+        padding-inline: clamp(16px, 2.5vw, 26px);
+        margin-block-end: 16px;
+      }
+
+      .hero-top {
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: space-between;
+        align-items: flex-start;
+        gap: 12px;
+        padding-block-end: 14px;
+        border-block-end: 1px solid var(--border-subtle);
+        margin-block-end: 14px;
+      }
+
+      .hero-top h1 {
+        font-size: clamp(1.18rem, 2vw, 1.48rem);
+        line-height: 1.3;
+      }
+
+      .hero-sub {
+        color: var(--muted);
+        font-size: 0.88rem;
+        margin-block-start: 4px;
+      }
+
+      .hw-pills {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px;
+      }
+
+      .pill {
+        display: inline-flex;
+        align-items: center;
+        gap: 5px;
+        font-size: 0.78rem;
+        font-weight: 600;
+        padding-block: 4px;
+        padding-inline: 10px;
+        border-radius: 999px;
+        background-color: var(--surface-2);
+        border: 1px solid var(--border-subtle);
+        white-space: nowrap;
+      }
+
+      .tldr {
+        background-color: var(--surface-2);
+        border-inline-start: 4px solid var(--accent);
+        border-radius: 8px;
+        padding-block: 12px;
+        padding-inline: 16px;
+        font-size: 0.92rem;
+      }
+
+      .tldr-title {
+        font-weight: 700;
+        color: var(--accent);
+        margin-block-end: 6px;
+        display: block;
+      }
+
+      .tldr ol {
+        padding-inline-start: 20px;
+        display: grid;
+        gap: 4px;
+      }
+
+      .grid-2 {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 16px;
+      }
+
+      .grid-3 {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 14px;
+      }
+
+      @media (width < 880px) {
+        .grid-2,
+        .grid-3 {
+          grid-template-columns: minmax(0, 1fr);
+        }
+      }
+    }
+
+    @layer components {
+      /* 1. Tabs (focusgroup="tablist nomemory" + hidden="until-found" + shared grid cell) */
+      .tabs-wrap {
+        display: grid;
+        gap: 12px;
+      }
+
+      .scroller {
+        overflow-x: auto;
+        scrollbar-width: none;
+        --fade-size: 2.5rem;
+        --fade-dir: right;
+        --fade-start-pos: 0;
+        --fade-end-pos: 100%;
+        scroll-padding-inline: var(--fade-size);
+        mask:
+          linear-gradient(black, black) no-clip subtract,
+          linear-gradient(to var(--fade-dir), black, transparent) var(--fade-start-pos) 0 / var(--fade-start) 100% no-repeat no-clip,
+          linear-gradient(to var(--fade-dir), transparent, black) var(--fade-end-pos) 0 / var(--fade-end) 100% no-repeat no-clip;
+        animation: reveal-fade-start linear both, hide-fade-end linear both;
+        animation-timeline: scroll(self inline);
+        animation-range: 0 var(--fade-size), calc(100% - var(--fade-size)) 100%;
+
+        &:dir(rtl) {
+          --fade-dir: left;
+          --fade-start-pos: 100%;
+          --fade-end-pos: 0;
+        }
+
+        &.more-start {
+          --fade-start: var(--fade-size);
+        }
+        &.more-end {
+          --fade-end: var(--fade-size);
+        }
+      }
+
+      .scroller::-webkit-scrollbar {
+        display: none;
+      }
+
+      @keyframes reveal-fade-start {
+        to { --fade-start: var(--fade-size); }
+      }
+      @keyframes hide-fade-end {
+        from { --fade-end: var(--fade-size); }
+      }
+
+      .tablist {
+        display: flex;
+        flex-wrap: nowrap;
+        gap: 6px;
+        background-color: var(--surface);
+        border: 1px solid var(--border-subtle);
+        border-radius: 12px;
+        padding-block: 6px;
+        padding-inline: 8px;
+        scroll-snap-type: inline proximity;
+      }
+
+      .tablist > button {
+        flex: none;
+        scroll-snap-align: start;
+        position: relative;
+        appearance: none;
+        border: 1px solid transparent;
+        background: transparent;
+        color: var(--muted);
+        font-family: inherit;
+        font-size: 0.92rem;
+        font-weight: 600;
+        padding-block: 9px 11px;
+        padding-inline: 16px;
+        min-inline-size: 24px;
+        min-block-size: 38px;
+        border-radius: 8px;
+        cursor: pointer;
+        white-space: nowrap;
+
+        @media (pointer: coarse) {
+          min-block-size: 44px;
+        }
+
+        @media (hover: hover) {
+          &:hover:not([aria-selected="true"]) {
+            color: var(--fg);
+            background-color: var(--surface-2);
+          }
+        }
+
+        &[aria-selected="true"] {
+          color: var(--accent);
+          background-color: var(--surface-2);
+
+          &::after {
+            content: "";
+            position: absolute;
+            inset: auto 10px 2px;
+            border-block-end: 3px solid var(--accent);
+          }
+        }
+      }
+
+      /* Shared grid cell for panels so hidden="until-found" leaves zero empty gap */
+      .panels-stack {
+        display: grid;
+      }
+
+      .panels-stack > [role="tabpanel"] {
+        grid-area: 1 / 1;
+      }
+
+      .panel-body {
+        background-color: var(--surface);
+        border: 1px solid var(--border-subtle);
+        border-radius: 14px;
+        padding-block: clamp(16px, 2.2vw, 24px);
+        padding-inline: clamp(16px, 2.5vw, 26px);
+        display: grid;
+        gap: 18px;
+      }
+
+      /* 2. Toolbar (role="toolbar" + focusgroup="toolbar wrap") */
+      .toolbar-row {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+      }
+
+      [role="toolbar"] {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 8px;
+        background-color: var(--surface-2);
+        border: 1px solid var(--border-subtle);
+        border-radius: 10px;
+        padding-block: 8px;
+        padding-inline: 10px;
+        flex: 1 1 auto;
+      }
+
+      [role="toolbar"] [role="group"] {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 6px;
+      }
+
+      [role="toolbar"] [role="separator"] {
+        inline-size: 0;
+        block-size: 22px;
+        border-inline-start: 1px solid var(--border);
+        margin-inline: 2px;
+      }
+
+      .tb-btn {
+        appearance: none;
+        border: 1px solid var(--border);
+        background-color: var(--surface);
+        color: var(--fg);
+        font-family: inherit;
+        font-size: 0.83rem;
+        font-weight: 600;
+        padding-block: 6px;
+        padding-inline: 12px;
+        min-inline-size: 28px;
+        min-block-size: 32px;
+        border-radius: 7px;
+        cursor: pointer;
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+
+        @media (pointer: coarse) {
+          min-block-size: 40px;
+        }
+
+        @media (hover: hover) {
+          &:hover:not([aria-pressed="true"]):not([aria-disabled="true"]) {
+            background-color: var(--surface-3);
+          }
+        }
+
+        &[aria-pressed="true"] {
+          background-color: var(--accent);
+          color: #ffffff;
+          border-color: var(--accent);
+          outline: 2px solid transparent;
+
+          @media (forced-colors: active) {
+            background-color: Highlight;
+            color: HighlightText;
+            border-color: Highlight;
+          }
+        }
+      }
+
+      .live-status {
+        font-size: 0.82rem;
+        color: var(--gemm);
+        font-weight: 600;
+        min-block-size: 1.3em;
+      }
+
+      /* 3. Spacious Perfetto Multi-Track Stage */
+      .quick-jump {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 8px;
+        font-size: 0.82rem;
+      }
+
+      .quick-jump-label {
+        color: var(--muted);
+        font-weight: 600;
+      }
+
+      .jump-chip {
+        appearance: none;
+        border: 1px solid var(--border-subtle);
+        background-color: var(--surface-2);
+        color: var(--fg);
+        font-family: inherit;
+        font-size: 0.8rem;
+        font-weight: 600;
+        padding-block: 4px;
+        padding-inline: 10px;
+        min-block-size: 28px;
+        border-radius: 999px;
+        cursor: pointer;
+
+        &[data-active="true"] {
+          border-color: var(--accent);
+          background-color: var(--accent-bg);
+          color: var(--fg);
+          border-width: 2px;
+        }
+      }
+
+      .trace-frame {
+        border: 1px solid var(--border);
+        border-radius: 12px;
+        background-color: var(--surface-2);
+        overflow: hidden;
+      }
+
+      .trace-header-bar {
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: space-between;
+        align-items: center;
+        gap: 10px;
+        padding-block: 10px;
+        padding-inline: 14px;
+        background-color: var(--surface-3);
+        border-block-end: 1px solid var(--border-subtle);
+        font-size: 0.82rem;
+      }
+
+      .legend-list {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 12px;
+        list-style: none;
+        padding: 0;
+      }
+
+      .legend-item {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        font-size: 0.78rem;
+        font-weight: 600;
+      }
+
+      .swatch {
+        inline-size: 16px;
+        block-size: 12px;
+        border-radius: 3px;
+        border: 1.5px solid currentColor;
+      }
+      .swatch.gemm {
+        color: var(--gemm);
+        background: repeating-linear-gradient(-45deg, var(--gemm-bg), var(--gemm-bg) 3px, transparent 3px, transparent 6px);
+      }
+      .swatch.attn {
+        color: var(--attn);
+        background: radial-gradient(circle, var(--attn) 1px, var(--attn-bg) 1px) 0 0 / 5px 5px;
+      }
+      .swatch.sample {
+        color: var(--sample);
+        background-color: var(--sample-bg);
+      }
+      .swatch.bubble {
+        color: var(--danger);
+        border-style: dashed;
+        background: repeating-linear-gradient(45deg, var(--danger-bg), var(--danger-bg) 4px, transparent 4px, transparent 8px);
+      }
+
+      .trace-scroll {
+        overflow-x: auto;
+        touch-action: pan-x pan-y;
+        position: relative;
+        background-color: var(--surface);
+      }
+
+      .trace-canvas {
+        position: relative;
+        inline-size: max(100%, var(--canvas-width, 980px));
+        padding-block: 8px 14px;
+      }
+
+      .ruler-row,
+      .track-row {
+        display: grid;
+        grid-template-columns: 196px minmax(0, 1fr);
+        align-items: stretch;
+      }
+
+      .ruler-row {
+        border-block-end: 1px solid var(--border-subtle);
+        min-block-size: 30px;
+      }
+
+      .track-row:not(:last-child) {
+        border-block-end: 1px solid var(--border-subtle);
+      }
+
+      .track-label {
+        position: sticky;
+        inset-inline-start: 0;
+        z-index: 4;
+        background-color: var(--surface-2);
+        border-inline-end: 1px solid var(--border);
+        padding-block: 8px;
+        padding-inline: 12px;
+        display: flex;
+        flex-direction: column;
+        justify-content: center;
+      }
+
+      .track-name {
+        font-size: 0.8rem;
+        font-weight: 700;
+        line-height: 1.25;
+      }
+
+      .track-meta {
+        font-size: 0.72rem;
+        color: var(--muted);
+        font-family: var(--font-mono);
+      }
+
+      .ruler-lane {
+        position: relative;
+        min-block-size: 30px;
+        margin-inline: 14px;
+      }
+
+      .ruler-tick {
+        position: absolute;
+        left: calc(var(--pos, 0) * 1%);
+        top: 0;
+        bottom: 0;
+        border-inline-start: 1px dashed var(--border-subtle);
+        padding-inline-start: 5px;
+        padding-block-start: 6px;
+        font-size: 0.72rem;
+        font-family: var(--font-mono);
+        color: var(--muted);
+        white-space: nowrap;
+      }
+
+      .track-lane {
+        position: relative;
+        min-block-size: 54px;
+        margin-inline: 14px;
+        padding-block: 7px;
+      }
+
+      .span-block {
+        position: absolute;
+        left: calc(var(--start, 0) * 1%);
+        width: max(calc(var(--dur, 1) * 1%), 10px);
+        top: 7px;
+        bottom: 7px;
+        min-inline-size: 10px;
+        min-block-size: 38px;
+        appearance: none;
+        border-radius: 6px;
+        border: 1.5px solid var(--border);
+        background-color: var(--surface-2);
+        color: var(--fg);
+        padding-inline: 7px;
+        padding-block: 2px;
+        font-family: var(--font-mono);
+        font-size: 0.75rem;
+        font-weight: 600;
+        text-align: start;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+        cursor: pointer;
+        z-index: 2;
+        display: flex;
+        flex-direction: column;
+        justify-content: center;
+
+        & .span-sub {
+          font-size: 0.68rem;
+          font-weight: 500;
+          color: var(--muted);
+          overflow: hidden;
+          text-overflow: ellipsis;
+        }
+
+        &[data-kind="cpu"] {
+          border-color: var(--accent);
+          background-color: var(--accent-bg);
+        }
+
+        &[data-kind="runtime"] {
+          border-color: var(--sample);
+          background-color: var(--sample-bg);
+        }
+
+        &[data-kind="gemm"] {
+          border-color: var(--gemm);
+          background:
+            repeating-linear-gradient(-45deg, transparent, transparent 5px, rgba(16, 185, 129, 0.14) 5px, rgba(16, 185, 129, 0.14) 10px),
+            var(--gemm-bg);
+        }
+
+        &[data-kind="attn"] {
+          border-color: var(--attn);
+          border-block-start-width: 3.5px;
+          background:
+            radial-gradient(circle, rgba(245, 158, 11, 0.22) 1px, transparent 1px) 0 0 / 6px 6px,
+            var(--attn-bg);
+        }
+
+        &[data-kind="sample"] {
+          border-color: var(--sample);
+          background-color: var(--sample-bg);
+        }
+
+        &[data-kind="bubble"] {
+          border-color: var(--danger);
+          border-width: 2px;
+          border-style: dashed;
+          background:
+            repeating-linear-gradient(45deg, transparent, transparent 5px, rgba(244, 63, 94, 0.18) 5px, rgba(244, 63, 94, 0.18) 10px),
+            var(--danger-bg);
+        }
+
+        &[data-selected="true"] {
+          outline: 3px solid var(--fg);
+          outline-offset: 1px;
+          z-index: 5;
+        }
+      }
+
+      .corr-svg {
+        position: absolute;
+        inset: 0;
+        inline-size: 100%;
+        block-size: 100%;
+        pointer-events: none;
+        z-index: 3;
+      }
+
+      /* Inspector Cards */
+      .inspector-card {
+        background-color: var(--surface-2);
+        border: 1px solid var(--border-subtle);
+        border-radius: 12px;
+        padding-block: 16px;
+        padding-inline: 18px;
+        display: grid;
+        gap: 12px;
+        align-content: start;
+      }
+
+      .inspector-card h3 {
+        font-size: 1rem;
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 8px;
+      }
+
+      .tag {
+        display: inline-block;
+        font-size: 0.74rem;
+        font-weight: 700;
+        font-family: var(--font-mono);
+        padding-block: 2px;
+        padding-inline: 8px;
+        border-radius: 5px;
+        border: 1px solid currentColor;
+      }
+      .tag.layer { color: var(--accent); background-color: var(--accent-bg); }
+      .tag.warn { color: var(--danger); background-color: var(--danger-bg); }
+      .tag.ok { color: var(--gemm); background-color: var(--gemm-bg); }
+
+      .kv-dl {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 10px;
+      }
+
+      @media (width < 520px) {
+        .kv-dl { grid-template-columns: minmax(0, 1fr); }
+      }
+
+      .kv-box {
+        background-color: var(--surface);
+        border: 1px solid var(--border-subtle);
+        border-radius: 8px;
+        padding-block: 8px;
+        padding-inline: 12px;
+      }
+
+      .kv-box dt {
+        font-size: 0.75rem;
+        color: var(--muted);
+      }
+
+      .kv-box dd {
+        font-size: 0.96rem;
+        font-weight: 700;
+        font-family: var(--font-mono);
+        margin-block-start: 2px;
+      }
+
+      .kernel-list {
+        padding-inline-start: 18px;
+        display: grid;
+        gap: 6px;
+        font-size: 0.86rem;
+      }
+
+      .callout-box {
+        background-color: var(--surface);
+        border: 1px solid var(--border-subtle);
+        border-inline-start: 4px solid var(--gemm);
+        border-radius: 8px;
+        padding-block: 10px;
+        padding-inline: 14px;
+        font-size: 0.88rem;
+      }
+
+      .callout-box.warn {
+        border-inline-start-color: var(--danger);
+      }
+
+      /* 4. Code Figures (Tab 2) */
+      .code-figure {
+        border: 1px solid var(--border-subtle);
+        border-radius: 12px;
+        overflow: hidden;
+        background-color: var(--surface-2);
+      }
+
+      .code-figure figcaption {
+        padding-block: 10px;
+        padding-inline: 16px;
+        font-size: 0.88rem;
+        font-weight: 700;
+        border-block-end: 1px solid var(--border-subtle);
+        background-color: var(--surface-3);
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: space-between;
+        gap: 8px;
+      }
+
+      .code-figure pre {
+        color-scheme: dark;
+        accent-color: var(--accent);
+        background-color: #0d1526;
+        color: #e2e8f0;
+        padding-block: 14px;
+        padding-inline: 16px;
+        overflow-x: auto;
+        font-size: 0.83rem;
+        line-height: 1.65;
+      }
+
+      .code-cmt { color: #7dd3fc; }
+      .code-kw { color: #f472b6; font-weight: 600; }
+      .code-fn { color: #fcd34d; }
+
+      /* 5. Responsive Table (Tab 3: sticky headers + @container stacked cards) */
+      .tool-card {
+        background-color: var(--surface-2);
+        border: 1px solid var(--border-subtle);
+        border-radius: 12px;
+        padding-block: 16px;
+        padding-inline: 16px;
+        display: grid;
+        gap: 10px;
+        align-content: start;
+      }
+
+      .tool-card h3 {
+        font-size: 1rem;
+      }
+
+      .tool-card ul {
+        padding-inline-start: 18px;
+        font-size: 0.86rem;
+        display: grid;
+        gap: 6px;
+      }
+
+      .table-wrapper {
+        overflow: auto;
+        max-inline-size: 100%;
+        max-block-size: min(560px, 78vh);
+        container-type: inline-size;
+        border: 1px solid var(--border-subtle);
+        border-radius: 12px;
+        background-color: var(--surface);
+      }
+
+      .table-wrapper table {
+        inline-size: 100%;
+        border-collapse: separate;
+        border-spacing: 0;
+        font-size: 0.86rem;
+        --label-2: "并发请求数";
+        --label-3: "总耗时 (裸跑 CUDA event)";
+        --label-4: "GEMM 算子耗时";
+        --label-5: "Attention 算子耗时";
+        --label-6: "小算子与启动空隙";
+        --label-7: "算子发射数 / SOL 下限";
+        --label-8: "定位结论与落袋动作";
+      }
+
+      .table-wrapper caption {
+        text-align: start;
+        font-weight: 700;
+        font-size: 0.92rem;
+        padding-block: 12px;
+        padding-inline: 16px;
+        background-color: var(--surface-2);
+        border-block-end: 1px solid var(--border-subtle);
+      }
+
+      .table-wrapper thead {
+        position: sticky;
+        inset-block-start: 0;
+        z-index: 2;
+      }
+
+      .table-wrapper thead th {
+        background-color: var(--surface-3);
+        color: var(--fg);
+        font-weight: 700;
+        text-align: start;
+        padding-block: 10px;
+        padding-inline: 12px;
+        border-block-end: 1px solid var(--border);
+        white-space: nowrap;
+      }
+
+      .table-wrapper tbody th {
+        position: sticky;
+        inset-inline-start: 0;
+        z-index: 1;
+        background-color: var(--surface-2);
+        text-align: start;
+        font-weight: 700;
+        padding-block: 10px;
+        padding-inline: 12px;
+        white-space: nowrap;
+        border-inline-end: 1px solid var(--border-subtle);
+      }
+
+      .table-wrapper tbody td {
+        padding-block: 10px;
+        padding-inline: 12px;
+        vertical-align: top;
+      }
+
+      .table-wrapper tbody tr:not(:last-child) :where(th, td) {
+        border-block-end: 1px solid var(--border-subtle);
+      }
+
+      .table-wrapper tbody tr[hidden] {
+        display: none;
+      }
+
+      @container (width < 720px) {
+        .table-wrapper :where(table, thead, tbody, tr, th, td) {
+          display: block;
+        }
+
+        .table-wrapper thead {
+          display: none;
+        }
+
+        .table-wrapper tbody tr:not([hidden]) {
+          margin-block: 12px;
+          margin-inline: 10px;
+          border: 1px solid var(--border);
+          border-radius: 10px;
+          overflow: hidden;
+        }
+
+        .table-wrapper tbody th {
+          position: sticky;
+          inset-block-start: 0;
+          z-index: 2;
+          background-color: var(--surface-3);
+          border-inline-end: none;
+          border-block-end: 1px solid var(--border);
+        }
+
+        .table-wrapper td:nth-child(2)::before { content: var(--label-2) "："; font-weight: 700; color: var(--muted); }
+        .table-wrapper td:nth-child(3)::before { content: var(--label-3) "："; font-weight: 700; color: var(--muted); }
+        .table-wrapper td:nth-child(4)::before { content: var(--label-4) "："; font-weight: 700; color: var(--muted); }
+        .table-wrapper td:nth-child(5)::before { content: var(--label-5) "："; font-weight: 700; color: var(--muted); }
+        .table-wrapper td:nth-child(6)::before { content: var(--label-6) "："; font-weight: 700; color: var(--muted); }
+        .table-wrapper td:nth-child(7)::before { content: var(--label-7) "："; font-weight: 700; color: var(--muted); }
+        .table-wrapper td:nth-child(8)::before { content: var(--label-8) "："; font-weight: 700; color: var(--muted); }
+      }
+
+      /* 6. Accordion (Tab 4: native <details> + mask chevron before label + intrinsic block-size animation) */
+      .accordion-head {
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: space-between;
+        align-items: center;
+        gap: 12px;
+      }
+
+      [command="--toggle-all"][aria-expanded="true"] .expand-label,
+      [command="--toggle-all"][aria-expanded="false"] .collapse-label {
+        display: none;
+      }
+
+      .accordion {
+        display: grid;
+        gap: 12px;
+      }
+
+      .accordion > details {
+        border: 1px solid var(--border-subtle);
+        border-radius: 10px;
+        background-color: var(--surface-2);
+        overflow: hidden;
+      }
+
+      .accordion summary {
+        list-style: none;
+        display: flex;
+        align-items: center;
+        gap: 0.75ch;
+        padding-block: 13px;
+        padding-inline: 16px;
+        font-weight: 700;
+        font-size: 0.95rem;
+        min-block-size: 44px;
+
+        &:where(:not([aria-disabled="true"])) {
+          cursor: pointer;
+        }
+
+        @media (hover: hover) {
+          &:where(:not([aria-disabled="true"])):hover {
+            background-color: var(--surface-3);
+          }
+        }
+
+        &::before {
+          content: "";
+          inline-size: 1.05em;
+          block-size: 1.05em;
+          flex-shrink: 0;
+          background-color: currentColor;
+          forced-color-adjust: none;
+          mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cpath fill='black' d='M5.23 7.21a.75.75 0 0 1 1.06.02L10 11.168l3.71-3.938a.75.75 0 1 1 1.08 1.04l-4.25 4.5a.75.75 0 0 1-1.08 0l-4.25-4.5a.75.75 0 0 1 .02-1.06Z'/%3E%3C/svg%3E") no-repeat center / contain;
+          rotate: -90deg;
+        }
+
+        &:dir(rtl)::before {
+          rotate: 90deg;
+        }
+
+        details[open] > &::before {
+          rotate: 0deg;
+        }
+
+        @media (prefers-reduced-motion: no-preference) {
+          &::before {
+            transition: rotate 0.2s;
+          }
+        }
+      }
+
+      .accordion summary::-webkit-details-marker {
+        display: none;
+      }
+
+      .accordion details::details-content {
+        interpolate-size: allow-keywords;
+        overflow: clip;
+        contain: layout;
+      }
+
+      .accordion details:not([open])::details-content {
+        block-size: 0;
+      }
+
+      @media (prefers-reduced-motion: no-preference) {
+        .accordion details::details-content {
+          transition: block-size, content-visibility, display;
+          transition-duration: 0.26s;
+          transition-timing-function: ease-in-out;
+          transition-behavior: allow-discrete;
+        }
+      }
+
+      .qa-answer {
+        padding-block: 14px 16px;
+        padding-inline: 18px;
+        background-color: var(--surface);
+        border-block-start: 1px solid var(--border-subtle);
+        display: grid;
+        gap: 10px;
+        font-size: 0.9rem;
+      }
+
+      .footer-note {
+        margin-block-start: 20px;
+        text-align: center;
+        font-size: 0.8rem;
+        color: var(--muted);
+      }
+    }
+
+    @layer utilities {
+      .visually-hidden:where(:not(:focus-within, :active)) {
+        position: absolute !important;
+        clip-path: inset(50%) !important;
+        overflow: hidden !important;
+        width: 1px !important;
+        height: 1px !important;
+        margin: -1px !important;
+        padding: 0 !important;
+        border: 0 !important;
+        white-space: nowrap !important;
+      }
+
+      .skip-link {
+        position: fixed;
+        inset-block-start: 10px;
+        inset-inline-start: 10px;
+        z-index: 50;
+        background-color: var(--surface);
+        color: var(--fg);
+        padding-block: 8px;
+        padding-inline: 14px;
+        border: 2px solid var(--accent);
+        border-radius: 8px;
+        font-weight: 700;
+      }
+
+      .mono { font-family: var(--font-mono); }
+      .muted { color: var(--muted); font-size: 0.84rem; }
+      .sec-h2 { font-size: 1.12rem; line-height: 1.35; }
+    }
+  </style>
+
+  <style id="blog-back-nav-style">
+    .blog-back-nav {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 8px 16px;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      font-size: 12px;
+      background: rgba(15, 23, 42, 0.92);
+      color: #cbd5e1;
+      border-bottom: 1px solid rgba(148, 163, 184, 0.18);
+      position: sticky;
+      top: 0;
+      z-index: 9999;
+      backdrop-filter: blur(8px);
+    }
+    .blog-back-nav a {
+      color: #e2e8f0;
+      text-decoration: none;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 10px;
+      border-radius: 6px;
+      border: 1px solid rgba(148, 163, 184, 0.25);
+      transition: border-color 0.15s, color 0.15s;
+    }
+    .blog-back-nav a:hover {
+      border-color: #38bdf8;
+      color: #38bdf8;
+    }
+    .blog-back-nav .blog-home-link {
+      border: none;
+      color: #94a3b8;
+      padding: 4px 6px;
+    }
+  </style>
+</head>
+<body>
+<nav class="blog-back-nav" aria-label="返回博客">
+  <a href="/demos/"><span>←</span><span>返回交互图解目录</span></a>
+  <a class="blog-home-link" href="/">远垌的木屋</a>
+</nav>
+
+  <header class="shell">
+    <a href="#main-title" class="skip-link visually-hidden">跳至主内容</a>
+    <div class="hero-card">
+      <div class="hero-top">
+        <div>
+          <h1 id="main-title" tabindex="-1">PyTorch Profiler 与 Nsight 性能调优实战看板</h1>
+          <p class="hero-sub">把大厂 JD「性能分析与实际工作负载调优经验」锚定到 <code>nano-vllm</code> 真实抓拍数据（Colab G4 · RTX PRO 6000 Blackwell 600W · Commit <code>72f993c</code>）</p>
+        </div>
+        <div class="hw-pills">
+          <span class="pill">可达算力峰值 <code>403 TFLOPS</code></span>
+          <span class="pill">可达显存带宽 <code>1.52 TB/s</code></span>
+          <span class="pill">拐点算术强度 <code>265 FLOP/B</code></span>
+          <span class="pill">本地实测含 16 份 <code>trace-*.json.gz</code></span>
+        </div>
+      </div>
+
+      <div class="tldr">
+        <strong class="tldr-title">三句核心结论（面试开场 30 秒骨架）</strong>
+        <ol>
+          <li><strong>净耗时与拆占比必须分家</strong>：正式报吞吐和阶段净墙钟只认裸跑 <code>CUDA event</code>；开 <code>PyTorch Profiler</code> 只为拆内部算子占比（<code>C=64</code> 下探针本身会让单步从 <code>51.94 ms</code> 虚胖到 <code>53.41 ms</code>）。</li>
+          <li><strong>开了 CUDA Graph 照样能精准归因</strong>：Python 侧一次 <code>cudaGraphLaunch</code> 异步射出 636 个 GPU 算子，靠 Chrome Trace JSON 里的驱动关联号 <code>correlation</code> 把底层 <code>kernel</code> 100% 归回 <code>propose / verify / ctx_store / accept</code> 四阶段（未归因 <code>0.00 ms</code>）。</li>
+          <li><strong>调优按「宏观气泡 → 启动空隙 → 硬件 SOL」三刀递进</strong>：先看 GPU 轨道有没有大段空转气泡（如 <code>183 ms</code> Python Gen2 GC 停顿），再看微秒级启动碎片（<code>launch-bound</code>），最后拿慢算子对比实测 <code>SOL</code> 下限——只有手写算子查内部停顿原因时才用 <code>ncu -k</code> 单点解剖，绝不对端到端服务裸开 <code>ncu</code>。</li>
+        </ol>
+      </div>
+    </div>
+  </header>
+
+  <main class="shell">
+    <div class="tabs-wrap">
+      <div class="tablist scroller" focusgroup="tablist nomemory" aria-label="性能调优学习模块">
+        <button type="button" id="tab-trace" aria-selected="true" focusgroupstart>1. Perfetto 轨道交互认图</button>
+        <button type="button" id="tab-code">2. sol-profile.py 源码防穿帮</button>
+        <button type="button" id="tab-matrix">3. 三大工具分工与全档 SOL 账本</button>
+        <button type="button" id="tab-qa">4. 大厂真题自检手风琴</button>
+      </div>
+
+      <div class="panels-stack">
+        <!-- TAB PANEL 1: Perfetto Interactive Multi-Track Visualizer -->
+        <div role="tabpanel" aria-labelledby="tab-trace" id="panel-trace">
+          <div class="panel-body">
+            <div class="toolbar-row">
+              <div role="toolbar" focusgroup="toolbar wrap" aria-label="Perfetto 时间轴场景与缩放控制" aria-controls="trace-stage">
+                <div role="group" aria-label="实测抓拍场景">
+                  <button type="button" class="tb-btn" data-scene="c64" aria-pressed="true">① DSpark C=64 整轮全景 (53.41 ms)</button>
+                  <button type="button" class="tb-btn" data-scene="layer" aria-pressed="false">② Verify 单层微距放大 (1,060 µs)</button>
+                  <button type="button" class="tb-btn" data-scene="gc" aria-pressed="false">③ 异常排障：183 ms Python GC 气泡</button>
+                </div>
+                <span role="separator" aria-orientation="vertical"></span>
+                <div role="group" aria-label="时间轴横向缩放">
+                  <button type="button" class="tb-btn" data-zoom="1" aria-pressed="true" title="1倍全景宽度">1× 全览</button>
+                  <button type="button" class="tb-btn" data-zoom="2" aria-pressed="false" title="2倍横向放大">2× 放大</button>
+                  <button type="button" class="tb-btn" data-zoom="3.5" aria-pressed="false" title="3.5倍看清窄阶段">3.5× 显微</button>
+                </div>
+                <span role="separator" aria-orientation="vertical"></span>
+                <div role="group" aria-label="连线与实操路径">
+                  <button type="button" class="tb-btn" id="btn-toggle-corr" aria-pressed="true">Correlation 归因连线</button>
+                  <button type="button" class="tb-btn" id="btn-copy-trace">复制本地 Trace 路径</button>
+                </div>
+              </div>
+              <p role="status" class="live-status" id="toolbar-status"></p>
+            </div>
+
+            <div class="quick-jump" id="quick-jump-bar" aria-label="快速定位轨道区间"></div>
+
+            <div class="trace-frame" id="trace-stage">
+              <div class="trace-header-bar">
+                <div>
+                  <strong id="scene-banner-title">场景 ①：DSpark k=7 · C=64 · L=1300 单轮稳态时间轴</strong>
+                  <span class="muted" id="scene-banner-sub">（点击任意轨道色块或上方胶囊查看关联链与 SOL 账本；聚焦时间轴按 <kbd>W</kbd>/<kbd>S</kbd> 缩放、<kbd>A</kbd>/<kbd>D</kbd> 平移）</span>
+                </div>
+                <ul class="legend-list" role="list">
+                  <li class="legend-item"><span class="swatch gemm" aria-hidden="true"></span>[GEMM] 矩阵乘斜纹</li>
+                  <li class="legend-item"><span class="swatch attn" aria-hidden="true"></span>[Attn] 注意力点阵</li>
+                  <li class="legend-item"><span class="swatch sample" aria-hidden="true"></span>[Runtime/Sample] 驱动与采样</li>
+                  <li class="legend-item"><span class="swatch bubble" aria-hidden="true"></span>[Gap/Bubble] 空隙与停顿虚线</li>
+                </ul>
+              </div>
+
+              <div class="trace-scroll" id="trace-scroll" tabindex="0" role="region" aria-label="Perfetto 多轨道交互时间轴">
+                <div class="trace-canvas" id="trace-canvas">
+                  <svg class="corr-svg" id="corr-svg" aria-hidden="true"></svg>
+                  <div class="ruler-row">
+                    <div class="track-label">
+                      <span class="track-name">时间标尺 (Timeline)</span>
+                      <span class="track-meta" id="ruler-unit">单位: ms</span>
+                    </div>
+                    <div class="ruler-lane" id="ruler-lane"></div>
+                  </div>
+                  <div id="tracks-mount"></div>
+                </div>
+              </div>
+            </div>
+
+            <div class="grid-2">
+              <article class="inspector-card" id="inspector-metrics">
+                <h2 class="sec-h2" id="insp-title">选中区间解剖</h2>
+                <div id="insp-tags"></div>
+                <dl class="kv-dl" id="insp-dl"></dl>
+                <div>
+                  <strong class="muted">Chrome Trace 真实 Top Kernels / 事件明细：</strong>
+                  <ul class="kernel-list" id="insp-kernels"></ul>
+                </div>
+              </article>
+
+              <article class="inspector-card" id="inspector-decision">
+                <h2 class="sec-h2">从现象到工程下刀（面试怎么讲）</h2>
+                <p id="insp-mechanism"></p>
+                <div class="callout-box" id="insp-analogy"></div>
+                <div class="callout-box warn" id="insp-action"></div>
+              </article>
+            </div>
+
+            <div class="callout-box">
+              <strong>2 分钟把「经验为 0」变成亲手实操：</strong>
+              打开 Chrome 访问 <code>https://ui.perfetto.dev</code>，点击左侧 <strong>Open trace file</strong>，把你本机现成的抓拍文件
+              <code>/Users/tianyuantong/agent/workspace/项目/nano-vllm/outputs/sol-g4-72f993c/trace-dspark_k7-C64-L1300.json.gz</code>
+              直接拖进去（无需解压）。按 <kbd>W</kbd> 放大一轮，点任意一个 <code>cudaGraphLaunch</code>，你会亲眼看到 Perfetto 画出跟上面一模一样的绿色箭头直指下方 <code>stream 7</code> 的 636 个算子！
+            </div>
+          </div>
+        </div>
+        <!-- TAB PANEL 2: sol-profile.py Line-by-Line Walkthrough -->
+        <div role="tabpanel" aria-labelledby="tab-code" id="panel-code" hidden="until-found">
+          <div class="panel-body">
+            <div>
+              <h2 class="sec-h2"><code>outputs/colab/sol-profile.py</code> 三处核心防坑机制（面试官一追问就能讲透）</h2>
+              <p class="muted">之前代码是 Agent 写的，你只要掌握以下按真实执行顺序排列的 3 段关键逻辑，面试官问「你们怎么拿 PyTorch Profiler 拆 CUDA Graph 的？」就绝不可能穿帮。</p>
+            </div>
+
+            <figure class="code-figure">
+              <figcaption id="cap-cupti">
+                <span>① 启动前：先空跑一次 <code>profile()</code> 预热底层硬件采集器（第 275–276 行）</span>
+                <span class="mono muted">防丢事件坑</span>
+              </figcaption>
+              <pre role="region" aria-labelledby="cap-cupti" tabindex="0"><code><span class="code-cmt"># 刚进 main() 还没加载大模型前，先对 1 个元素做一次极短的 dummy 采集：</span>
+<span class="code-kw">with</span> <span class="code-fn">profile</span>(activities=[ProfilerActivity.CPU, ProfilerActivity.CUDA]):  <span class="code-cmt"># 首次初始化 NVIDIA CUPTI 硬件订阅常漏掉头几个 GPU kernel</span>
+    torch.ones(1, device="cuda").sum().item()                           <span class="code-cmt"># 触发一次同步拷回，把底层采集通道彻底激活后再跑正式实验</span></code></pre>
+            </figure>
+
+            <figure class="code-figure">
+              <figcaption id="cap-twopass">
+                <span>② 测量中：裸跑 20 轮量净墙钟 vs 开探针跑 20 轮拆占比（第 204–218 行）</span>
+                <span class="mono muted">防探针污染坑（51.94 ms vs 53.41 ms）</span>
+              </figcaption>
+              <pre role="region" aria-labelledby="cap-twopass" tabindex="0"><code>llm.<span class="code-fn">start_measurement</span>()                                                 <span class="code-cmt"># 第 1 趟：完全不开 profiler，重置引擎内部 CUDA event 账本</span>
+<span class="code-kw">for</span> _ <span class="code-kw">in</span> range(args.rounds):                                            <span class="code-cmt"># 连续跑 20 轮稳态闭环</span>
+    llm.step()                                                          <span class="code-cmt"># 只靠极轻量的段首/段尾 CUDA event 记录真实阶段耗时</span>
+clean_steps, clean_phases = llm.step_timings(), llm.phase_timings()     <span class="code-cmt"># 拿到无污染净值：C=64 单轮 51.94 ms（verify 38.11 ms）</span>
+
+llm.<span class="code-fn">start_measurement</span>()                                                 <span class="code-cmt"># 第 2 趟：同样上下文与并发，再重置一次账本</span>
+ranges.phase_of.clear()                                                 <span class="code-cmt"># 清空 nvrange:0, nvrange:1... 到阶段名的映射字典</span>
+<span class="code-kw">with</span> <span class="code-fn">profile</span>(activities=[ProfilerActivity.CPU, ProfilerActivity.CUDA]) <span class="code-kw">as</span> prof:
+    <span class="code-kw">for</span> _ <span class="code-kw">in</span> range(args.rounds):                                        <span class="code-cmt"># 钩住 _mark() 自动在每阶段起止开关 record_function("nvrange:i")</span>
+        llm.step()                                                      <span class="code-cmt"># 采集期单轮涨到 53.41 ms（+1.47 ms 全是 CUPTI 记录开销！）</span>
+    torch.cuda.<span class="code-fn">synchronize</span>()                                            <span class="code-cmt"># 必须同步等 GPU 流排空再退出 with，否则末尾异步算子会被截断</span></code></pre>
+            </figure>
+
+            <figure class="code-figure">
+              <figcaption id="cap-corr">
+                <span>③ 导出后：靠 <code>correlation</code> 关联号穿透 <code>cudaGraphLaunch</code> 归因（第 68–103 行）</span>
+                <span class="mono muted">解决「CUDA Graph 黑盒」灵魂追问</span>
+              </figcaption>
+              <pre role="region" aria-labelledby="cap-corr" tabindex="0"><code><span class="code-cmt"># 第一步：扫一遍 CPU 侧我们埋的 user_annotation 标签，记下每个线程 tid 上 [起点 ts, 终点 ts+dur, 阶段名]</span>
+<span class="code-kw">for</span> event <span class="code-kw">in</span> events:
+    <span class="code-kw">if</span> event.get("cat") == "user_annotation" <span class="code-kw">and</span> event["name"].startswith("nvrange:"):
+        ranges[event["tid"]].append((event["ts"], event["ts"] + event["dur"], phase_of[event["name"]]))
+
+<span class="code-cmt"># 第二步：找落在该 CPU 时间窗内的底层发射调用——注意必须同时认 cuda_runtime 和 cuda_driver！</span>
+<span class="code-kw">for</span> event <span class="code-kw">in</span> events:
+    <span class="code-kw">if</span> event.get("cat") <span class="code-kw">not in</span> ("cuda_runtime", "cuda_driver"):  <span class="code-cmt"># 细节防坑：cuBLASLt 矩阵乘走驱动层 cuLaunchKernel，只看 runtime 会漏！</span>
+        <span class="code-kw">continue</span>
+    corr = event.get("args", {}).get("correlation")              <span class="code-cmt"># 整图重放时，1 次 cudaGraphLaunch 只生成 1 个 correlation 编号</span>
+    <span class="code-kw">if</span> start &lt;= event["ts"] &lt;= end:                              <span class="code-cmt"># 按 CPU 发起时刻（而非滞后的 GPU 执行时刻）判定它属于哪个阶段</span>
+        phase_of_corr[corr] = phase                              <span class="code-cmt"># 建立 [correlation 编号 -> propose/verify/ctx_store/accept] 索引表</span>
+
+<span class="code-cmt"># 第三步：遍历 GPU 流上的 kernel / gpu_memcpy / gpu_memset，凭同一个 correlation 号领回自家阶段</span>
+<span class="code-kw">for</span> event <span class="code-kw">in</span> events:
+    <span class="code-kw">if</span> event.get("cat") <span class="code-kw">in</span> ("kernel", "gpu_memcpy", "gpu_memset"):
+        phase = phase_of_corr.get(event["args"]["correlation"], "unattributed")  <span class="code-cmt"># Graph 里 636 个算子共享同一个 corr 号，全部归入 verify！</span>
+        by_phase_cat[(phase, <span class="code-fn">category</span>(event["name"]))] += event["dur"]           <span class="code-cmt"># 注意分类顺序：flash-attn 模板名含 cutlass，attention 必须先匹配</span></code></pre>
+            </figure>
+
+            <div class="grid-2">
+              <div class="callout-box">
+                <strong>源码里藏着的两个满分工程细节（第 23 行 &amp; 第 76 行）：</strong>
+                <p>① <code>flash_fwd_splitkv_kernel</code> 的 C++ 模板参数里自带 <code>cutlass::bfloat16_t</code> 字符串！如果分类器把 <code>gemm</code> 放在 <code>attention</code> 前面，所有注意力算子都会被误判成矩阵乘。所以第 23 行特意把 <code>attention</code> 放在第一顺位匹配。</p>
+              </div>
+              <div class="callout-box warn">
+                <strong>为什么 <code>PhaseRanges</code> 用滞后命名（第 45–63 行）？</strong>
+                <p>② 引擎里的 <code>_mark(phase)</code> 是在<strong>阶段结束时</strong>打点结账的。所以进入新区间时先开一个编号占位符 <code>nvrange:0</code>，等阶段跑完调 <code>_mark("propose")</code> 时再关闭它并把 <code>nvrange:0 → propose</code> 记进字典，零侵入原引擎接口。</p>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- TAB PANEL 3: Tool Hierarchy & Responsive Multi-Concurrency SOL Table -->
+        <div role="tabpanel" aria-labelledby="tab-matrix" id="panel-matrix" hidden="until-found">
+          <div class="panel-body">
+            <div>
+              <h2 class="sec-h2">三级性能分析工具边界：什么时候用谁、敲什么命令？</h2>
+              <p class="muted">大厂 JD 并列写 <code>PyTorch Profiler</code>、<code>Nsight</code>、<code>ROCm Profiler</code>、<code>Neuron Profiler</code>，底层方法论完全同构（ROCm 对应 <code>rocprofv3</code> + Perfetto；昇腾对应 <code>msprof</code>）。面试核心考你<strong>会不会按粒度选对锤子</strong>。</p>
+            </div>
+
+            <div class="grid-3">
+              <article class="tool-card">
+                <span class="tag layer">第 1 级 · 框架与阶段拆解（主力亲历）</span>
+                <h3>PyTorch Profiler (Kineto)</h3>
+                <ul>
+                  <li><strong>适用场景</strong>：单机推理/训练框架内，定位 CPU 调度停顿、算子启动碎片（<code>launch-bound</code>）、各阶段算子类别耗时占比。</li>
+                  <li><strong>典型开销</strong>：中等（<code>C=64</code> 实测约 <code>+2.8%</code>，小 batch 下更高），只开 10–20 步抓拍。</li>
+                  <li><strong>标准产生物</strong>：<code>export_chrome_trace("trace.json.gz")</code> → 拖进 <code>ui.perfetto.dev</code>。</li>
+                </ul>
+              </article>
+
+              <article class="tool-card">
+                <span class="tag ok">第 2 级 · 多进程/跨卡全局时间轴</span>
+                <h3>Nsight Systems (<code>nsys</code>)</h3>
+                <ul>
+                  <li><strong>适用场景</strong>：不改业务代码，看多进程协同（如双卡 <code>1P1D</code> 分离跨卡传 KV）、OS 线程睡眠抢占、PCIe DMA 搬运与 <code>NCCL</code> 通信重叠度。</li>
+                  <li><strong>标准命令</strong>：<code>nsys profile -t cuda,nvtx,osrt --cuda-graph-trace=node -o rpt python bench.py</code></li>
+                  <li><strong>关键参数</strong>：默认整张图只显示一个块；想拆开图内节点看加 <code>--cuda-graph-trace=node</code>。</li>
+                </ul>
+              </article>
+
+              <article class="tool-card">
+                <span class="tag warn">第 3 级 · 单算子硅片显微镜（禁裸开）</span>
+                <h3>Nsight Compute (<code>ncu</code>)</h3>
+                <ul>
+                  <li><strong>适用场景</strong>：已知某单个算子远低于硬件 <code>SOL</code>（如手写 Triton/CUDA 算子只跑出 50% 带宽），查寄存器溢出、共享内存冲突、<code>Warp Stall</code> 原因。</li>
+                  <li><strong>标准命令</strong>：<code>ncu --set full -k regex:flash_fwd --launch-skip 50 --launch-count 1 python repro.py</code></li>
+                  <li><strong>红线禁区</strong>：<code>ncu</code> 靠重放算子几十遍攒硬件计数器，端到端裸开会慢上百倍甚至卡死超时！</li>
+                </ul>
+              </article>
+            </div>
+
+            <div class="toolbar-row">
+              <div role="toolbar" focusgroup="toolbar wrap" aria-label="并发档位筛选" aria-controls="sol-table-region">
+                <div role="group" aria-label="选择并发请求数">
+                  <button type="button" class="tb-btn" data-cfilter="all" aria-pressed="true">全部档位 (C=1/8/32/64)</button>
+                  <button type="button" class="tb-btn" data-cfilter="C=1" aria-pressed="false">只看 C=1（带宽与启动受限）</button>
+                  <button type="button" class="tb-btn" data-cfilter="C=8" aria-pressed="false">只看 C=8</button>
+                  <button type="button" class="tb-btn" data-cfilter="C=32" aria-pressed="false">只看 C=32（过算力拐点）</button>
+                  <button type="button" class="tb-btn" data-cfilter="C=64" aria-pressed="false">只看 C=64（算力与注意力双瓶颈）</button>
+                </div>
+              </div>
+            </div>
+
+            <div tabindex="0" role="region" aria-labelledby="sol-ledger-caption" class="table-wrapper" id="sol-table-region">
+              <table>
+                <caption id="sol-ledger-caption">DSpark k=7 在 L=1300 下的 PyTorch Profiler 算子拆解与硬件 SOL 对照表（数据来源：2026-11-08-M5卡点报告.md）</caption>
+                <thead>
+                  <tr>
+                    <th scope="col">阶段与档位</th>
+                    <th scope="col">并发请求数</th>
+                    <th scope="col">总耗时 (裸跑)</th>
+                    <th scope="col">GEMM 耗时</th>
+                    <th scope="col">Attention 耗时</th>
+                    <th scope="col">小算子 / 空隙</th>
+                    <th scope="col">发射数 / SOL 下限</th>
+                    <th scope="col">瓶颈判定与工程动作</th>
+                  </tr>
+                </thead>
+                <tbody id="sol-tbody">
+                  <tr data-c="C=1">
+                    <th scope="row">Propose · C=1</th>
+                    <td><code>C=1</code></td>
+                    <td><code>3.56 ms</code></td>
+                    <td><code>2.45 ms</code></td>
+                    <td><code>0.08 ms</code></td>
+                    <td><code>0.68 / 0.58 ms</code></td>
+                    <td><code>455 个 / SOL 2.20 ms</code></td>
+                    <td><span class="tag warn">Launch-bound</span> 5 层草稿发 455 个算子，纯启动空隙占 16%，必须靠整图捕获兜底。</td>
+                  </tr>
+                  <tr data-c="C=1">
+                    <th scope="row">Verify · C=1</th>
+                    <td><code>C=1</code></td>
+                    <td><code>12.35 ms</code></td>
+                    <td><code>10.49 ms</code></td>
+                    <td><code>1.17 ms</code></td>
+                    <td><code>0.49 / 0.27 ms</code></td>
+                    <td><code>564 个 / SOL 10.08 ms</code></td>
+                    <td><span class="tag ok">Memory-bound (83% MBU)</span> 8 个候选词复用同一遍 <code>15.14 GB</code> 权重，白捡验证算力，投机加速高达 <code>2.25×</code>。</td>
+                  </tr>
+                  <tr data-c="C=8">
+                    <th scope="row">Propose · C=8</th>
+                    <td><code>C=8</code></td>
+                    <td><code>4.21 ms</code></td>
+                    <td><code>2.77 ms</code></td>
+                    <td><code>0.31 ms</code></td>
+                    <td><code>0.78 / 0.58 ms</code></td>
+                    <td><code>462 个 / SOL 2.41 ms</code></td>
+                    <td>草稿总词数 <code>64</code> 仍在带宽区，耗时仅比 <code>C=1</code> 增加 <code>0.65 ms</code>。</td>
+                  </tr>
+                  <tr data-c="C=8">
+                    <th scope="row">Verify · C=8</th>
+                    <td><code>C=8</code></td>
+                    <td><code>14.85 ms</code></td>
+                    <td><code>11.56 ms</code></td>
+                    <td><code>2.56 ms</code></td>
+                    <td><code>0.70 / 0.50 ms</code></td>
+                    <td><code>600 个 / SOL 11.46 ms</code></td>
+                    <td>有效验证词数 <code>64 &lt; 265</code> 拐点，矩阵乘仅微涨 <code>1.07 ms</code>，仍处于投机黄金甜点区。</td>
+                  </tr>
+                  <tr data-c="C=32">
+                    <th scope="row">Verify · C=32</th>
+                    <td><code>C=32</code></td>
+                    <td><code>22.48 ms</code></td>
+                    <td><code>14.28 ms</code></td>
+                    <td><code>7.21 ms</code></td>
+                    <td><code>0.99 / 0.80 ms</code></td>
+                    <td><code>636 个 / SOL 15.88 ms</code></td>
+                    <td><span class="tag warn">跨过 265 拐点</span> 总验证词数达 <code>256</code>，<code>GEMM</code> 开始转入算力受限，<code>Attention</code> 读 KV 涨至 <code>7.21 ms</code>。</td>
+                  </tr>
+                  <tr data-c="C=32">
+                    <th scope="row">Accept · C=32</th>
+                    <td><code>C=32</code></td>
+                    <td><code>2.24 ms</code></td>
+                    <td><code>0.00 ms</code></td>
+                    <td><code>0.00 ms</code></td>
+                    <td><code>采样 1.15 / 拷贝 0.68 ms</code></td>
+                    <td><code>77 个 / SOL ~0 ms</code></td>
+                    <td>全词表 <code>[256, 151936]</code> FP32 张量读写开始膨胀，暴露采样协议瓶颈。</td>
+                  </tr>
+                  <tr data-c="C=64">
+                    <th scope="row">Propose · C=64</th>
+                    <td><code>C=64</code></td>
+                    <td><code>8.79 ms</code></td>
+                    <td><code>5.00 ms</code></td>
+                    <td><code>1.84 ms</code></td>
+                    <td><code>1.47 / 0.76 ms</code></td>
+                    <td><code>448 个 / SOL 5.39 ms</code></td>
+                    <td><code>GEMM</code> 达 <code>90%</code> 带宽天花板；固定开销增至 <code>8.79 ms</code> 挤压投机净收益。</td>
+                  </tr>
+                  <tr data-c="C=64">
+                    <th scope="row">Verify · C=64</th>
+                    <td><code>C=64</code></td>
+                    <td><code>38.11 ms</code></td>
+                    <td><code>23.91 ms</code></td>
+                    <td><code>13.26 ms</code></td>
+                    <td><code>1.29 / 0.79 ms</code></td>
+                    <td><code>636 个 / SOL 27.28 ms</code></td>
+                    <td><span class="tag warn">Compute + FA2 61% BW</span> <code>512</code> 词撞上 <code>403 TFLOPS</code> 算力墙 → M4 变长验证砍到 <code>284</code> 词省 <code>8.55 ms</code>；<code>FA2</code> 换 <code>FlashInfer</code>。</td>
+                  </tr>
+                  <tr data-c="C=64">
+                    <th scope="row">Accept · C=64</th>
+                    <td><code>C=64</code></td>
+                    <td><code>4.32 ms</code></td>
+                    <td><code>0.00 ms</code></td>
+                    <td><code>0.00 ms</code></td>
+                    <td><code>采样 2.08 / 拷贝 1.30 ms</code></td>
+                    <td><code>77 个 / SOL &lt; 0.05 ms</code></td>
+                    <td><span class="tag warn">带宽浪费王</span> <code>[512, 151936]</code> FP32 反复搬运 <code>3.57 GB</code> → 改 Top-84 稀疏契约缩减 <code>1,809×</code> 至 <code>172 KB</code>。</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+        <!-- TAB PANEL 4: Socratic / Real Interview Accordion -->
+        <div role="tabpanel" aria-labelledby="tab-qa" id="panel-qa" hidden="until-found">
+          <div class="panel-body">
+            <div class="accordion-head">
+              <div>
+                <h2 class="sec-h2" id="qa-heading">大厂高频面试真题自检（先默想 15 秒，再点开核对话术）</h2>
+                <p class="muted">选自本地面经库真实考题，全部用你自己的 <code>nano-vllm</code> 一手实测数字作答，零编造、零心虚。</p>
+              </div>
+              <button type="button" class="tb-btn" commandfor="interview-accordion" command="--toggle-all" aria-expanded="false">
+                <span class="expand-label">展开全部答案</span>
+                <span class="collapse-label">收起全部答案</span>
+              </button>
+            </div>
+
+            <section class="accordion" id="interview-accordion" aria-labelledby="qa-heading">
+              <details>
+                <summary>[024-Q04 百度昆仑芯一面] 你们用 PyTorch Profiler 具体怎么做性能拆解？开了 CUDA Graph 之后还能看到里面的算子并归因到业务阶段吗？</summary>
+                <div class="qa-answer">
+                  <p><strong>第一层（测量纪律，立刻立住专业度）：</strong>我们严守「净耗时与拆占比分家」。因为开启 <code>torch.profiler</code> 会激活底层 CUPTI 回调，在 <code>C=64</code> 下会让单轮耗时从 <code>51.94 ms</code> 涨到 <code>53.41 ms</code>。所以我们脚本先不开探针跑 20 轮，用极轻量的 <code>CUDA event</code> 拿干净阶段墙钟；再开 <code>ProfilerActivity.CPU + CUDA</code> 跑 20 轮专门拆算子占比，并且在进程开头先空跑一次单元素 dummy profile 预热 CUPTI，防止首次订阅漏事件。</p>
+                  <p><strong>第二层（穿透 CUDA Graph 归因）：</strong>开了整图捕获后，GPU 流上仍然能完整看到 <code>636</code> 个展开的硬件 <code>kernel</code>，只是 CPU 侧不再逐个调 <code>cudaLaunchKernel</code>，而是压缩成一次 <code>cudaGraphLaunch</code>。我们在各阶段边界埋 <code>record_function("nvrange:i")</code>，导出 Chrome Trace JSON 后写了个百行归因器：先找落在 CPU <code>nvrange</code> 时间窗内的 <code>cuda_runtime</code> 和 <code>cuda_driver</code> 调用（cuBLASLt 走驱动层，漏了会丢矩阵乘），取出它的 <code>correlation</code> 编号；整张图里的 636 个 GPU 算子全部携带同一个 <code>correlation</code> 号，凭号就能 100% 领回 <code>verify</code> 阶段，未归因时间为 <code>0.00 ms</code>。</p>
+                </div>
+              </details>
+
+              <details>
+                <summary>[009-T01 阿里云] 发现推理服务 MFU / MBU 偏低或尾延迟毛刺大，你的标准排查漏斗是什么？讲一个你亲手抓到的真实案例。</summary>
+                <div class="qa-answer">
+                  <p><strong>三层排查漏斗：</strong>我按「<strong>框架层宏观气泡 → 算子启动碎片 → 单算子硬件 SOL 利用率</strong>」由粗到细查，绝不一上来就怀疑底层算子。</p>
+                  <p><strong>案例 1（抓 CPU 气泡）：</strong>在跑确认集时，正常每轮 <code>15.7 ms</code>（其中图外执行的 <code>ctx_store</code> 仅 <code>0.25 ms</code>），但每隔约 4,300 步就会突然蹦出一个 <code>183–383 ms</code> 的超大毛刺，导致 <code>ITL p99</code> 恶化。对慢轮做毫秒级打点与 Trace 抓拍后发现：GPU 算子其实早就跑完了，那 <code>183 ms</code> 整条 GPU 流全是空白气泡——真凶是图外的 <code>@torch.compile</code> 包装器每步残留少量长寿对象，攒够 1.25 倍触发了 CPython <strong>Gen2 全量垃圾回收（扫 55 万个对象卡死主线程）</strong>，连结束 <code>CUDA event</code> 都被堵在 CPU 上没发出去。</p>
+                  <p><strong>案例 2（抓硬件与协议瓶颈）：</strong>气泡清干净后，在 <code>C=64</code> 下用 <code>PyTorch Profiler</code> 对照实测可达天花板（<code>403 TFLOPS</code> / <code>1.52 TB/s</code>）建 SOL 账本，一眼揪出三个真瓶颈：① <code>verify</code> 的 <code>GEMM</code> 占 <code>23.91 ms</code> 已达 80% 算力峰值（无法靠调优算子提速，只能靠 M4 变长验证把 <code>512</code> 词砍到 <code>284</code> 词，单步省下 <code>8.55 ms</code>）；② <code>FlashAttention-2</code> 因 <code>q_len=8</code> 未触发 GQA 查询打包，只跑到 <code>61%</code> 带宽（决定切 <code>FlashInfer</code>）；③ <code>accept</code> 阶段无矩阵乘却吃掉 <code>4.32 ms</code>，查出是 <code>[512, 151936]</code> FP32 全词表张量搬运了 <code>3.57 GB</code> 显存（改成 Top-84 稀疏契约直接砍掉 <code>1,809</code> 倍流量）。</p>
+                </div>
+              </details>
+
+              <details>
+                <summary>[001-Q11 寒武纪一面] 什么时候光靠 PyTorch Profiler 不够，必须上 Nsight Systems (nsys) 或 Nsight Compute (ncu)？</summary>
+                <div class="qa-answer">
+                  <p><strong>什么时候切 <code>nsys</code>（跨出单进程 Python 视野）：</strong>当系统演进到多卡多进程（比如我们做的双卡 <code>1P1D</code> Prefill-Decode 分离，靠进程间传 KV cache），或者怀疑操作系统线程被抢占、PCIe 异步拷贝和计算流没重叠好时，<code>PyTorch Profiler</code> 看不到进程外和 OS 调度事件，这时候在命令外包一层 <code>nsys profile -t cuda,nvtx,osrt</code> 看全局时间轴。</p>
+                  <p><strong>什么时候切 <code>ncu</code>（单算子内部开胸）：</strong><code>PyTorch Profiler</code> 结合手工算出的字节数/FLOPs 只能算出「这个算子只达到了 61% 的可达带宽」，但看不见它肚子里的硬件计数器。只有当我们自己手写 Triton / CUDA 算子（比如融合残差归一化或稀疏采样算子）跑不到预期 SOL，需要确认到底是<strong>寄存器过多压低了 SM 驻留度（Occupancy）</strong>、<strong>片上 Shared Memory Bank Conflict</strong>，还是<strong>非合并访存导致 L2/HBM 实际读写字节虚高</strong>时，才写一个最小单算子复现脚本，用 <code>ncu --set full -k &lt;kernel名&gt;</code> 看它的 Roofline 和 <code>Warp State Statistics</code>（比如是不是卡在 <code>Stall Long Scoreboard</code> 等显存返回）。绝不能对着完整推理引擎裸跑 <code>ncu</code>。</p>
+                </div>
+              </details>
+
+              <details>
+                <summary>[诚实防穿帮题] JD 里写了 Nsight / ROCm / Neuron Profiler，如果面试官直接问「你亲手敲过 ncu 或国产卡 profiler 吗」，怎么答既诚实又加分？</summary>
+                <div class="qa-answer">
+                  <p><strong>标准高分答法（不装懂 + 亮出已落地的硬核等价物）：</strong></p>
+                  <p>「实话实说，在这个投机解码引擎项目里，我主力深度使用的是 <strong><code>PyTorch Profiler</code>（Kineto Chrome Trace + Perfetto）配合自建的硬件可达 SOL 对照账本</strong>，没有在端到端流程里硬套 <code>ncu</code>——原因很明确：我们引擎底层调的是成熟的 cuBLASLt 和 FlashAttention/FlashInfer，通过 <code>PyTorch Profiler</code> 的 <code>correlation</code> 归因加上双基准实测天花板（<code>403 TFLOPS</code> / <code>1.52 TB/s</code>），已经能把每一毫秒精准拆到『C=64 矩阵乘达 80% SOL 算力墙、注意力因 GQA 未打包卡在 61% 带宽、采样卡在 311 MB FP32 显存搬运、尾延迟毛刺来自 CPython Gen2 GC』，瓶颈全在框架调度与数据契约层，不需要进第三方闭源算子内部数寄存器。如果入职后涉及自研定制算子（CUDA/Triton 或国产芯片算子），我清楚先用系统级 Trace 锁定慢算子、再抽单算子最小脚本用 <code>ncu -k</code>（或 ROCm 的 <code>rocprofv3</code>、昇腾 <code>msprof</code>）查硬件 Roofline 与访存停顿的标准闭环，工具界面换一套快捷键两天就能上手，背后的<strong>硬件天花板建模与剥洋葱定位逻辑</strong>我已经完整跑通了。」</p>
+                </div>
+              </details>
+            </section>
+          </div>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <footer class="shell footer-note">
+    <p>单文件离线交互讲义 · 数据全部锚定自 <code>nano-vllm</code> 实测产物（<code>sol-profile.py</code> / <code>profile-dspark_k7-C64-L1300.json</code> / <code>2026-11-08-M5卡点报告.md</code> / <code>2026-10-31-ctx_store慢轮诊断.md</code>）</p>
+  </footer>
+
+  <script>
+    (() => {
+      // =========================================================================
+      // 1. Progressive Enhancement Fallbacks (focusgroup, scroll fades, commands)
+      // =========================================================================
+      const hasNativeFocusgroup = Object.hasOwn(HTMLElement.prototype, "focusGroup");
+
+      // Tablist management: selection follows focus + hidden="until-found" beforematch sync
+      const tablist = document.querySelector(".tablist");
+      const tabs = Array.from(tablist.querySelectorAll(":scope > button"));
+      const panels = tabs.map((t) => document.querySelector(`[role="tabpanel"][aria-labelledby="${t.id}"]`));
+
+      if (!hasNativeFocusgroup) {
+        tablist.setAttribute("role", "tablist");
+        tabs.forEach((tab) => {
+          tab.setAttribute("role", "tab");
+          tab.tabIndex = tab.getAttribute("aria-selected") === "true" ? 0 : -1;
+        });
+      }
+
+      function selectTab(nextTab, moveFocus = false) {
+        tabs.forEach((tab, idx) => {
+          const isSelected = tab === nextTab;
+          tab.setAttribute("aria-selected", String(isSelected));
+          tab.toggleAttribute("focusgroupstart", isSelected);
+          if (!hasNativeFocusgroup) {
+            tab.tabIndex = isSelected ? 0 : -1;
+          }
+          const panel = panels[idx];
+          if (isSelected) {
+            panel.hidden = false;
+          } else {
+            panel.hidden = "until-found";
+          }
+        });
+        nextTab.scrollIntoView({ block: "nearest", inline: "nearest" });
+        if (moveFocus) {
+          nextTab.focus();
+        }
+        if (nextTab.id === "tab-trace") {
+          requestAnimationFrame(drawCorrelations);
+        }
+      }
+
+      tabs.forEach((tab) => {
+        tab.addEventListener("click", () => selectTab(tab, false));
+        tab.addEventListener("focus", () => {
+          if (tab.getAttribute("aria-selected") !== "true") {
+            selectTab(tab, false);
+          }
+        });
+      });
+
+      if (!hasNativeFocusgroup) {
+        tablist.addEventListener("keydown", (e) => {
+          const current = tabs.indexOf(document.activeElement);
+          if (current < 0) return;
+          const rtl = getComputedStyle(tablist).direction === "rtl";
+          let next = -1;
+          if (e.key === "ArrowRight") next = (current + (rtl ? -1 : 1) + tabs.length) % tabs.length;
+          else if (e.key === "ArrowLeft") next = (current + (rtl ? 1 : -1) + tabs.length) % tabs.length;
+          else if (e.key === "Home") next = 0;
+          else if (e.key === "End") next = tabs.length - 1;
+          if (next >= 0) {
+            e.preventDefault();
+            selectTab(tabs[next], true);
+          }
+        });
+      }
+
+      panels.forEach((panel, idx) => {
+        panel.addEventListener("beforematch", () => selectTab(tabs[idx], false));
+      });
+
+      // Scroll-driven edge fade fallback via IntersectionObserver sentinels
+      if (!CSS.supports("animation-timeline", "scroll()")) {
+        document.querySelectorAll(".scroller").forEach((scroller) => {
+          const startSentinel = document.createElement("span");
+          const endSentinel = document.createElement("span");
+          for (const s of [startSentinel, endSentinel]) {
+            s.setAttribute("aria-hidden", "true");
+            s.style.cssText = "min-inline-size: 1px; min-block-size: 1px; flex: none;";
+          }
+          scroller.prepend(startSentinel);
+          scroller.append(endSentinel);
+          const io = new IntersectionObserver((entries) => {
+            for (const entry of entries) {
+              scroller.classList.toggle(
+                entry.target === startSentinel ? "more-start" : "more-end",
+                !entry.isIntersecting
+              );
+            }
+          }, { root: scroller });
+          io.observe(startSentinel);
+          io.observe(endSentinel);
+        });
+      }
+
+      // Toolbar roving-tabindex fallback when native focusgroup is absent
+      if (!hasNativeFocusgroup) {
+        document.querySelectorAll('[role="toolbar"]').forEach((bar) => {
+          const items = Array.from(bar.querySelectorAll("button"));
+          items.forEach((b, i) => { b.tabIndex = i === 0 ? 0 : -1; });
+          bar.addEventListener("focusin", ({ target }) => {
+            if (items.includes(target)) {
+              items.forEach((b) => { b.tabIndex = b === target ? 0 : -1; });
+            }
+          });
+          bar.addEventListener("keydown", (e) => {
+            const idx = items.indexOf(document.activeElement);
+            if (idx < 0) return;
+            const vertical = bar.getAttribute("aria-orientation") === "vertical";
+            const rtl = getComputedStyle(bar).direction === "rtl";
+            const steps = vertical
+              ? { ArrowDown: 1, ArrowUp: -1 }
+              : { ArrowRight: rtl ? -1 : 1, ArrowLeft: rtl ? 1 : -1 };
+            let next = -1;
+            if (e.key in steps) {
+              next = (idx + steps[e.key] + items.length) % items.length;
+            } else if (e.key === "Home") {
+              next = 0;
+            } else if (e.key === "End") {
+              next = items.length - 1;
+            }
+            if (next >= 0) {
+              e.preventDefault();
+              items[next].focus();
+            }
+          });
+        });
+      }
+
+      // Accordion Expand/Collapse All (Invoker Commands + click fallback)
+      function toggleAllAccordion(button, accordion) {
+        const expand = button.getAttribute("aria-expanded") !== "true";
+        for (const d of accordion.querySelectorAll(":scope > details")) {
+          d.open = expand;
+        }
+        button.setAttribute("aria-expanded", String(expand));
+      }
+
+      document.addEventListener("command", (event) => {
+        if (event.command !== "--toggle-all") return;
+        toggleAllAccordion(event.source, event.target);
+      }, { capture: true });
+
+      if (!Object.hasOwn(HTMLButtonElement.prototype, "commandForElement")) {
+        document.querySelectorAll('[command="--toggle-all"]').forEach((btn) => {
+          btn.addEventListener("click", () => {
+            const target = document.getElementById(btn.getAttribute("commandfor"));
+            if (target) toggleAllAccordion(btn, target);
+          });
+        });
+      }
+
+      document.addEventListener("toggle", (event) => {
+        if (!(event.target instanceof Element) || !event.target.matches(".accordion > details")) return;
+        const accordion = event.target.parentElement;
+        const btn = document.querySelector(`[command="--toggle-all"][commandfor="${accordion.id}"]`);
+        if (!btn) return;
+        const allOpen = Array.from(accordion.querySelectorAll(":scope > details")).every((d) => d.open);
+        btn.setAttribute("aria-expanded", String(allOpen));
+      }, { capture: true });
+
+      // =========================================================================
+      // 2. Perfetto Interactive Multi-Track Data (100% Real nano-vLLM Measurements)
+      // =========================================================================
+      const SCENES = {
+        c64: {
+          bannerTitle: "场景 ①：DSpark k=7 · C=64 · L=1300 单轮稳态时间轴（总宽 53.41 ms）",
+          bannerSub: "注意看第 1、2 轨（CPU 瞬间异步发完指令）与第 3 轨（GPU 滞后跑满 51.46 ms）的错位关系！",
+          unit: "ms",
+          total: 53.41,
+          ticks: [0, 10, 20, 30, 40, 50, 53.41],
+          defaultSpan: "verify_gemm",
+          tracks: [
+            {
+              name: "Python 主线程",
+              meta: "cat: user_annotation",
+              spans: [
+                { id: "cpu_propose", start: 0.2, dur: 2.1, kind: "cpu", label: "nvrange:0 (propose)", sub: "CPU 异步入队" },
+                { id: "cpu_verify", start: 2.5, dur: 2.4, kind: "cpu", label: "nvrange:1 (verify)", sub: "CPU 提前排入流" },
+                { id: "cpu_ctx", start: 48.2, dur: 0.7, kind: "cpu", label: "nvrange:2", sub: "ctx_store" },
+                { id: "cpu_accept", start: 49.0, dur: 1.5, kind: "cpu", label: "nvrange:3 (accept)", sub: "采样入队" }
+              ]
+            },
+            {
+              name: "CUDA Runtime / Driver",
+              meta: "correlation 发射源",
+              spans: [
+                { id: "rt_propose", start: 0.5, dur: 1.4, kind: "runtime", label: "cudaGraphLaunch #1041", sub: "1 次发射 448 算子" },
+                { id: "rt_verify", start: 2.8, dur: 1.6, kind: "runtime", label: "cudaGraphLaunch #1042", sub: "1 次发射 636 算子" },
+                { id: "rt_ctx", start: 48.3, dur: 0.55, kind: "bubble", label: "30× 散装 Launch", sub: "图外! #1043..72" },
+                { id: "rt_accept", start: 49.1, dur: 1.2, kind: "runtime", label: "77× cudaLaunchKernel", sub: "采样/拷贝 #1073+" }
+              ]
+            },
+            {
+              name: "GPU Stream 7",
+              meta: "cat: kernel (51.46 ms)",
+              spans: [
+                { id: "propose_all", start: 0.6, dur: 9.08, kind: "gemm", label: "[GEMM+Attn] Propose 9.08 ms", sub: "448 kernels · 裸跑 8.79 ms" },
+                { id: "verify_gemm", start: 9.75, dur: 23.91, kind: "gemm", label: "[GEMM] Verify 矩阵乘 23.91 ms (80% SOL)", sub: "cutlass::Kernel2 ×145" },
+                { id: "verify_attn", start: 33.70, dur: 13.26, kind: "attn", label: "[Attn] FlashAttn-2 13.26 ms (仅 61% BW!)", sub: "flash_fwd_splitkv ×36" },
+                { id: "verify_gap", start: 47.00, dur: 2.08, kind: "bubble", label: "[Norm/Gap] 2.08 ms", sub: "小算子 1.29 + 空隙 0.79" },
+                { id: "ctx_gpu", start: 49.10, dur: 0.55, kind: "gemm", label: "ctx 0.55", sub: "30 个算子" },
+                { id: "accept_gpu", start: 49.70, dur: 3.65, kind: "sample", label: "[Sample] Accept 4.34 ms", sub: "311 MB FP32 流量!" }
+              ]
+            }
+          ],
+          links: [
+            { from: "rt_propose", to: "propose_all", tag: "corr #1041" },
+            { from: "rt_verify", to: "verify_gemm", tag: "corr #1042 (整图636算子)" },
+            { from: "rt_ctx", to: "ctx_gpu", tag: "30 corr" },
+            { from: "rt_accept", to: "accept_gpu", tag: "77 corr" }
+          ],
+          details: {
+            propose_all: {
+              title: "Propose 阶段（5 层草稿模型推测 k=7 个候选词）",
+              tags: [["框架层 + kernel 层", "layer"], ["90% 可达带宽", "ok"]],
+              metrics: [
+                ["裸跑净墙钟 (CUDA event)", "8.79 ms"],
+                ["开探针墙钟 (Profiled)", "9.08 ms (+0.29 ms)"],
+                ["GPU 算子有效忙碌 / 空隙", "8.32 ms / 0.76 ms"],
+                ["单轮发射算子总数", "448 launches (1 次 Graph)"]
+              ],
+              kernels: [
+                "GEMM 5.00 ms：cutlass::Kernel2 ×28（占可达带宽峰值 90%，几乎摸到物理顶）",
+                "Attention 1.84 ms：flash_fwd_splitkv_kernel ×5（仅达 61% 带宽）",
+                "Sample 0.65 ms + Copy/Norm 0.82 ms：gatherTopK、radixFindKthValues、RMSNorm ×21"
+              ],
+              mechanism: "CPU 早在第 0.5 ms 就通过一次 cudaGraphLaunch (#1041) 把 7 步自回归草稿的 448 个算子一次性塞进 GPU 队列。C=64 下草稿耗时从单并发的 3.56 ms 涨到 8.79 ms，固定开销变厚，开始挤压投机解码的净加速空间。",
+              analogy: "类比（先说断点）：像操作系统把 448 次零碎 write() 系统调用打包成一次 io_uring 批提交。但不一样的地方在于：io_uring 仍在内核态跑软件逻辑，而 CUDA Graph 把算子拓扑和显存指针直接固化在显卡驱动态，回放时零 Python 解释开销。",
+              action: "工程判断：GEMM 已达 90% 带宽上限，改草稿算子没油水；想降这段固定成本，只能在协议层给草稿采样同样瘦身，或在超高并发下自适应缩短投机步数 k。"
+            },
+            verify_gemm: {
+              title: "Verify 阶段 · 矩阵乘主体（目标 8B 模型并行验证 64×8=512 词）",
+              tags: [["硬件层算力受限", "warn"], ["80% 可达算力 SOL (403 TFLOPS)", "ok"]],
+              metrics: [
+                ["Verify 整段净墙钟 / 探针墙钟", "38.11 ms / 39.25 ms"],
+                ["GEMM 算子实测总耗时", "23.91 ms (占整轮 46%)"],
+                ["理论可达算力 SOL 下限", "19.12 ms (达 80% 峰值)"],
+                ["矩阵乘算子构成", "cutlass::Kernel2 ×145"]
+              ],
+              kernels: [
+                "cutlass::Kernel2 (256×128 tile) ×108 次 = 19.14 ms（36 层 QKV / Gate-Up / Down 主力矩阵乘）",
+                "cutlass::Kernel2 (128×256 tile) ×37 次 = 4.77 ms（含最后 lm_head 词表投影）",
+                "为什么 C=1 只要 10.49 ms，C=64 飙到 23.91 ms？因为 512 词跨过了 265 FLOP/B 算力拐点！"
+              ],
+              mechanism: "在 RTX PRO 6000 Blackwell 上，可达算力 403 TFLOPS ÷ 可达带宽 1.52 TB/s = 265 tokens 拐点。C=1 时总共只验 8 个词，纯粹卡在读 15.14 GB 权重上（白捡算力）；到了 C=64 总共验 512 个词，彻底撞上 Tensor Core 算力墙，再怎么调算子最多也只能省不到 4 ms。",
+              analogy: "类比（先说断点）：像高速公路收费站从『车少等发卡（带宽受限）』变成『所有ETC车道每秒过车数已达物理极限（算力受限）』。但不一样的地方在于：车流不能凭空丢弃，而投机解码末尾明知接受率低的草稿词是可以提前截断不验的！",
+              action: "落袋架构收益（M4 变长验证）：既然算子已达 80% SOL 榨不出油水，就往算法-系统协同砍总工作量！按历史接受率只验高命中前缀，把验证总行数从 512 砍到 284，单步直接省下 8.55 ms。"
+            },
+            verify_attn: {
+              title: "Verify 阶段 · FlashAttention-2 注意力瓶颈（61% 带宽警报）",
+              tags: [["kernel 层瓶颈", "warn"], ["仅达 61% 可达带宽 SOL!", "warn"]],
+              metrics: [
+                ["Attention 实测耗时", "13.26 ms (占 Verify 34%)"],
+                ["KV Cache 理论带宽下限", "8.16 ms (12.4 GB ÷ 1.52 TB/s)"],
+                ["实测带宽利用率", "61% (存在明显算子退化)"],
+                ["调用次数与形状", "36 层 × q_len=8, kv_len=1300"]
+              ],
+              kernels: [
+                "flash_fwd_splitkv_kernel ×36 次 = 13.26 ms（单层约 368 µs）",
+                "flash_fwd_splitkv_combine_kernel ×36 次（归约各切分块的在线 softmax 结果）",
+                "源码根因：flash-attention 2 里 GQA 查询打包开关要求 q_len == 1，投机验证 q_len = 8 直接回退！"
+              ],
+              mechanism: "通过 PyTorch Profiler 拿到 13.26 ms，再拿 64 条请求 × 1300 上下文 × 36 层 KV 字节数（12.4 GB）除以实测可达带宽 1.52 TB/s = 8.16 ms，立刻算出利用率只有 61%！顺着源码查到：Qwen3-8B 是 GQA（每组 4 个 Q 头共享 1 个 KV 头），普通解码 q_len=1 时 FA2 会把 4 个 Q 头塞进同一个 Tensor Core 块只读一遍 KV；但投机验证 q_len=8 跳过了该分支，导致 KV 被重复读取。",
+              analogy: "类比（先说断点）：像数据库查询优化器因为查询条件多了个 IN (1..8) 就放弃了合并索引扫描，退回多次重复扫表。但不一样的地方在于：GPU 这里慢在 HBM 显存带宽被重复读取吃掉，而非磁盘寻道。",
+              action: "落袋架构动作：定位到这一层，不用盲目改业务调度，直接引入原生支持 (q_len=8 × group=4)=32 维打包读取 KV 的 FlashInfer 算子库替换 FA2。"
+            },
+            verify_gap: {
+              title: "Verify 阶段 · 归一化/位置编码与启动空隙（CUDA Graph 兜底效果）",
+              tags: [["kernel 层 + 驱动层", "layer"], ["单空隙仅 ~1.2 µs", "ok"]],
+              metrics: [
+                ["小算子合计耗时", "1.29 ms (Norm/RoPE/Silu/KV写)"],
+                ["636 个算子总空隙 (gap_ms)", "0.79 ms (平均每次 1.24 µs)"],
+                ["若不开 CUDA Graph 后果", "636 × 15 µs ≈ 9.5 ms 灾难空隙!"],
+                ["未归因算子时间", "0.00 ms (100% 闭环)"]
+              ],
+              kernels: [
+                "triton_red_fused RMSNorm ×145 = 0.59 ms；triton_poi_fused_mul_silu ×36 = 0.29 ms",
+                "triton_poi_fused RoPE ×72 = 0.17 ms；gpu_memset ×144 = 0.11 ms",
+                "store_kvcache_kernel ×36 = 0.06 ms"
+              ],
+              mechanism: "636 个算子如果靠 Python 逐个发射，光 CPU 解释器加驱动队列开销就要多烧掉近 9 ms；放进 CUDA Graph 后，636 个算子的硬件衔接总空隙被压到了 0.79 ms（每次仅 ~1.2 µs）。",
+              analogy: "类比（先说断点）：像网络发包开启硬件 TSO/GSO 卸载，内核不再为每个 MTU 分片跑一遍协议栈。但不一样的地方在于：CUDA Graph 要求每次重放的显存地址固定不变，动态 batch 必须靠预分配最大缓冲池并切片重指或分档捕获配合。",
+              action: "面试加分点：当面试官问『怎么看是不是 launch-bound』，回答：直接用阶段墙钟减去流上所有 kernel 耗时之和得到 gap_ms——C=1 草稿 gap 占 16% 是典型启动受限，而 Graph 内的 Verify gap 仅占 2%。"
+            },
+            ctx_gpu: {
+              title: "ctx_store 阶段 · 图外执行的隐形定时炸弹（0.55 ms）",
+              tags: [["框架层隐患", "warn"], ["未进 CUDA Graph!", "warn"]],
+              metrics: [
+                ["裸跑净墙钟 / 探针墙钟", "0.54 ms / 0.55 ms"],
+                ["GPU 有效忙碌 / 空隙", "0.49 ms / 0.07 ms"],
+                ["算子发射方式", "30 次散装发射（在 Graph 外）"],
+                ["长稳运行风险", "直接诱发场景 ③ 的 183 ms GC 毛刺!"]
+              ],
+              kernels: [
+                "cutlass::Kernel2 ×6 = 0.44 ms（把本轮接受的词写回草稿模型自己的 KV 缓存）",
+                "Python 层每步调用 @torch.compile 包装函数，残留少量跨代 Python 引用对象"
+              ],
+              mechanism: "在 20 轮短抓拍里，ctx_store 看起来只有 0.55 ms 毫不起眼；但 Perfetto 第 2 轨暴露了它是全轮唯一还在散装调 Python 发射算子的阶段！点击上方工具栏切换到『场景 ③』就能看到它跑满几千轮后捅出的大篓子。",
+              analogy: "类比（先说断点）：像高频交易主循环里夹了一行不起眼的日志字符串拼接，平时只花几微秒，一旦攒满堆内存触发 Stop-The-World GC 就会瞬间断流几百毫秒。但不一样的地方在于：Python 的分代 GC 用的是对象计数比值阈值（>25%）而非固定内存上限。",
+              action: "排障启示：看 Perfetto 不能只盯最宽的绿色条，凡是没收进 CUDA Graph、每步还在走 Python 动态分发的小尾巴，长稳压测必出尾延迟事故。"
+            },
+            accept_gpu: {
+              title: "Accept 阶段 · 拒绝采样与词表搬运（4.32 ms 显存带宽黑洞）",
+              tags: [["框架契约层", "warn"], ["搬运 3.57 GB 显存!", "warn"]],
+              metrics: [
+                ["裸跑净墙钟 / 探针墙钟", "4.32 ms / 4.34 ms"],
+                ["算力需求 vs 实测耗时", "0 TFLOPS 矩阵乘，却花 4.32 ms!"],
+                ["单张词表张量体积", "[512, 151936] FP32 = 311 MB"],
+                ["整段 HBM 读写总量", "约 3.57 GB (77 个算子反复扫)"]
+              ],
+              kernels: [
+                "Sample/Accept 2.08 ms：at::native::sbtopk::radixFindKthValues<float> ×4 = 0.94 ms（在 15 万维上暴力基数排序找 Top-K！）",
+                "Copy 1.30 ms + Elementwise 0.81 ms：FP32 类型转换、除法温度缩放、softmax、指数分布采样反复读写整张 311 MB 大表"
+              ],
+              mechanism: "这是整个项目最漂亮的 Profiler 破案现场！Accept 阶段连一个矩阵乘都没有，为什么 C=64 下居然吃掉 4.32 ms（占整轮 8.3%）？点开 Profiler Top Kernels 一看，77 个 PyTorch 原生算子全在围着 [512, 151936] 的 FP32 全词表张量转圈，每过一个算子就把 311 MB 写回 HBM 再读出来，累计倒腾了 3.57 GB！",
+              analogy: "类比（先说断点）：像微服务每一跳中间件都把 300 MB 原始未过滤的全量表序列化落盘再读一遍，其实下游只需要前 84 行。但不一样的地方在于：GPU 寄存器放不下 15 万维，不融合的原生 PyTorch 算子只能被迫走 HBM 全局显存中转。",
+              action: "落袋神来之笔（Top-84 稀疏采样契约）：既然采样开了 top_k=50，直接在目标模型出口只提取候选集与残差集并集（最多 84 个位置），传输体积从 311 MB 暴降 1,809 倍到 172 KB，采样耗时直接归零到 0.1 ms 级！"
+            }
+          }
+        },
+
+        layer: {
+          bannerTitle: "场景 ②：把 Verify 放大 36 倍看单层 Transformer（总宽 1,060 µs ≈ 1.06 ms）",
+          bannerSub: "这正是你在 Perfetto 里连按 5 次 W 键看到的单层微观结构：一眼认清什么叫算力块、带宽块和微秒级启动缝隙！",
+          unit: "µs",
+          total: 1060,
+          ticks: [0, 200, 400, 600, 800, 1060],
+          defaultSpan: "l_fa2",
+          tracks: [
+            {
+              name: "CUDA Graph 节点流",
+              meta: "stream 7 (单层 17 算子)",
+              spans: [
+                { id: "l_norm1", start: 0, dur: 18, kind: "sample", label: "RMSNorm 4.1µs", sub: "triton_red" },
+                { id: "l_qkv", start: 22, dur: 177, kind: "gemm", label: "[GEMM] QKV Proj 177 µs", sub: "cutlass 256×128" },
+                { id: "l_rope", start: 203, dur: 16, kind: "sample", label: "RoPE+KV写 6.6µs", sub: "triton_poi" },
+                { id: "l_fa2", start: 223, dur: 368, kind: "attn", label: "[Attn] flash_fwd_splitkv 368 µs (61% BW)", sub: "读 344 MB KV 缓存" },
+                { id: "l_combine", start: 595, dur: 22, kind: "attn", label: "combine + Norm", sub: "11 µs" },
+                { id: "l_o_mlp", start: 622, dur: 412, kind: "gemm", label: "[GEMM] O_Proj + GateUp + Down 412 µs", sub: "3 个大矩阵乘连发" },
+                { id: "l_gaps", start: 1036, dur: 24, kind: "bubble", label: "[Gaps] 层内总缝隙 ~21µs", sub: "平均每缝 1.2µs" }
+              ]
+            },
+            {
+              name: "硬件瓶颈性质对照",
+              meta: "Roofline 归类",
+              spans: [
+                { id: "r_mem1", start: 0, dur: 20, kind: "sample", label: "访存小算子", sub: "已用 Triton 融合" },
+                { id: "r_comp1", start: 22, dur: 177, kind: "gemm", label: "Compute-bound (Tensor Core 80%)", sub: "512 词 > 265 拐点" },
+                { id: "r_mem2", start: 223, dur: 394, kind: "attn", label: "Memory-bound (HBM 带宽仅跑出 61%)", sub: "GQA 未打包读 4 遍!" },
+                { id: "r_comp2", start: 622, dur: 412, kind: "gemm", label: "Compute-bound (MLP 占单层 39%)", sub: "SwiGLU 中间维大" }
+              ]
+            }
+          ],
+          links: [
+            { from: "l_qkv", to: "r_comp1", tag: "80% TFLOPS" },
+            { from: "l_fa2", to: "r_mem2", tag: "61% HBM BW" },
+            { from: "l_o_mlp", to: "r_comp2", tag: "80% TFLOPS" }
+          ],
+          details: {
+            l_fa2: {
+              title: "单层显微镜 · flash_fwd_splitkv_kernel（单层耗时 368 µs，36 层共 13.26 ms）",
+              tags: [["kernel 层微观视角", "layer"], ["HBM 带宽型算子", "warn"]],
+              metrics: [
+                ["单层实测耗时", "368 µs (0.368 ms)"],
+                ["36 层累加总耗时", "13.26 ms"],
+                ["单层理论 SOL 下限", "226 µs (344 MB ÷ 1.52 TB/s)"],
+                ["单层可挽回潜力", "约 142 µs/层 × 36 ≈ 5.1 ms!"]
+              ],
+              kernels: [
+                "为什么 Attention 永远跟在 QKV 矩阵乘和 RoPE 后面？因为必须先把新词的 K、V 算出来写进分页缓存（store_kvcache_kernel），才能连同历史 1300 个词一起做注意力归约。",
+                "为什么这里要开 split-KV？因为 batch=64 时每个序列历史长 1300，沿 KV 长度切块并行归约才能塞满全部 SM。"
+              ],
+              mechanism: "在 Perfetto 微距视图下，你会直观看到单层 1,060 µs 被切成了三大块：QKV 矩阵乘（177 µs）+ 注意力读历史 KV（368 µs）+ O 投影与 MLP 矩阵乘（412 µs）。其余所有 RMSNorm、RoPE、SiLU 激活因为开了 @torch.compile 被融合成几微秒的小薄片。",
+              analogy: "类比（先说断点）：像火焰图里把一个 HTTP 请求放大到单次 RPC 调用栈，一眼看清序列化占 2%、数据库 IO 占 35%、密集加解密占 56%。但不一样的地方在于：Perfetto 是严格按真实微秒时间线从左到右排列的时序图，而不是按调用栈合并宽度的统计火焰图。",
+              action: "看图口诀：在单层视图里，长条形大块看『实际耗时 ÷ 手算 SOL』定算法/算子替换；夹在大块之间的细碎薄片看『能不能进融合算子或进 CUDA Graph』。"
+            },
+            l_qkv: {
+              title: "单层显微镜 · QKV 与 MLP 矩阵乘（单层合计 589 µs，36 层 + lm_head 共 23.91 ms）",
+              tags: [["硬件层 Tensor Core", "ok"], ["512 tokens 算力饱和", "ok"]],
+              metrics: [
+                ["单层 QKV 投影耗时", "177 µs"],
+                ["单层 O + GateUp + Down", "412 µs"],
+                ["算术强度 (C=64, k=7)", "约 512 FLOP/Byte (> 265 拐点)"],
+                ["硬件单元状态", "Tensor Core 持续满载 (80% SOL)"]
+              ],
+              kernels: [
+                "cutlass::Kernel2 (256×128 tile)：cuBLASLt 自动选出的大 M 维分块核函数",
+                "对比 C=1 时：同一个算子会切换成瘦长分块核函数，耗时虽降但 99% 时间在等 GDDR7/HBM 送权重"
+              ],
+              mechanism: "矩阵乘做 2·M·N·K 次乘加，当 M = C×(k+1) = 64×8 = 512 时，每从显存读入 1 字节 BF16 权重就能在片上复用 512 次，远超这张卡 265 FLOP/Byte 的拐点，瓶颈彻底从显存带宽切换到 Tensor Core 数学吞吐。",
+              analogy: "类比（先说断点）：像把大块数据读进 CPU L1 Cache 后做 512 轮密集哈希运算，内存总线早就闲下来了，全看 ALU 核心够不够快。但不一样的地方在于：GPU 靠几千个并发线程块在寄存器级直接分摊矩阵分块。",
+              action: "面试考点：如果面试官问『这时候上 FP8 量化有用吗？』，答：非常有用！在 C=64 算力受限区，FP8 Tensor Core 理论算力翻倍，既降带宽又直接把这 23.91 ms 算力墙劈掉近一半！"
+            },
+            l_norm1: {
+              title: "单层显微镜 · Triton 融合小算子（RMSNorm / RoPE / SiLU）",
+              tags: [["TorchInductor 自动融合", "ok"]],
+              metrics: [
+                ["单次 RMSNorm 耗时", "4.1 µs"],
+                ["单次 RoPE + 写 KV", "6.6 µs"],
+                ["如果不融合后果", "拆成 5 个原生算子，光读写显存翻 4 倍"]
+              ],
+              kernels: [
+                "triton_red_fused_...：把残差相加（residual add）和平方均值归一化融进单次 HBM 往返",
+                "triton_poi_fused_mul_silu_split_0：把 Gate/Up 切片、SiLU 激活与逐元素相乘融合成 1 个算子"
+              ],
+              mechanism: "Perfetto 里凡是名字带 triton_poi_fused 或 triton_red_fused 的，都是 PyTorch 2 编译后端自动生成的融合算子。它们在单层里只占几微秒，证明逐元素小算子已经不是瓶颈。",
+              analogy: "类比（先说断点）：像 Linux 管道改造成单进程内存内一次遍历完成过滤+映射，省掉中间临时文件落地。但不一样的地方在于：GPU 融合省掉的是 HBM 全局显存读写往返。",
+              action: "防过度优化：看到单层融合算子只占 1%，千万别再去手写汇编级 RMSNorm——哪怕优化到 0 秒，整轮也只快 0.59 ms（约 1%），这就是奥卡姆剃刀。"
+            },
+            l_gaps: {
+              title: "单层显微镜 · 算子间微秒级缝隙（1.2 µs vs 15 µs 的分水岭）",
+              tags: [["CUDA Graph 硬件衔接", "ok"]],
+              metrics: [
+                ["Graph 内相邻算子空隙", "~1.2 µs (硬件驱动直连)"],
+                ["裸 Python 散装发射空隙", "10–25 µs (Python + Runtime)"],
+                ["何时算 Launch-bound", "空隙比算子本身还宽（如 C=1 草稿）"]
+              ],
+              kernels: [
+                "在 Perfetto 里放大到微秒级，如果看到两个绿色算子块紧挨着（缝隙 ~1–2 µs），说明 CPU 完全跟得上 GPU",
+                "如果看到算子只有 3 µs 宽，但两个算子中间隔着 20 µs 白条，那就是铁板钉钉的 CPU Launch-bound！"
+              ],
+              mechanism: "判断一个工作负载是不是 Launch-bound，在 Perfetto 里只需要看一个视觉特征：GPU 轨道上是『砖块贴砖块』，还是『稀疏栅栏（窄条配宽白缝）』。",
+              analogy: "类比（先说断点）：像网卡发 64B 小包时包间间隔（IFG）加软中断开销反超有效载荷传输时间。但不一样的地方在于：GPU 靠 CUDA Graph 把几百个小包粘成硬件级巨型帧一次性下发。",
+              action: "口诀：窄条配宽缝 = Launch-bound（开 CUDA Graph / 算子融合）；宽条紧贴无白缝 = 算力或带宽受限（算 SOL 比例）。"
+            }
+          }
+        },
+
+        gc: {
+          bannerTitle: "场景 ③：真实排障破案现场 —— 第 3,544 轮突发的 183 ms Python Gen2 GC 巨型气泡",
+          bannerSub: "正常单轮仅 15.7 ms（ctx_store 0.25 ms），突然卡到 198.7 ms！看第 1 轨与第 3 轨对比，1 秒看懂什么叫「CPU 卡死导致 GPU 空转」！",
+          unit: "ms",
+          total: 200,
+          ticks: [0, 20, 50, 100, 150, 200],
+          defaultSpan: "gpu_bubble",
+          tracks: [
+            {
+              name: "Python 主线程",
+              meta: "CPython 解释器状态",
+              spans: [
+                { id: "gc_norm", start: 0, dur: 4.5, kind: "cpu", label: "propose+verify 入队", sub: "正常异步发射" },
+                { id: "gc_stall", start: 15.2, dur: 183.0, kind: "bubble", label: "[CPU 卡死!] CPython Gen2 Full GC 扫描 55 万长寿对象 (183 ms)", sub: "主线程完全冻结，连结束 cudaEventRecord 都被堵住!" }
+              ]
+            },
+            {
+              name: "GPU Stream 7",
+              meta: "RTX PRO 6000 硬件流",
+              spans: [
+                { id: "gc_gpu_work", start: 0.4, dur: 15.1, kind: "gemm", label: "Propose + Verify 正常跑完 (15.1 ms)", sub: "GPU 算力满载" },
+                { id: "gc_ctx_tiny", start: 15.6, dur: 0.5, kind: "sample", label: "ctx 0.25ms", sub: "瞬间算完" },
+                { id: "gpu_bubble", start: 16.2, dur: 182.0, kind: "bubble", label: "[GPU 巨型气泡 / 0% 利用率] 显卡早已算完，干等 CPU 从 GC 醒来发下一轮指令! (182 ms)", sub: "单次毛刺直接打穿 ITL p99 门槛!" }
+              ]
+            },
+            {
+              name: "对照：NTU 集群 300W 墙",
+              meta: "硬件降频对比参考",
+              spans: [
+                { id: "ntu_power", start: 0.4, dur: 54.0, kind: "attn", label: "[硬件层对照] 300W 功耗封顶：无任何空白气泡，但 SM 频率从 2257 掉到 1610 MHz，Verify 被均匀拉长至 54 ms!", sub: "气泡 vs 降频：看一眼 GPU 轨是『空着』还是『变宽』立判!" }
+              ]
+            }
+          ],
+          links: [
+            { from: "gc_stall", to: "gpu_bubble", tag: "CPU 停顿直接投射为 GPU 空转气泡" }
+          ],
+          details: {
+            gpu_bubble: {
+              title: "破案关键帧：GPU 算子仅跑 0.25 ms，阶段计时却报出 183 ms 慢轮！",
+              tags: [["框架层尾延迟事故", "warn"], ["2026-10-31 真实审计归档", "layer"]],
+              metrics: [
+                ["正常轮 ctx_store 耗时", "0.23 – 0.27 ms"],
+                ["慢轮异常读数 (第 3544 轮)", "183.2 ms (暴涨 700 倍!)"],
+                ["C=32 复现触发步数", "第 3206 → 7552 → 12553 步 (精准 1.252× 等比!)"],
+                ["GC 扫描长寿对象规模", "约 550,000 个对象 (停顿 214–383 ms)"]
+              ],
+              kernels: [
+                "为什么 CUDA event 计时也跟着虚高了 183 ms？因为段尾的 end_event.record() 是由 Python 线程调用的！GPU 早在 0.25 ms 时就跑完了 30 个算子，但 Python 在进入 record() 前触发了 Gen2 GC，等 183 ms 后 CPU 醒来才把结束事件塞进流里！",
+                "为什么间隔步数呈精准 1.252 倍几何级数增长？因为 CPython 3.10+ 的 Gen2 触发公式要求 long_lived_pending / long_lived_total > 25%！"
+              ],
+              mechanism: "这是面试里含金量极高的一手排障故事（有疑问、有排除法、有源码与数学实锤）：起初看到 ctx_store 偶发 183 ms 慢轮，第一反应怀疑是不是显存碎片重分配或 torch.compile 重新编译；但核对编译计数为 0，且两次慢轮间隔步数 7552/3206 与 12553/7552 恰好卡在 1.25 倍附近——直接锁定 CPython 分代垃圾回收器的 25% 比例门限！挂上 gc.callbacks 当场抓获 Gen2 回收耗时 247/329/415 ms，与慢轮毫秒级严丝合缝。",
+              analogy: "类比（先说断点）：像 Java 后端服务平时 P50 只要 2 ms，但老年代涨满 25% 触发一次 Stop-The-World Full GC，监控探针把整个 GC 停顿全算进了当前正在处理的那个轻量 Redis 请求头上。但不一样的地方在于：这里连显卡价值几万美元的算力也跟着白白空转了 183 ms。",
+              action: "根治方案：推理稳态热路径上冻结长寿对象池、禁用自动分代 GC（改在请求清空的空闲窗口手动或定步轻量回收），彻底消灭百毫秒级 ITL p99 尖峰。"
+            },
+            gc_stall: {
+              title: "CPython Gen2 分代垃圾回收停顿（CPU 侧罪魁祸首）",
+              tags: [["框架层 Python 运行时", "warn"]],
+              metrics: [
+                ["触发条件", "Gen2 threshold=10 且 pending/total > 25%"],
+                ["三次实测 GC 耗时", "247 ms / 329 ms / 415 ms"],
+                ["对应引擎慢轮毛刺", "214 ms / 296 ms / 383 ms"]
+              ],
+              kernels: [
+                "图外的 ctx_store 每步调 @torch.compile 包装器，每次产生约几十个未及时释放的容器引用升入老年代",
+                "模型加载与编译框架本身已在老年代驻留了约 55 万个对象，一旦触发 Gen2 就要全盘遍历链表判环"
+              ],
+              mechanism: "只看平均值或中位数（Q_steady 仅波动不到 0.5%）根本发现不了这个坑，只有严查『单步 > 3 倍中位数作废闸门』和『ITL p99 尾延迟』才能把它揪出来——这也是为什么大厂面试特别爱问 P99 毛刺排查。",
+              analogy: "类比（先说断点）：像内核路由表每分钟漏几个条目，平时转发速率一点不掉，直到触发全局哈希表重整锁死转发面。但不一样的地方在于：Python GC 只冻住当前解释器线程，硬件流本身没崩，只是断粮了。",
+              action: "面试一句话总结：『平均吞吐看 GPU 满载段（算 SOL），P99 尾延迟毛刺先查 CPU 供粮线程（GC、编译重入、GIL 争抢、日志同步 IO）。』"
+            },
+            ntu_power: {
+              title: "横向对比：气泡变慢 vs 功耗墙降频变慢（一眼区分两种慢法）",
+              tags: [["硬件层 300W 封顶对照", "layer"]],
+              metrics: [
+                ["Colab G4 (600W) Verify", "36.7 – 38.1 ms @ 2257 MHz"],
+                ["NTU 集群 (300W) Verify", "54.0 ms @ ~1610 MHz (+47% 变慢)"],
+                ["DSpark C=64 加速比变化", "从 1.15× 跌破盈亏线至 0.92×!"],
+                ["nvidia-smi 降频字段坑", "clocks_throttle_reasons 恒报 0x0!"]
+              ],
+              kernels: [
+                "GPU 轨特征完全相反：GC 慢轮是『算子宽度不变（0.25 ms），后面拖着 182 ms 大白条』；300W 功耗墙是『完全没有白条，但每个绿色 GEMM 块本身被均匀拉宽了 1.47 倍』！",
+                "集群实战坑：虚拟化或特定驱动下降频原因掩码恒为 0x0，必须直接记录开跑前后的实测 sm_clock_mhz！"
+              ],
+              mechanism: "把这两个真实案例放在一起讲，面试官立刻知道你真正在不同机器（600W 直通卡 vs 300W 集群卡）上调过负载：为什么同一个 commit 在 Colab 快 15%，搬上集群反而倒退 8%？因为 C=1 低负载功耗不满 300W 频率高，C=64 投机验证把 Tensor Core 灌满撞上 300W 墙被迫降频到 1610 MHz，偏心惩罚了高算力密度的投机线。",
+              analogy: "类比（先说断点）：GC 气泡像工人站在流水线旁等上游送零件（停工待料）；功耗降频像供电局拉闸限电，传送带转速直接被调慢了三分之一（全员慢动作）。",
+              action: "实验纪律沉淀：所有 benchmark JSON 强制记录开跑前后 gpu_state（功耗、温度、实测 SM 频率），不同功耗上限的机器绝不混表比较。"
+            }
+          }
+        }
+      };
+
+      // Resolve span aliases to nearest detailed entry
+      const SPAN_ALIAS = {
+        cpu_propose: "propose_all",
+        rt_propose: "propose_all",
+        cpu_verify: "verify_gemm",
+        rt_verify: "verify_gemm",
+        cpu_ctx: "ctx_gpu",
+        rt_ctx: "ctx_gpu",
+        cpu_accept: "accept_gpu",
+        rt_accept: "accept_gpu",
+        l_rope: "l_norm1",
+        r_mem1: "l_norm1",
+        l_combine: "l_fa2",
+        r_mem2: "l_fa2",
+        l_o_mlp: "l_qkv",
+        r_comp1: "l_qkv",
+        r_comp2: "l_qkv",
+        gc_norm: "gpu_bubble",
+        gc_gpu_work: "gpu_bubble",
+        gc_ctx_tiny: "gpu_bubble"
+      };
+
+      let currentSceneKey = "c64";
+      let currentZoom = 1;
+      let showCorr = true;
+      let selectedDetailKey = SCENES.c64.defaultSpan;
+
+      const elBannerTitle = document.getElementById("scene-banner-title");
+      const elBannerSub = document.getElementById("scene-banner-sub");
+      const elRulerUnit = document.getElementById("ruler-unit");
+      const elRulerLane = document.getElementById("ruler-lane");
+      const elTracksMount = document.getElementById("tracks-mount");
+      const elTraceCanvas = document.getElementById("trace-canvas");
+      const elTraceScroll = document.getElementById("trace-scroll");
+      const elCorrSvg = document.getElementById("corr-svg");
+      const elQuickJump = document.getElementById("quick-jump-bar");
+
+      const elInspTitle = document.getElementById("insp-title");
+      const elInspTags = document.getElementById("insp-tags");
+      const elInspDl = document.getElementById("insp-dl");
+      const elInspKernels = document.getElementById("insp-kernels");
+      const elInspMech = document.getElementById("insp-mechanism");
+      const elInspAnalogy = document.getElementById("insp-analogy");
+      const elInspAction = document.getElementById("insp-action");
+      const elStatus = document.getElementById("toolbar-status");
+
+      function resolveDetailKey(scene, spanId) {
+        if (scene.details[spanId]) return spanId;
+        if (SPAN_ALIAS[spanId] && scene.details[SPAN_ALIAS[spanId]]) return SPAN_ALIAS[spanId];
+        return scene.defaultSpan;
+      }
+
+      function renderScene() {
+        const scene = SCENES[currentSceneKey];
+        elBannerTitle.textContent = scene.bannerTitle;
+        elBannerSub.textContent = scene.bannerSub;
+        elRulerUnit.textContent = `单位: ${scene.unit}`;
+        elTraceCanvas.style.setProperty("--canvas-width", `${Math.round(980 * currentZoom)}px`);
+
+        // Ruler ticks
+        elRulerLane.replaceChildren();
+        for (const t of scene.ticks) {
+          const tick = document.createElement("span");
+          tick.className = "ruler-tick";
+          const pct = Math.min((t / scene.total) * 100, 99.2);
+          tick.style.setProperty("--pos", pct.toFixed(3));
+          tick.textContent = `${t} ${scene.unit}`;
+          elRulerLane.append(tick);
+        }
+
+        // Quick-jump chips above stage so even narrow spans (ctx_store 0.55 ms) are 1-click reachable
+        elQuickJump.replaceChildren();
+        const jumpLabel = document.createElement("span");
+        jumpLabel.className = "quick-jump-label";
+        jumpLabel.textContent = "快速点选重点区间：";
+        elQuickJump.append(jumpLabel);
+
+        for (const [dKey, dObj] of Object.entries(scene.details)) {
+          const chip = document.createElement("button");
+          chip.type = "button";
+          chip.className = "jump-chip";
+          chip.dataset.dkey = dKey;
+          chip.dataset.active = String(dKey === selectedDetailKey);
+          chip.textContent = dObj.title.split("（")[0];
+          chip.addEventListener("click", () => {
+            selectedDetailKey = dKey;
+            updateSelectionUI();
+          });
+          elQuickJump.append(chip);
+        }
+
+        // Tracks & spans
+        elTracksMount.replaceChildren();
+        for (const track of scene.tracks) {
+          const row = document.createElement("div");
+          row.className = "track-row";
+
+          const header = document.createElement("div");
+          header.className = "track-label";
+          const nameEl = document.createElement("span");
+          nameEl.className = "track-name";
+          nameEl.textContent = track.name;
+          const metaEl = document.createElement("span");
+          metaEl.className = "track-meta";
+          metaEl.textContent = track.meta;
+          header.append(nameEl, metaEl);
+
+          const lane = document.createElement("div");
+          lane.className = "track-lane";
+
+          for (const sp of track.spans) {
+            const btn = document.createElement("button");
+            btn.type = "button";
+            btn.className = "span-block";
+            btn.id = `span-${sp.id}`;
+            btn.dataset.kind = sp.kind;
+            const dKey = resolveDetailKey(scene, sp.id);
+            btn.dataset.dkey = dKey;
+            btn.dataset.selected = String(dKey === selectedDetailKey);
+            btn.style.setProperty("--start", ((sp.start / scene.total) * 100).toFixed(3));
+            btn.style.setProperty("--dur", ((sp.dur / scene.total) * 100).toFixed(3));
+            btn.setAttribute("aria-label", `${sp.label} (${sp.sub})`);
+
+            const mainTxt = document.createElement("span");
+            mainTxt.textContent = sp.label;
+            const subTxt = document.createElement("span");
+            subTxt.className = "span-sub";
+            subTxt.textContent = sp.sub;
+            btn.append(mainTxt, subTxt);
+
+            btn.addEventListener("click", () => {
+              selectedDetailKey = dKey;
+              updateSelectionUI();
+            });
+            lane.append(btn);
+          }
+
+          row.append(header, lane);
+          elTracksMount.append(row);
+        }
+
+        renderInspector();
+        requestAnimationFrame(drawCorrelations);
+      }
+
+      function updateSelectionUI() {
+        document.querySelectorAll(".jump-chip").forEach((c) => {
+          c.dataset.active = String(c.dataset.dkey === selectedDetailKey);
+        });
+        document.querySelectorAll(".span-block").forEach((b) => {
+          b.dataset.selected = String(b.dataset.dkey === selectedDetailKey);
+        });
+        renderInspector();
+        requestAnimationFrame(drawCorrelations);
+      }
+
+      function renderInspector() {
+        const scene = SCENES[currentSceneKey];
+        const info = scene.details[selectedDetailKey] || scene.details[scene.defaultSpan];
+        elInspTitle.textContent = info.title;
+
+        elInspTags.replaceChildren();
+        for (const [txt, cls] of info.tags) {
+          const span = document.createElement("span");
+          span.className = `tag ${cls}`;
+          span.style.marginInlineEnd = "6px";
+          span.textContent = txt;
+          elInspTags.append(span);
+        }
+
+        elInspDl.replaceChildren();
+        for (const [k, v] of info.metrics) {
+          const box = document.createElement("div");
+          box.className = "kv-box";
+          const dt = document.createElement("dt");
+          dt.textContent = k;
+          const dd = document.createElement("dd");
+          dd.textContent = v;
+          box.append(dt, dd);
+          elInspDl.append(box);
+        }
+
+        elInspKernels.replaceChildren();
+        for (const line of info.kernels) {
+          const li = document.createElement("li");
+          li.textContent = line;
+          elInspKernels.append(li);
+        }
+
+        elInspMech.textContent = info.mechanism;
+        elInspAnalogy.textContent = info.analogy;
+        elInspAction.textContent = info.action;
+      }
+
+      function drawCorrelations() {
+        elCorrSvg.replaceChildren();
+        if (!showCorr) return;
+        const scene = SCENES[currentSceneKey];
+        const canvasRect = elTraceCanvas.getBoundingClientRect();
+        if (canvasRect.width === 0) return;
+
+        const ns = "http://www.w3.org/2000/svg";
+        const defs = document.createElementNS(ns, "defs");
+        const marker = document.createElementNS(ns, "marker");
+        marker.setAttribute("id", "corr-arrow");
+        marker.setAttribute("viewBox", "0 0 10 10");
+        marker.setAttribute("refX", "8");
+        marker.setAttribute("refY", "5");
+        marker.setAttribute("markerWidth", "6");
+        marker.setAttribute("markerHeight", "6");
+        marker.setAttribute("orient", "auto-start-reverse");
+        const arrowPath = document.createElementNS(ns, "path");
+        arrowPath.setAttribute("d", "M 0 1 L 10 5 L 0 9 z");
+        arrowPath.setAttribute("fill", "var(--accent)");
+        marker.append(arrowPath);
+        defs.append(marker);
+        elCorrSvg.append(defs);
+
+        for (const link of scene.links) {
+          const fromEl = document.getElementById(`span-${link.from}`);
+          const toEl = document.getElementById(`span-${link.to}`);
+          if (!fromEl || !toEl) continue;
+
+          const r1 = fromEl.getBoundingClientRect();
+          const r2 = toEl.getBoundingClientRect();
+          const x1 = r1.left - canvasRect.left + Math.min(r1.width * 0.5, 40);
+          const y1 = r1.bottom - canvasRect.top;
+          const x2 = r2.left - canvasRect.left + Math.min(r2.width * 0.22, 36);
+          const y2 = r2.top - canvasRect.top;
+          const midY = (y1 + y2) * 0.5;
+
+          const isHighlighted = toEl.dataset.dkey === selectedDetailKey || fromEl.dataset.dkey === selectedDetailKey;
+
+          const path = document.createElementNS(ns, "path");
+          path.setAttribute("d", `M ${x1} ${y1} C ${x1} ${midY}, ${x2} ${midY}, ${x2} ${y2 - 2}`);
+          path.setAttribute("fill", "none");
+          path.setAttribute("stroke", "var(--accent)");
+          path.setAttribute("stroke-width", isHighlighted ? "2.4" : "1.5");
+          path.setAttribute("stroke-dasharray", isHighlighted ? "none" : "4 3");
+          path.setAttribute("opacity", isHighlighted ? "0.98" : "0.55");
+          path.setAttribute("marker-end", "url(#corr-arrow)");
+          elCorrSvg.append(path);
+        }
+      }
+
+      // Scene & Zoom Toolbar Handlers
+      const sceneBtns = Array.from(document.querySelectorAll("[data-scene]"));
+      sceneBtns.forEach((btn) => {
+        btn.addEventListener("click", () => {
+          currentSceneKey = btn.dataset.scene;
+          selectedDetailKey = SCENES[currentSceneKey].defaultSpan;
+          sceneBtns.forEach((b) => b.setAttribute("aria-pressed", String(b === btn)));
+          renderScene();
+        });
+      });
+
+      const zoomBtns = Array.from(document.querySelectorAll("[data-zoom]"));
+      function applyZoom(z) {
+        currentZoom = z;
+        zoomBtns.forEach((b) => b.setAttribute("aria-pressed", String(Number(b.dataset.zoom) === z)));
+        elTraceCanvas.style.setProperty("--canvas-width", `${Math.round(980 * currentZoom)}px`);
+        requestAnimationFrame(drawCorrelations);
+      }
+      zoomBtns.forEach((btn) => {
+        btn.addEventListener("click", () => applyZoom(Number(btn.dataset.zoom)));
+      });
+
+      const btnCorr = document.getElementById("btn-toggle-corr");
+      btnCorr.addEventListener("click", () => {
+        showCorr = !showCorr;
+        btnCorr.setAttribute("aria-pressed", String(showCorr));
+        drawCorrelations();
+      });
+
+      const btnCopy = document.getElementById("btn-copy-trace");
+      const tracePath = "/Users/tianyuantong/agent/workspace/项目/nano-vllm/outputs/sol-g4-72f993c/trace-dspark_k7-C64-L1300.json.gz";
+      btnCopy.addEventListener("click", async () => {
+        try {
+          await navigator.clipboard.writeText(tracePath);
+          elStatus.textContent = "已复制本地 .json.gz 路径，打开 ui.perfetto.dev 即可拖入查看";
+        } catch {
+          elStatus.textContent = "剪贴板权限受限，请直接复制页面底部代码块中的路径";
+        }
+      });
+
+      // Perfetto W/S/A/D muscle-memory keyboard navigation inside trace viewport
+      const ZOOM_STEPS = [1, 2, 3.5];
+      elTraceScroll.addEventListener("keydown", (e) => {
+        const key = e.key.toLowerCase();
+        if (key === "w" || key === "s") {
+          e.preventDefault();
+          const curIdx = ZOOM_STEPS.indexOf(currentZoom);
+          const nextIdx = key === "w"
+            ? Math.min(curIdx + 1, ZOOM_STEPS.length - 1)
+            : Math.max(curIdx - 1, 0);
+          applyZoom(ZOOM_STEPS[nextIdx]);
+        } else if (key === "a" || key === "d") {
+          e.preventDefault();
+          elTraceScroll.scrollBy({ left: key === "d" ? 180 : -180, behavior: "smooth" });
+        }
+      });
+
+      window.addEventListener("resize", () => requestAnimationFrame(drawCorrelations));
+
+      // Concurrency Filter Toolbar in Tab 3
+      const filterBtns = Array.from(document.querySelectorAll("[data-cfilter]"));
+      const tableRows = Array.from(document.querySelectorAll("#sol-tbody tr"));
+      filterBtns.forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const target = btn.dataset.cfilter;
+          filterBtns.forEach((b) => b.setAttribute("aria-pressed", String(b === btn)));
+          tableRows.forEach((row) => {
+            row.hidden = target !== "all" && row.dataset.c !== target;
+          });
+        });
+      });
+
+      // Initial render
+      renderScene();
+    })();
+  </script>
+</body>
+</html>
