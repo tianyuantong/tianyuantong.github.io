@@ -1,0 +1,101 @@
+---
+import { Icon } from "astro-icon/components";
+import MainGridLayout from "../layouts/MainGridLayout.astro";
+import { url } from "../utils/url-utils";
+
+interface DemoItem {
+	title: string;
+	subtitle: string;
+	category: string;
+	href: string;
+	summary: string;
+	tags: string[];
+}
+
+const demos: DemoItem[] = [
+	{
+		title: "Qwen3-8B → DeepSeek-V4.1-Flash · 模型架构演进剖面图",
+		subtitle: "3b1b 风格 2.5D 交互分镜",
+		category: "大模型架构",
+		href: "/demos/model-arch-qwen3-vs-v41.html",
+		summary:
+			"对比对称稠密 36 层与非对称 CED（20 Encoder + 20 Decoder）、MoE + Engram 存算解耦，以及 4 层锚点全局 KV 压缩（144 KiB/tok → ~890 B/tok）。",
+		tags: ["Qwen3-8B", "DeepSeek-V4.1", "KV Cache", "MoE"],
+	},
+	{
+		title: "nano-vLLM 投机解码 · DSpark 变长验证与 KV 回滚",
+		subtitle: "3b1b 风格六步分镜动画",
+		category: "推理引擎",
+		href: "/demos/nanovllm-speculative-decoding-3b1b.html",
+		summary:
+			"演示一轮六步闭环与不变量 I1、置信度变长不预见裁剪（C=64 提速 1.25×），以及零擦除 KV 账本回滚机制。",
+		tags: ["nano-vLLM", "Speculative Decoding", "DFlash", "DSpark"],
+	},
+	{
+		title: "nano-vLLM 双卡 1P1D 分离与 P2P 停顿根因修复",
+		subtitle: "3b1b 风格修复前后对照动画",
+		category: "分布式推理",
+		href: "/demos/nanovllm-pd-disagg-3b1b.html",
+		summary:
+			"拆解双卡 PD 分离下 891–1,035 ms 长尾停顿的三级根因，以及推式连续 DMA + 96 格环形缓冲 + 四个 CUDA Event 的隔离方案。",
+		tags: ["nano-vLLM", "PD Disaggregation", "CUDA Event", "P2P DMA"],
+	},
+	{
+		title: "金融私有云（华为云 Stack 8.5）· 低倾角立体架构分镜",
+		subtitle: "3b1b 风格 2.5D 六层架构图",
+		category: "云基础设施",
+		href: "/demos/hcs-cloud-architecture-3d.html",
+		summary:
+			"从物理机房、存算分离、Region/AZ 故障域、7 VPC 过墙拓扑到云管/ROMA 与多租户逻辑的六层立体交互拆解。",
+		tags: ["HCS 8.5", "私有云", "VPC", "双活架构"],
+	},
+];
+---
+
+<MainGridLayout title="交互图解" description="3b1b 风格大模型推理、架构演进与云基础设施交互学习页面">
+    <div class="flex w-full rounded-[var(--radius-large)] overflow-hidden relative min-h-32">
+        <div class="card-base z-10 px-6 md:px-9 py-6 relative w-full">
+            <div class="mb-6">
+                <h1 class="text-2xl font-bold text-black/90 dark:text-white/90 mb-2">
+                    交互图解
+                </h1>
+                <p class="text-sm text-black/60 dark:text-white/60">
+                    收录用于辅助学习的 3b1b 风格 2.5D 架构剖面与动画演示，点击卡片即可全屏交互体验。
+                </p>
+            </div>
+
+            <div class="grid grid-cols-1 gap-4">
+                {demos.map((demo) => (
+                    <a
+                        href={url(demo.href)}
+                        data-no-swup
+                        class="group block rounded-xl border border-black/10 dark:border-white/10 bg-black/[0.02] dark:bg-white/[0.02] hover:border-[var(--primary)] hover:bg-[var(--btn-plain-bg-hover)] p-5 transition-all"
+                    >
+                        <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
+                            <span class="text-xs font-semibold px-2.5 py-0.5 rounded-md bg-[var(--btn-regular-bg)] text-[var(--btn-content)]">
+                                {demo.category}
+                            </span>
+                            <span class="text-xs text-black/50 dark:text-white/50 flex items-center gap-1 group-hover:text-[var(--primary)] transition-colors">
+                                {demo.subtitle}
+                                <Icon name="fa6-solid:arrow-up-right-from-square" class="text-[0.7rem] ml-0.5" />
+                            </span>
+                        </div>
+                        <h2 class="text-lg font-bold text-black/90 dark:text-white/90 group-hover:text-[var(--primary)] transition-colors mb-2">
+                            {demo.title}
+                        </h2>
+                        <p class="text-sm text-black/65 dark:text-white/65 leading-relaxed mb-3">
+                            {demo.summary}
+                        </p>
+                        <div class="flex flex-wrap gap-1.5">
+                            {demo.tags.map((tag) => (
+                                <span class="text-xs px-2 py-0.5 rounded bg-black/[0.05] dark:bg-white/[0.08] text-black/60 dark:text-white/60">
+                                    #{tag}
+                                </span>
+                            ))}
+                        </div>
+                    </a>
+                ))}
+            </div>
+        </div>
+    </div>
+</MainGridLayout>

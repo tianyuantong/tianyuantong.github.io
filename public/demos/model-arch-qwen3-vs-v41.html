@@ -1,0 +1,1720 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Qwen3-8B → DeepSeek-V4.1-Flash · 3b1b 风格 2.5D 模型架构演进剖面图</title>
+  <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
+    <script>
+    (function () {
+      var t = localStorage.getItem('theme');
+      if (t === 'dark' || ((!t || t === 'auto') && window.matchMedia('(prefers-color-scheme: dark)').matches)) {
+        document.documentElement.classList.add('dark');
+      }
+    })();
+  </script>
+  <style>
+    :root {
+      --background: #f8fafc;
+      --foreground: #0f172a;
+      --card: #ffffff;
+      --border: #e2e8f0;
+      --muted-foreground: #475569;
+      --primary: #0284c7;
+      --primary-foreground: #ffffff;
+    }
+    html.dark {
+      --background: #0b1120;
+      --foreground: #e2e8f0;
+      --card: #111827;
+      --border: #1e293b;
+      --muted-foreground: #94a3b8;
+      --primary: #38bdf8;
+      --primary-foreground: #082f49;
+    }
+    * { box-sizing: border-box; }
+    button:focus-visible,
+    select:focus-visible,
+    input:focus-visible,
+    summary:focus-visible {
+      outline: 2px solid var(--primary);
+      outline-offset: 2px;
+    }
+    .stage-canvas {
+      display: block;
+      width: 100%;
+      height: 760px;
+      cursor: grab;
+      touch-action: none;
+    }
+    .stage-canvas.dragging { cursor: grabbing; }
+    .stage-canvas.hovering { cursor: pointer; }
+    @media (max-width: 960px) {
+      .stage-canvas { height: 580px; }
+    }
+    .pill-btn[aria-pressed="true"] {
+      background: var(--primary);
+      color: var(--primary-foreground);
+      border-color: var(--primary);
+      font-weight: 600;
+    }
+    .act-btn[aria-pressed="true"] {
+      border-color: var(--primary);
+      background: color-mix(in srgb, var(--primary) 16%, var(--card));
+      color: var(--foreground);
+      font-weight: 600;
+    }
+    .mono-num {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-variant-numeric: tabular-nums;
+    }
+  </style>
+</head>
+<body class="bg-[var(--background)] text-[var(--foreground)] antialiased m-0 p-0">
+  <nav aria-label="返回博客" class="max-w-[1480px] mx-auto px-4 pt-3 flex items-center justify-between text-xs text-[var(--muted-foreground)]">
+    <a href="/demos/" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border border-[var(--border)] bg-[var(--card)] text-[var(--foreground)] no-underline hover:border-[var(--primary)] transition-colors">
+      <span>←</span><span>返回交互图解目录</span>
+    </a>
+    <a href="/" class="text-[var(--muted-foreground)] hover:text-[var(--primary)] no-underline transition-colors">远垌的木屋</a>
+  </nav>
+  <div class="max-w-[1480px] mx-auto px-4 py-3.5 space-y-3">
+    <!-- Executive 3-Takeaway Header -->
+    <header class="bg-[var(--card)] border border-[var(--border)] rounded-xl px-4 py-3 space-y-2.5">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div class="flex flex-wrap items-center gap-2.5">
+          <h1 class="text-base font-semibold tracking-tight m-0">模型架构跃迁：Qwen3-8B → DeepSeek-V4.1-Flash（3b1b 风格 2.5D 分镜）</h1>
+          <span class="text-xs px-2.5 py-0.5 rounded-full border border-[var(--border)] bg-[var(--background)] text-[var(--muted-foreground)] mono-num">
+            全局 KV：144 KiB/tok → ~890 B/tok（压缩 166×）
+          </span>
+        </div>
+        <span class="text-xs text-[var(--muted-foreground)]">依据：Qwen3 报告 &amp; nano-vllm/qwen3.py · DeepSeek-V4.1 报告 (arXiv 2609.19969) · Engram 论文 · DeepInfer 精读 01/04</span>
+      </div>
+
+      <ul class="grid grid-cols-1 md:grid-cols-3 gap-2 text-xs leading-relaxed list-none p-0 m-0">
+        <li class="rounded-lg border border-[var(--border)] bg-[var(--background)] px-3 py-1.5">
+          <strong class="text-[var(--foreground)]">① 对称稠密 → 非对称 CED：</strong>
+          <span class="text-[var(--muted-foreground)]">Qwen3-8B 36 层每层全算（8.2B）；V4.1-Flash 劈成 <strong>20 层 Encoder + 20 层 Decoder</strong>，Prefill 大部分 token 止步 L19（仅激活 <strong>8B</strong>），Decode 走全 40 层（<strong>16B</strong>）。</span>
+        </li>
+        <li class="rounded-lg border border-[var(--border)] bg-[var(--background)] px-3 py-1.5">
+          <strong class="text-[var(--foreground)]">② 计算与记忆双轴解耦：</strong>
+          <span class="text-[var(--muted-foreground)]">主干 <strong>~552B</strong>（MoE 384 选 6+1，MXFP4+FP8 约 <strong>320–330 GB</strong>）常驻 GPU；<strong>Engram 196.6B</strong> 查找表（FP8 <strong>183–189 GiB</strong>）卸载 Host DRAM 走 PCIe 异步预取。</span>
+        </li>
+        <li class="rounded-lg border border-[var(--border)] bg-[var(--background)] px-3 py-1.5">
+          <strong class="text-[var(--foreground)]">③ 36 层 KV → 4 层锚点：</strong>
+          <span class="text-[var(--muted-foreground)]">V4.1-Flash 仅在第 <strong>2, 8, 14, 20</strong> 层产出全局 KV（FP4 Main KV 720B + MXFP4 Indexer K 170B ≈ <strong>890 B/tok</strong>），512K 单条仅 <strong>445 MiB</strong>（Qwen3-8B 需 <strong>72 GiB</strong>）。</span>
+        </li>
+      </ul>
+    </header>
+
+    <main class="space-y-3">
+      <!-- Story Mode Scrubber + Lenses -->
+      <section aria-label="3b1b 分镜剧本与视角控制" class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-3 space-y-2.5">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div class="flex flex-wrap items-center gap-1.5" role="group" aria-label="6 幕分镜演进">
+            <button type="button" id="btn-play-story" class="min-h-8 px-3 py-1 text-xs rounded-lg border border-[var(--primary)] bg-[var(--primary)] text-[var(--primary-foreground)] font-medium cursor-pointer">
+              ▶ 自动逐幕演进
+            </button>
+            <button type="button" class="act-btn min-h-8 px-2.5 py-1 text-xs rounded-lg border border-[var(--border)] bg-[var(--background)] cursor-pointer" data-act="1" aria-pressed="false">1 Qwen3-8B 基线</button>
+            <button type="button" class="act-btn min-h-8 px-2.5 py-1 text-xs rounded-lg border border-[var(--border)] bg-[var(--background)] cursor-pointer" data-act="2" aria-pressed="false">2 CED 双塔拆分</button>
+            <button type="button" class="act-btn min-h-8 px-2.5 py-1 text-xs rounded-lg border border-[var(--border)] bg-[var(--background)] cursor-pointer" data-act="3" aria-pressed="false">3 MoE &amp; mHC</button>
+            <button type="button" class="act-btn min-h-8 px-2.5 py-1 text-xs rounded-lg border border-[var(--border)] bg-[var(--background)] cursor-pointer" data-act="4" aria-pressed="false">4 Engram 卸载</button>
+            <button type="button" class="act-btn min-h-8 px-2.5 py-1 text-xs rounded-lg border border-[var(--border)] bg-[var(--background)] cursor-pointer" data-act="5" aria-pressed="false">5 4层KV &amp; SWA</button>
+            <button type="button" class="act-btn min-h-8 px-2.5 py-1 text-xs rounded-lg border border-[var(--border)] bg-[var(--background)] cursor-pointer" data-act="6" aria-pressed="true">6 双模型同屏对照</button>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-2 text-xs">
+            <div class="flex items-center gap-1" role="group" aria-label="排布方式">
+              <button type="button" class="pill-btn min-h-8 px-2.5 py-1 rounded-lg border border-[var(--border)] bg-[var(--background)] cursor-pointer" data-layout="stack" aria-pressed="true">低倾角立体</button>
+              <button type="button" class="pill-btn min-h-8 px-2.5 py-1 rounded-lg border border-[var(--border)] bg-[var(--background)] cursor-pointer" data-layout="stair" aria-pressed="false">阶梯摊开</button>
+            </div>
+            <label for="explode-range" class="flex items-center gap-1.5 text-[var(--muted-foreground)]">
+              <span>层距</span>
+              <input id="explode-range" type="range" min="0.82" max="1.32" step="0.01" value="1.05" class="w-20 accent-[var(--primary)] cursor-pointer">
+              <span id="explode-readout" class="mono-num text-[var(--foreground)] w-9">1.05×</span>
+            </label>
+            <div class="flex items-center gap-1">
+              <button type="button" id="btn-zoom-out" class="min-h-8 min-w-8 px-2 py-1 rounded-lg border border-[var(--border)] bg-[var(--background)] cursor-pointer" aria-label="缩小视图">−</button>
+              <button type="button" id="btn-zoom-in" class="min-h-8 min-w-8 px-2 py-1 rounded-lg border border-[var(--border)] bg-[var(--background)] cursor-pointer" aria-label="放大视图">+</button>
+              <button type="button" id="btn-reset-view" class="min-h-8 px-2 py-1 rounded-lg border border-[var(--border)] bg-[var(--background)] cursor-pointer">重置</button>
+              <button type="button" id="btn-toggle-anim" class="min-h-8 px-2.5 py-1 rounded-lg border border-[var(--border)] bg-[var(--background)] cursor-pointer">暂停动效</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-1.5 pt-2 border-t border-[var(--border)] text-xs" role="group" aria-label="推理阶段与数据流透视">
+          <span class="text-[var(--muted-foreground)] mr-1">数据流透视：</span>
+          <button type="button" class="pill-btn min-h-7 px-2.5 py-0.5 rounded-md border border-[var(--border)] bg-[var(--background)] cursor-pointer" data-lens="overview" aria-pressed="true">全景均衡</button>
+          <button type="button" class="pill-btn min-h-7 px-2.5 py-0.5 rounded-md border border-[var(--border)] bg-[var(--background)] cursor-pointer" data-lens="prefill" aria-pressed="false">Prefill 路径（仅 8B + 尾 140 截断）</button>
+          <button type="button" class="pill-btn min-h-7 px-2.5 py-0.5 rounded-md border border-[var(--border)] bg-[var(--background)] cursor-pointer" data-lens="decode" aria-pressed="false">Decode 路径（16B + Engram 预取 + DSpark）</button>
+          <button type="button" class="pill-btn min-h-7 px-2.5 py-0.5 rounded-md border border-[var(--border)] bg-[var(--background)] cursor-pointer" data-lens="kv-anatomy" aria-pressed="false">KV 压缩解剖（144 KiB → 890 B）</button>
+        </div>
+      </section>
+
+      <!-- Main 2.5D Canvas + Right Inspector -->
+      <div class="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_350px] gap-4 items-start">
+        <figure class="m-0 bg-[var(--card)] border border-[var(--border)] rounded-xl overflow-hidden">
+          <canvas
+            id="arch-canvas"
+            class="stage-canvas"
+            role="img"
+            aria-label="3Blue1Brown 风格 2.5D 模型架构对比剖面图：左侧展示 Qwen3-8B（36 层稠密 GQA+QK-Norm、每层产出 BF16 KV 合计 144 KiB/tok、512K 需 72 GiB），右侧展示 DeepSeek-V4.1-Flash（40 层 CED 前 20 编码器与后 20 解码器、MoE 384 选 6+1、mHC 4 流残差、Host DRAM 卸载 Engram 196.6B 经 PCIe 异步预取、仅 L2/8/14/20 产出全局 FP4+MXFP4 KV 约 890 B/tok、512K 仅 445 MiB 与每层定长 SWA 环形缓冲）。"
+          ></canvas>
+
+          <!-- 3b1b Subtitle Strip -->
+          <div aria-live="polite" class="px-4 py-2.5 border-t border-[var(--border)] bg-[var(--background)] text-xs leading-relaxed flex flex-wrap items-center justify-between gap-2">
+            <span id="subtitle-text" class="text-[var(--foreground)] font-medium"></span>
+            <span class="text-[11px] text-[var(--muted-foreground)] shrink-0">拖拽平移 · 滚轮缩放 · 点击任意立体块查公式与字节账</span>
+          </div>
+
+          <figcaption class="px-4 py-2 border-t border-[var(--border)] flex flex-wrap items-center gap-4 text-[11px] text-[var(--muted-foreground)]">
+            <span class="inline-flex items-center gap-1.5">
+              <span class="inline-block w-4 h-0.5 bg-[#58C4DD]"></span>Prefill 8B 截断流 / 主干数据流
+            </span>
+            <span class="inline-flex items-center gap-1.5">
+              <span class="inline-block w-4 h-0.5 bg-[#83C167]"></span>Decode 16B 全链路 / 跨层 KV 复用射线
+            </span>
+            <span class="inline-flex items-center gap-1.5">
+              <span class="inline-block w-4 h-0 border-t-2 border-dashed border-[#F0AC5F]"></span>4 层全局 KV 锚点 (L2/8/14/20) / CED L20 投影
+            </span>
+            <span class="inline-flex items-center gap-1.5">
+              <span class="inline-block w-4 h-0 border-t-2 border-dotted border-[#C792EA]"></span>Engram PCIe 5.0 异步预取 / DSpark 草稿特征
+            </span>
+          </figcaption>
+        </figure>
+
+        <!-- Right-Side Technical Spec Inspector -->
+        <aside class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 space-y-3" aria-label="架构构件详情与字节算账">
+          <div class="space-y-1.5">
+            <label for="component-select" class="block text-xs font-medium text-[var(--muted-foreground)]">点击立体构件，或快速切换检视模块：</label>
+            <select id="component-select" class="w-full min-h-9 px-2.5 py-1.5 text-xs rounded-lg border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)] cursor-pointer"></select>
+          </div>
+          <div id="inspector-body" aria-live="polite" class="space-y-3 pt-2 border-t border-[var(--border)] text-xs leading-relaxed"></div>
+        </aside>
+      </div>
+
+      <!-- Accessible Semantic Side-by-Side Table -->
+      <details class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-4">
+        <summary class="text-sm font-medium cursor-pointer select-none">
+          展开查看：Qwen3-8B vs DeepSeek-V4.1-Flash 核心参数、精度与显存硬底账对照表
+        </summary>
+        <div class="mt-3 overflow-x-auto">
+          <table class="w-full border-collapse text-xs text-left">
+            <caption class="text-left text-[var(--muted-foreground)] pb-2">
+              论文与源码核对后的逐项架构对照（Qwen3-8B 来自 Qwen3 报告与 nano-vllm/qwen3.py；DeepSeek-V4.1-Flash 来自 arXiv 2609.19969、Engram 论文、config.json 与 DeepInfer 精读）
+            </caption>
+            <thead>
+              <tr class="border-b border-[var(--border)] text-[var(--muted-foreground)]">
+                <th scope="col" class="py-2 pr-3 font-medium">维度</th>
+                <th scope="col" class="py-2 pr-3 font-medium">Qwen3-8B（本项目基准）</th>
+                <th scope="col" class="py-2 pr-3 font-medium">DeepSeek-V4.1-Flash（40 层 CED）</th>
+                <th scope="col" class="py-2 font-medium">推理系统影响（为什么这么改）</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-[var(--border)]">
+              <tr>
+                <th scope="row" class="py-2 pr-3 font-medium whitespace-nowrap">总参数 / 权重体积</th>
+                <td class="py-2 pr-3">~8.2B（非嵌入 6.95B）；BF16 约 <strong>16.4 GB</strong></td>
+                <td class="py-2 pr-3">主干 <strong>~552B</strong>（MXFP4 路由 + FP8 稠密 ≈ <strong>320–330 GB</strong>）+ 独立 Engram <strong>196.6B</strong>（FP8 <strong>183–189 GiB</strong>）</td>
+                <td class="py-2">MoE 压低单 token 算力，MXFP4 减半 Decode 搬权重带宽，Engram 卸载主机 DRAM 腾空宝贵 HBM</td>
+              </tr>
+              <tr>
+                <th scope="row" class="py-2 pr-3 font-medium whitespace-nowrap">激活参数（P / D）</th>
+                <td class="py-2 pr-3">Prefill 8.2B / Decode 8.2B（100% 稠密全算）</td>
+                <td class="py-2 pr-3"><strong>Prefill ~8B</strong>（仅走前 20 层 Encoder） / <strong>Decode ~16B</strong>（走全 40 层）</td>
+                <td class="py-2">Agent 场景输入极长、输出较短，CED 让绝大多数 prompt token 跳过后 20 层，Prefill 算力近乎减半</td>
+              </tr>
+              <tr>
+                <th scope="row" class="py-2 pr-3 font-medium whitespace-nowrap">层结构与残差流</th>
+                <td class="py-2 pr-3">36 层均匀 Decoder-Only；hidden=4096；单路残差 + Pre-RMSNorm</td>
+                <td class="py-2 pr-3">40 层 CED（L0–19 因果编码器 + L20–39 解码器）；hidden=5120；<strong>mHC 4 路双随机流形残差</strong></td>
+                <td class="py-2">mHC 4× 扩宽特征通道并靠 Sinkhorn-Knopp 双随机矩阵保恒等映射稳定，Mega-mHC 融合核控访存</td>
+              </tr>
+              <tr>
+                <th scope="row" class="py-2 pr-3 font-medium whitespace-nowrap">FFN / 专家与记忆</th>
+                <td class="py-2 pr-3">稠密 SwiGLU（intermediate=12288，无 MoE、无外挂记忆）</td>
+                <td class="py-2 pr-3"><strong>MoE 384 选 6 + 1 共享专家</strong>；外加 <strong>Engram 196.6B</strong> 多头 N-gram O(1) 哈希查表 + 上下文门控</td>
+                <td class="py-2">把静态事实与局部短语剥离出早期神经层交给廉价查表，让 MoE 算力专注高阶推理</td>
+              </tr>
+              <tr>
+                <th scope="row" class="py-2 pr-3 font-medium whitespace-nowrap">注意力与 KV 产出层</th>
+                <td class="py-2 pr-3">36/36 全层 GQA（32Q:8KV，head_dim=128，带 <strong>QK-Norm</strong>、无 QKV bias）</td>
+                <td class="py-2 pr-3"><strong>CSA2</strong>（Full/Reindex/Reuse，Top-512 稀疏）+ 全层 <strong>SWA</strong>（W=128+6）；全局 KV <strong>仅第 2, 8, 14, 20 共 4 层产出</strong></td>
+                <td class="py-2">L2/8/14 再做 2× token 压缩，L20 一次性投影供 L21–39 全复用；SWA 留主机短 TTL 内存池 + 有界重放</td>
+              </tr>
+              <tr>
+                <th scope="row" class="py-2 pr-3 font-medium whitespace-nowrap">全局 KV / token</th>
+                <td class="py-2 pr-3 mono-num"><strong>144 KiB</strong> (147,456 B，BF16)</td>
+                <td class="py-2 pr-3 mono-num"><strong>~890 B</strong>（FP4 Main KV 720 B + MXFP4 Indexer K 170 B）</td>
+                <td class="py-2">缩小 <strong>166 倍</strong>！512K 单条从 72 GiB 骤降到 445 MiB，3FS SSD 保留 72h 缓存与跨机房 PD 分离成立</td>
+              </tr>
+              <tr>
+                <th scope="row" class="py-2 pr-3 font-medium whitespace-nowrap">投机解码接入</th>
+                <td class="py-2 pr-3">nano-vLLM 移植 DFlash / DSpark（提取 5 个辅助层特征）</td>
+                <td class="py-2 pr-3">原生 <strong>DSpark</strong>（读取 Decoder 末 3 层 L37/38/39 隐状态，block=5 + 置信度变长验证）</td>
+                <td class="py-2">高并发靠置信度裁短验证长度，破解 MoE 记忆带宽瓶颈并把单条速度拉过 100+ tok/s</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </details>
+    </main>
+  </div>
+
+  <script>
+    (() => {
+      'use strict';
+
+      // ============================================================
+      // 1. Paper-Verified Technical Data & 6-Act 3b1b Choreography
+      // ============================================================
+      const ACTS = {
+        1: {
+          mode: 'qwen-solo',
+          mod: 'qwen-block',
+          subtitle: '第 1 幕 · 起点 Qwen3-8B：36 层完全同构的稠密单塔（GQA 32Q:8KV + QK-Norm + SwiGLU），单路残差直上直下，但 36 层每层都吐出 BF16 KV（合计 144 KiB/tok）。'
+        },
+        2: {
+          mode: 'v41-ced',
+          mod: 'v41-ced',
+          subtitle: '第 2 幕 · 破局① CED 因果编码器-解码器：40 层从中间劈成左塔 Encoder（L0–19）与右塔 Decoder（L20–39）；Prefill 大部分 token 止步 L19（仅激活 8B），L20 一次性投影全局 KV！'
+        },
+        3: {
+          mode: 'v41-moe',
+          mod: 'v41-moe',
+          subtitle: '第 3 幕 · 破局② MoE 384 选 6+1 & mHC：主干扩到 ~552B 但每步只亮 6 个路由专家（MXFP4）+ 1 个共享专家（FP8），总主干仅 320–330 GB；残差通道由 1 路扩为 4 路双随机流形（mHC）。'
+        },
+        4: {
+          mode: 'v41-engram',
+          mod: 'v41-engram',
+          subtitle: '第 4 幕 · 破局③ Engram 196.6B 条件记忆：静态 N-gram 查找表（FP8 183–189 GiB）整表卸载到 CPU 锁页内存，靠 token ID 确定性哈希提前走 PCIe 5.0 异步预取，门控注入早期层！'
+        },
+        5: {
+          mode: 'v41-kv',
+          mod: 'v41-kv-anchors',
+          subtitle: '第 5 幕 · 破局④ 仅 4 层产出全局 KV（L2, 8, 14, 20）：前 3 层再做 2× token 压缩 + FP4 Main KV（720B）+ MXFP4 Indexer K（170B）= 仅 ~890 B/tok！每层 SWA 128+6 环形缓冲留内存池做有界重放。'
+        },
+        6: {
+          mode: 'compare',
+          mod: 'compare-overview',
+          subtitle: '第 6 幕 · 双模型同屏对照：左塔 Qwen3-8B（512K 吃掉 72 GiB KV）对比右侧 DeepSeek-V4.1-Flash（主干 552B + Engram 196.6B，512K 全局 KV 却只有 445 MiB — 整整小了 166 倍！）。'
+        }
+      };
+
+      const MODULES = {
+        'compare-overview': {
+          tag: '全景对比 · Qwen3-8B vs DeepSeek-V4.1-Flash',
+          title: '从经典稠密单塔到极致稀疏记忆双塔',
+          subtitle: '为什么 748B 巨兽的 KV Cache 反而是 8B 小模型的 1/166？',
+          specs: [
+            'Qwen3-8B（左）：36 层均匀稠密，每层 8 个 KV 头 × 128 维 × BF16 → 144 KiB/tok；512K 上下文单条 KV 高达 72 GiB。',
+            'DeepSeek-V4.1-Flash（右）：主干 ~552B（MXFP4+FP8 约 320–330 GB）+ Engram 196.6B（CPU DRAM 183–189 GiB），Prefill 仅激活 8B / Decode 激活 16B。',
+            '五重 KV 压缩（CED 只留 4 源层 + 前 3 层 2× 序列压缩 + 低秩 + FP4/MXFP4 + SWA 不落盘）把全局 KV 压到 ~890 B/tok，512K 单条仅 445 MiB！'
+          ],
+          why: 'Agent 时代输入动辄 77K–512K、多轮前缀缓存命中率高达 96%，KV 容量与搬运带宽取代模型权重成为第一大成本瓶颈。',
+          formula: '147,456 B (Qwen3-8B) ÷ 890 B (V4.1-Flash) ≈ 165.7× KV 体积压缩',
+          source: 'Qwen3 报告 · DeepSeek-V4.1 报告 (arXiv 2609.19969) · DeepInfer 精读 04'
+        },
+        'qwen-block': {
+          tag: 'Qwen3-8B · 单层微架构 (nanovllm/models/qwen3.py)',
+          title: '36 层均匀稠密块：GQA (32:8) + QK-Norm + SwiGLU',
+          subtitle: 'hidden_size=4096 · intermediate=12288 · head_dim=128 · vocab=151,936',
+          specs: [
+            '注意力子层：qkv_proj 拆出 32 个 Q 头和 8 个 KV 头（4:1 GQA），先对 Q、K 分别过头维 RMSNorm（QK-Norm，去掉 QKV bias），再加 RoPE（base=1e6）进 FlashAttention。',
+            '前馈子层：gate_up_proj（4096 → 2×12288）→ SiluAndMul → down_proj（12288 → 4096），每个 token 100% 触发全部权重（6.95B 非嵌入 + 词表 ≈ 8.2B）。',
+            '单路残差流：每层严格执行 Pre-RMSNorm + 残差相加，你的 nano-vLLM 还额外在指定 5 层截取 aux_out 喂给 DFlash/DSpark 草稿头。'
+          ],
+          why: '结构极简、对 CUDA Graph 与通用推理框架极其友好，QK-Norm 有效防深层训练 logits 爆炸。',
+          formula: 'BF16 权重 ≈ 8.2B × 2 B ≈ 16.4 GB；每层全算无稀疏路由',
+          source: 'Qwen3 Technical Report · nano-vllm-dflash@651a687:nanovllm/models/qwen3.py'
+        },
+        'qwen-kv': {
+          tag: 'Qwen3-8B · 巨型 BF16 KV 储罐',
+          title: '36/36 全层产出 BF16 KV：144 KiB/token',
+          subtitle: '512K 单条请求吃掉 72 GiB 显存（快塞满整张 96G H20）',
+          specs: [
+            '虽然 GQA 把 KV 头从 32 压到了 8（比 MHA 省 4×），但 36 层每一层都必须独立计算并缓存完整序列长度的 K 和 V。',
+            '单条 2K prompt 的 KV = 288 MiB（你 9 月 23 日在 100Gb/s RDMA 实测传完耗时 24.8 ms）；拉长到 77K 平均长度则高达 10.8 GiB/请求！',
+            '到了 512K 上下文，单条请求 KV 暴涨到 72 GiB，并发根本堆不起来。'
+          ],
+          why: '标准 GQA 只在“头数”维度砍了一刀，没有在层维度（跨层共享）、头内维（MLA 低秩）、序列维（2× 压缩/稀疏）和位宽（FP4）上叠加压缩。',
+          formula: '36 层 × 2(K,V) × 8 头 × 128 维 × 2 B(BF16) = 147,456 B = 144 KiB/tok',
+          source: 'DeepInfer 精读 04 §1 & §6 · Qwen3-8B config.json'
+        },
+        'v41-ced': {
+          tag: 'DeepSeek-V4.1-Flash · CED 非对称双塔（40 层）',
+          title: 'Causal Encoder（L0–19）+ Decoder（L20–39）',
+          subtitle: 'Prefill 激活 8B / Decode 激活 16B · 受 YOCO 启发',
+          specs: [
+            '前 20 层（L0–L19）是因果编码器：每个位置仍只看前文，负责消化百万级超长输入并产出顶层隐状态 H_19。',
+            'L20 投影闸门：后 20 层 Decoder 的全局 KV 不由各层自己算，而是在 L20 用 H_19 一次性投影出来，L21–L39 共 19 层直接复用！',
+            'Prefill 截断省算力：绝大多数 prompt token 算完 L19 + L20 全局 KV 投影就停止，只有末尾 KEEP_TOKENS=140 个 token 进 Decoder 预热 SWA，Prefill 算力从 O(NL) 降为 ≈ O(NL/2)（激活 8B）；Decode 新 token 走全 40 层（激活 16B）。'
+          ],
+          why: 'Agent 任务 prompt 占 95%+、生成很短；把全局 KV 投影提前在腰部完成一次，直接砍掉近一半 Prefill 计算量。',
+          formula: 'Prefill 激活 ≈ 8B（半塔） ｜ Decode 激活 ≈ 16B（全塔）',
+          source: 'DeepSeek-V4.1 报告 §2.2 · DeepInfer 精读 04 §2（n_prefill_layer = 20）'
+        },
+        'v41-moe': {
+          tag: 'DeepSeek-V4.1-Flash · 稀疏条件计算主干',
+          title: 'MoE 384 路由专家选 6 + 1 共享专家（~552B 主干）',
+          subtitle: '原生路由专家 MXFP4 + 稠密 FP8 ≈ 320–330 GB',
+          specs: [
+            '每层 MoE 含 384 个细粒度路由专家（每个 token 经路由器选 Top-6 激活）外加 1 个常驻共享专家（n_routed_experts=384, top_k=6, n_shared=1）。',
+            '原生混合低比特：海量路由专家权重存 MXFP4（每 32 元素共享 1 个 UE8M0 缩放），Attention/稠密层存 FP8（32×32 块缩放），整套 ~552B 主干显存压到 ~320–330 GB（全 FP8 需 ~552 GB）。',
+            '部署时 Attention 走 DP（绝不 TP 防复制 KV），MoE 走 Wide-EP（单机 EP8 或超节点 EP64–128）靠 DeepEP 做 All-to-All 并配 EPLB 均衡热专家。'
+          ],
+          why: '用超细粒度路由把 552B 容量和 8B/16B 激活解耦，再用原生 MXFP4 把 Decode 搬权重显存带宽再砍一半（H20 无原生 FP4 Tensor Core 时走 W4A8 核内反量化进 FP8）。',
+          formula: '50 并发单层命中专家比例 ≈ 1 − (1 − 6/384)^50 ≈ 54.5%',
+          source: 'DeepInfer 精读 01 §4 & §5.4 · 042 面经 Q04 显存账'
+        },
+        'v41-mhc': {
+          tag: 'DeepSeek-V4.1-Flash · 新一代残差高速公路',
+          title: 'mHC（流形约束超连接）：4 路并行双随机残差流',
+          subtitle: 'Birkhoff 多面体约束（Sinkhorn-Knopp）+ Mega-mHC 单趟融合核',
+          specs: [
+            '把标准 Transformer 单条 hidden_size=5120 的残差公路扩宽为 4 条并行隐状态流，层间用动态混合矩阵交互信息，大幅增强表征容量而不成倍增加线性层 FLOPs。',
+            '解决无约束超连接（HC）训练梯度爆炸：用 Sinkhorn-Knopp 迭代把跨流混合矩阵投影到双随机矩阵（行和列和均为 1），严格保留恒等映射稳定性。',
+            '推理侧用单趟融合算子 Mega-mHC 消除多流读写造成的额外显存带宽往返。'
+          ],
+          why: '在不膨胀核心矩阵乘算力的前提下拓宽层间信息通道，让 40 层浅宽骨架跑出媲美更深网络的推理精度。',
+          formula: '残差宽度 1× → 4× 流；混合矩阵 H ∈ Birkhoff Polytope (∑row = ∑col = 1)',
+          source: 'mHC 论文 · DeepSeek-V4.1-Flash 技术报告'
+        },
+        'v41-engram': {
+          tag: 'DeepSeek-V4.1-Flash · 独立条件记忆轴（CPU 卸载）',
+          title: 'Engram 196.6B 查找表（FP8 约 183–189 GiB）',
+          subtitle: '确定性多头 N-gram O(1) 哈希查表 · Host Pinned DRAM + PCIe 异步预取',
+          specs: [
+            '与 MoE（条件计算）平行的条件记忆轴：先做词表压缩合并大小写/形态等价词，再对局部 2/3/4-gram 做确定性多头哈希，O(1) 查表取出静态语义向量，经上下文感知门控（α_t）压制哈希碰撞噪声后注入早期/中层残差流（如 L1、L14）。',
+            '为什么能无痛卸载到 CPU 内存？查表地址 100% 由输入 token ID 在本步最开头确定，完全不依赖前面层的隐藏激活！',
+            'GPU 算前面层时，独立拷贝流通过 PCIe 5.0（~45–50 GB/s）把本步稀疏命中的几 MB 嵌入行异步预取上卡，延迟完全藏在计算底下（还可将 Top 1–5% 热行留 GPU HBM 当 L1 缓存）。'
+          ],
+          why: '把死记硬背的实体名、固定搭配和常见短语从昂贵的神经层剥离给廉价哈希表，相当于“白赚”早期层深度来专注逻辑推理（U 型最优配比约 20–25% 给 Engram）。',
+          formula: '196.6B 参数 × FP8 ≈ 183–189 GiB（驻留主机 1–2 TB DDR5，0 占 GPU 主力显存）',
+          source: 'Engram 论文 (Conditional Memory via Scalable Lookup) · 042 面经 Q04'
+        },
+        'v41-kv-anchors': {
+          tag: 'DeepSeek-V4.1-Flash · CSA2 全局 KV 四大锚点',
+          title: '仅 L2, L8, L14, L20 共 4 层产出全局 KV（~890 B/tok）',
+          subtitle: 'FP4 Main KV (720 B) + MXFP4 Indexer K (170 B) · Top-512 稀疏读',
+          specs: [
+            '40 层里只有 kv_source_layer_ids = [2, 8, 14, 20] 真正计算并存储全局 KV；其余全局注意力层按 CSA2 静态模式运行 Reindex（复用 KV、重算 Top-512 索引）或 Reuse（连 KV 带 Top-512 索引一起直接复用）。',
+            'FP4 Main KV（E2M1 512 维 + 每 16 通道 1 个 E4M3 缩放 = 288 B/条）：Encoder 侧 L2/8/14 每 2 token 压 1 条（144 B × 3 = 432 B）+ Decoder 入口 L20 不压缩（288 B）= 720 B/tok。',
+            'MXFP4 Indexer K（128 维 + 每 32 维 UE8M0 = 68 B/条）：同压缩比折合 ~170 B/tok；总计 ~890 B/tok，每 128-token 块仅 ~112 KiB（存 3FS SSD 保留 3–7 天，靠 GPUDirect RDMA 逐层异步换入）。'
+          ],
+          why: '把 512K 单条全局 KV 从 72 GiB 砸到 445 MiB（50 并发仅 ~22.5 GB），彻底消灭超长上下文显存墙，并让 P→D 跨机房 400G RDMA 搬运仅需 ~10 ms。',
+          formula: 'Main KV: 144×3 + 288 = 720 B ｜ Indexer K: 34×3 + 68 = 170 B ｜ 合计 = 890 B/tok',
+          source: 'DeepInfer 精读 04 §1–§2 · arXiv 2609.19969 §2.3 & §2.4.4'
+        },
+        'v41-swa': {
+          tag: 'DeepSeek-V4.1-Flash · 全层局部滑窗与有界重放',
+          title: '全 40 层 SWA（W=128+6 环形缓冲）+ Bounded Replay',
+          subtitle: 'FP8 528 B/tok · 常数体积不随上下文增长 · 严禁落 SSD',
+          specs: [
+            'L0–L1 纯 SWA，L2–L39 每层并行配 SWA（看最近 W=128 个 token + 6 个投机回退位 = 134 槽环形缓冲）；对量化敏感故保留 FP8（512 B 数据 + 16 B 缩放 = 528 B/tok）。',
+            '按生命周期分家：Encoder 20 层 SWA 每条请求固定仅 20 × 134 × 528 B ≈ 1.41 MB，放宿主机 10% 内存池（TTL ~180s，命中率 >98%），绝不写入 3FS SSD。',
+            '若内存池过期丢失（或每次 Prefill 进 Decoder），启用 SWA Bounded Replay 只重算最后 128/140 token 近似恢复（放弃严格逐位等价，换固定 O(W) 重算代价；因此缓存命中上限为 L − 134）。'
+          ],
+          why: '把“看清局部句法细节”交给常数显存的 SWA，把“跨越百万 token 找关键信息”交给 Top-512 稀疏全局注意力，两者协同将持久化 KV 再砍到 V4 的 1/8。',
+          formula: 'Encoder SWA = 20 × 134 × 528 B = 1,415,040 B ≈ 1.35 MiB/请求（常数！）',
+          source: 'DeepInfer 精读 04 §1、§3、§4.3（arXiv 2609.19969 §3.2.2）'
+        },
+        'v41-dspark': {
+          tag: 'DeepSeek-V4.1-Flash · 原生投机解码引擎',
+          title: 'DSpark（读 L37–L39 隐状态 + 置信度变长验证）',
+          subtitle: 'block_size=5 · Markov 低秩串行头 · 突破高并发 Decode 带宽墙',
+          specs: [
+            '直接读取 Decoder 末三层（dspark_target_layer_ids = [37, 38, 39]）的隐状态，一次并行草拟最多 5 个 token，并叠加轻量 Markov 头补回相邻 token 依赖。',
+            'Confidence Head 实时预测每个草稿 token 的接受概率，结合硬件耗时曲线在线动态裁剪验证长度（线上 60 并发下平均验证长度从 5 缩到 3.58，吞吐再提 +5.4%）。',
+            'SWA 环形缓冲专门多留的 6 个槽位（128 + 6 = 134），正是为了给 DSpark 验证被拒后的 KV 回退兜底。'
+          ],
+          why: 'Decode 哪怕用了 MXFP4 仍是 memory-bound，DSpark 读一次 16B/330GB 权重同时验证多个 token，直接把 H20 50 并发单条速度从 ~65 tok/s 推升至 100–130 tok/s。',
+          formula: '单步验证 1 次权重搬运 → 均产 τ ≈ 3.2 token（数学严格分布无损）',
+          source: 'DeepInfer 精读 01 §5.3 & 04 §2 · 042 面经 Q04'
+        }
+      };
+
+      const LENS_META = {
+        'overview': { subtitle: null, focus: null },
+        'prefill': {
+          subtitle: 'Prefill 路径（青光）：长 Prompt 在 Qwen3 走满 36 层（8.2B）；在 V4.1-Flash 中 99% token 止步 L19 → L20 一次性投影全局 KV（仅激活 8B），仅末尾 140 token 跨桥进 Decoder 做 SWA 有界重放！',
+          focus: new Set(['v41-ced', 'v41-engram', 'v41-kv-anchors', 'v41-swa', 'qwen-block'])
+        },
+        'decode': {
+          subtitle: 'Decode 路径（绿光+紫光）：1 个新 token 先凭 token ID 经 PCIe 5.0 异步预取 Host Engram，走完 40 层（激活 16B）并在 L2/8/14/20 仅稀疏读 Top-512 历史 KV，末 3 层喂给 DSpark 变长投机！',
+          focus: new Set(['v41-ced', 'v41-moe', 'v41-mhc', 'v41-engram', 'v41-kv-anchors', 'v41-dspark', 'qwen-block'])
+        },
+        'kv-anatomy': {
+          subtitle: 'KV 压缩解剖（金光）：Qwen3-8B 36 层全吐 BF16（144 KiB/tok → 512K 需 72 GiB） vs V4.1-Flash 仅 L2/8/14(2×压)+L20(1×) 产出 FP4+MXFP4（~890 B/tok → 512K 仅 445 MiB，差 166 倍！）。',
+          focus: new Set(['qwen-kv', 'v41-kv-anchors', 'v41-swa', 'v41-ced'])
+        }
+      };
+
+      const MODULE_ORDER = [
+        'compare-overview', 'qwen-block', 'qwen-kv', 'v41-ced', 'v41-moe',
+        'v41-mhc', 'v41-engram', 'v41-kv-anchors', 'v41-swa', 'v41-dspark'
+      ];
+
+      // ============================================================
+      // 2. State & Smooth Camera Choreography
+      // ============================================================
+      const prefersReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      const state = {
+        act: 6,
+        lens: 'overview',
+        layout: 'stack',
+        stair: 0,
+        targetStair: 0,
+        storyPlaying: false,
+        storyTimer: 0,
+        selectedId: 'compare-overview',
+        hoveredId: null,
+        explode: 1.05,
+        zoom: 1.0,
+        panX: 0,
+        panY: 0,
+        animating: !prefersReducedMotion,
+        time: 0,
+        // Smooth blend weights for act transitions (0..1)
+        visQwen: 1, targetQwen: 1,
+        visCed: 1, targetCed: 1,
+        visMoe: 1, targetMoe: 1,
+        visEngram: 1, targetEngram: 1,
+        visKv: 1, targetKv: 1,
+        camShiftX: 0, targetCamShiftX: 0,
+        camZoomAct: 1, targetCamZoomAct: 1,
+        dragging: false,
+        dragMoved: false,
+        dragStartX: 0,
+        dragStartY: 0,
+        dragOrigPanX: 0,
+        dragOrigPanY: 0
+      };
+
+      const canvas = document.getElementById('arch-canvas');
+      const ctx = canvas.getContext('2d');
+      let hitRegions = [];
+      let canvasW = 1000;
+      let canvasH = 760;
+
+      // ============================================================
+      // 3. 3Blue1Brown (Manim) Theme-Adaptive Palette
+      // ============================================================
+      function isLightMode() {
+        if (document.documentElement.classList.contains('light')) return true;
+        if (document.documentElement.classList.contains('dark')) return false;
+        const bg = getComputedStyle(document.body).backgroundColor;
+        const m = bg.match(/\d+/g);
+        if (m && m.length >= 3) return (0.299 * +m[0] + 0.587 * +m[1] + 0.114 * +m[2]) / 255 > 0.55;
+        return false;
+      }
+
+      function getPalette() {
+        if (isLightMode()) {
+          return {
+            light: true,
+            bgTop: '#F7FAFE',
+            bgBottom: '#EDF3FA',
+            gridDot: 'rgba(15, 23, 42, 0.10)',
+            divider: 'rgba(15, 23, 42, 0.16)',
+            ink: '#0F172A',
+            muted: '#475569',
+            tagBg: 'rgba(255, 255, 255, 0.94)',
+            tagBorder: 'rgba(15, 23, 42, 0.16)',
+            teal: '#0284C7',
+            green: '#15803D',
+            gold: '#B45309',
+            coral: '#DC2626',
+            lavender: '#7C3AED',
+            tealSlab: { top: 'rgba(14,165,233,0.16)', left: 'rgba(2,132,199,0.22)', right: 'rgba(3,105,161,0.28)', stroke: '#0284C7' },
+            greenSlab: { top: 'rgba(22,163,74,0.16)', left: 'rgba(21,128,61,0.22)', right: 'rgba(22,101,52,0.28)', stroke: '#15803D' },
+            goldSlab: { top: 'rgba(245,158,11,0.24)', left: 'rgba(217,119,6,0.30)', right: 'rgba(180,83,9,0.36)', stroke: '#B45309' },
+            coralSlab: { top: 'rgba(239,68,68,0.18)', left: 'rgba(220,38,38,0.24)', right: 'rgba(185,28,28,0.30)', stroke: '#DC2626' },
+            lavSlab: { top: 'rgba(139,92,246,0.16)', left: 'rgba(124,58,237,0.22)', right: 'rgba(109,40,217,0.28)', stroke: '#7C3AED' },
+            slateSlab: { top: '#E2E8F0', left: '#CBD5E1', right: '#94A3B8', stroke: '#475569' },
+            goldSolid: { top: '#FDE68A', left: '#F59E0B', right: '#B45309', stroke: '#92400E' },
+            cylLav: { top: '#DDD6FE', side: '#8B5CF6', sideDark: '#5B21B6', stroke: '#4C1D95' },
+            cylTeal: { top: '#BAE6FD', side: '#38BDF8', sideDark: '#0369A1', stroke: '#075985' },
+            cylGold: { top: '#FDE68A', side: '#F59E0B', sideDark: '#B45309', stroke: '#92400E' },
+            hiStroke: '#0F172A'
+          };
+        }
+        return {
+          light: false,
+          bgTop: '#0A0E18',
+          bgBottom: '#05070D',
+          gridDot: 'rgba(148, 163, 184, 0.15)',
+          divider: 'rgba(148, 163, 184, 0.22)',
+          ink: '#ECEFF4',
+          muted: '#94A3B8',
+          tagBg: 'rgba(10, 14, 24, 0.90)',
+          tagBorder: 'rgba(148, 163, 184, 0.26)',
+          teal: '#58C4DD',
+          green: '#83C167',
+          gold: '#F0AC5F',
+          coral: '#FC6255',
+          lavender: '#C792EA',
+          tealSlab: { top: 'rgba(88,196,221,0.16)', left: 'rgba(41,134,165,0.23)', right: 'rgba(22,85,112,0.32)', stroke: '#58C4DD' },
+          greenSlab: { top: 'rgba(131,193,103,0.16)', left: 'rgba(79,145,62,0.23)', right: 'rgba(46,98,38,0.32)', stroke: '#83C167' },
+          goldSlab: { top: 'rgba(240,172,95,0.28)', left: 'rgba(196,124,42,0.34)', right: 'rgba(138,82,22,0.40)', stroke: '#F0AC5F' },
+          coralSlab: { top: 'rgba(252,98,85,0.20)', left: 'rgba(204,58,48,0.26)', right: 'rgba(142,34,28,0.34)', stroke: '#FC6255' },
+          lavSlab: { top: 'rgba(199,146,234,0.18)', left: 'rgba(138,92,186,0.24)', right: 'rgba(88,52,134,0.32)', stroke: '#C792EA' },
+          slateSlab: { top: '#273449', left: '#1B2536', right: '#111827', stroke: '#64748B' },
+          goldSolid: { top: '#FFE08A', left: '#E09638', right: '#8F5714', stroke: '#FFF0C2' },
+          cylLav: { top: '#DFB6F7', side: '#9A63C9', sideDark: '#4D2873', stroke: '#EED6FC' },
+          cylTeal: { top: '#8BE0F5', side: '#2AA3BE', sideDark: '#145368', stroke: '#BDF0FC' },
+          cylGold: { top: '#FFE08A', side: '#D98E32', sideDark: '#7D4B10', stroke: '#FFF0C2' },
+          hiStroke: '#FFFFFF'
+        };
+      }
+
+      // ============================================================
+      // 4. Low-Pitch 2.5D Axonometric Primitives (Zero Overlap!)
+      // ============================================================
+      const AX_X = 0.92;
+      const AX_Y = 0.24;
+
+      function getCamera() {
+        const stairPad = state.stair * 4.2;
+        const baseScale = Math.min(
+          canvasW / (40.5 + stairPad),
+          canvasH / (6.2 + 17.5 * state.explode)
+        );
+        const S = baseScale * state.zoom * state.camZoomAct;
+        const cx = canvasW * 0.455 + state.camShiftX * S + state.panX;
+        const cy = canvasH * 0.815 + state.panY;
+        return { S, cx, cy };
+      }
+
+      function iso(x, y, z, cam, stairRank = 0) {
+        const sxOff = (stairRank - 2.5) * 0.85 * state.stair;
+        return {
+          x: cam.cx + ((x - y) * AX_X + sxOff) * cam.S,
+          y: cam.cy + (x + y) * AX_Y * cam.S - z * cam.S
+        };
+      }
+
+      function modAlpha(id, base = 1) {
+        if (base <= 0.01) return 0;
+        const meta = LENS_META[state.lens];
+        if (!meta || !meta.focus || !id) return base;
+        if (state.selectedId === id || state.hoveredId === id) return base;
+        return meta.focus.has(id) ? base : base * 0.18;
+      }
+
+      function isHi(id) {
+        return Boolean(id && (state.selectedId === id || state.hoveredId === id));
+      }
+
+      function polyPath(pts) {
+        ctx.beginPath();
+        ctx.moveTo(pts[0].x, pts[0].y);
+        for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i].x, pts[i].y);
+        ctx.closePath();
+      }
+
+      function drawWafer(cam, x0, y0, z0, x1, y1, z1, style, opts = {}) {
+        const id = opts.id || null;
+        const a = modAlpha(id, opts.alpha ?? 1);
+        if (a <= 0.015) return null;
+        const hi = isHi(id);
+        const sr = opts.stairRank || 0;
+
+        const p000 = iso(x0, y0, z0, cam, sr);
+        const p100 = iso(x1, y0, z0, cam, sr);
+        const p110 = iso(x1, y1, z0, cam, sr);
+        const p010 = iso(x0, y1, z0, cam, sr);
+
+        const p001 = iso(x0, y0, z1, cam, sr);
+        const p101 = iso(x1, y0, z1, cam, sr);
+        const p111 = iso(x1, y1, z1, cam, sr);
+        const p011 = iso(x0, y1, z1, cam, sr);
+
+        const leftF = [p010, p110, p111, p011];
+        const rightF = [p100, p110, p111, p101];
+        const topF = [p001, p101, p111, p011];
+
+        ctx.save();
+        ctx.globalAlpha = a;
+        if (hi || opts.glow) {
+          ctx.shadowColor = opts.glowColor || style.stroke;
+          ctx.shadowBlur = hi ? 16 : 11;
+        }
+
+        polyPath(leftF); ctx.fillStyle = style.left; ctx.fill();
+        polyPath(rightF); ctx.fillStyle = style.right; ctx.fill();
+        polyPath(topF); ctx.fillStyle = style.top; ctx.fill();
+        ctx.shadowBlur = 0;
+
+        // Pictorial MoE 384-expert miniature grid on top face (lighting up 6 routed + 1 shared!)
+        if (opts.moeGrid) {
+          const cols = 6, rows = 4;
+          const phase = Math.floor(state.time * 0.9 + (opts.seed || 0));
+          for (let r = 0; r < rows; r++) {
+            for (let c = 0; c < cols; c++) {
+              const idx = r * cols + c;
+              const u0 = x0 + (x1 - x0) * (0.08 + 0.84 * (c / cols));
+              const u1 = x0 + (x1 - x0) * (0.08 + 0.84 * ((c + 0.72) / cols));
+              const v0 = y0 + (y1 - y0) * (0.10 + 0.80 * (r / rows));
+              const v1 = y0 + (y1 - y0) * (0.10 + 0.80 * ((r + 0.68) / rows));
+              const cell = [iso(u0, v0, z1, cam, sr), iso(u1, v0, z1, cam, sr), iso(u1, v1, z1, cam, sr), iso(u0, v1, z1, cam, sr)];
+              const isShared = idx === 0;
+              const isActive = !isShared && ((idx * 7 + phase) % 11 < 3); // ~6 active out of grid
+              polyPath(cell);
+              ctx.fillStyle = isShared ? opts.sharedColor : (isActive ? opts.activeColor : 'rgba(148,163,184,0.16)');
+              ctx.fill();
+            }
+          }
+        }
+
+        // Pictorial Dense FFN / GQA stripe for Qwen3-8B
+        if (opts.denseBars) {
+          for (let i = 0; i < 4; i++) {
+            const u = x0 + (x1 - x0) * (0.15 + i * 0.22);
+            const sA = iso(u, y0 + 0.2, z1, cam, sr);
+            const sB = iso(u, y1 - 0.2, z1, cam, sr);
+            ctx.strokeStyle = style.stroke;
+            ctx.globalAlpha = a * 0.45;
+            ctx.lineWidth = 1.1;
+            ctx.beginPath(); ctx.moveTo(sA.x, sA.y); ctx.lineTo(sB.x, sB.y); ctx.stroke();
+          }
+          ctx.globalAlpha = a;
+        }
+
+        ctx.strokeStyle = hi ? (opts.hiStroke || '#FFFFFF') : style.stroke;
+        ctx.lineWidth = hi ? 2.2 : (opts.lineWidth || 1.15);
+        if (opts.dashed) ctx.setLineDash([4, 3]);
+        polyPath(topF); ctx.stroke();
+        polyPath(leftF); ctx.stroke();
+        polyPath(rightF); ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.restore();
+
+        if (id && a > 0.12) {
+          hitRegions.push({ id, pts: [p001, p101, p100, p110, p010, p011] });
+        }
+        return iso((x0 + x1) * 0.5, (y0 + y1) * 0.5, z1, cam, sr);
+      }
+
+      // Pictorial 3D Cylinder (Storage Tanks: Qwen 72GiB vs V4.1 445MiB + Host Engram 196.6B!)
+      function drawCylinder(cam, x, y, z0, r, h, style, opts = {}) {
+        const id = opts.id || null;
+        const a = modAlpha(id, opts.alpha ?? 1);
+        if (a <= 0.015) return null;
+        const hi = isHi(id);
+        const sr = opts.stairRank || 0;
+
+        const bot = iso(x, y, z0, cam, sr);
+        const top = iso(x, y, z0 + h, cam, sr);
+        const rx = r * AX_X * cam.S * 1.12;
+        const ry = r * AX_Y * cam.S * 1.45;
+
+        ctx.save();
+        ctx.globalAlpha = a;
+        if (hi || opts.glow) {
+          ctx.shadowColor = style.stroke;
+          ctx.shadowBlur = hi ? 16 : 10;
+        }
+
+        const grad = ctx.createLinearGradient(bot.x - rx, bot.y, bot.x + rx, bot.y);
+        grad.addColorStop(0, style.side);
+        grad.addColorStop(0.5, style.top);
+        grad.addColorStop(1, style.sideDark);
+
+        ctx.beginPath();
+        ctx.ellipse(bot.x, bot.y, rx, ry, 0, 0, Math.PI);
+        ctx.lineTo(top.x - rx, top.y);
+        ctx.ellipse(top.x, top.y, rx, ry, 0, Math.PI, 0, true);
+        ctx.closePath();
+        ctx.fillStyle = grad;
+        ctx.fill();
+        ctx.shadowBlur = 0;
+
+        // Horizontal table / memory slot rings
+        const rings = opts.rings || 4;
+        ctx.strokeStyle = 'rgba(255,255,255,0.32)';
+        ctx.lineWidth = 0.9;
+        for (let i = 1; i < rings; i++) {
+          const pr = iso(x, y, z0 + (h * i) / rings, cam, sr);
+          ctx.beginPath();
+          ctx.ellipse(pr.x, pr.y, rx, ry, 0, 0.06 * Math.PI, 0.94 * Math.PI);
+          ctx.stroke();
+        }
+
+        ctx.beginPath();
+        ctx.ellipse(top.x, top.y, rx, ry, 0, 0, Math.PI * 2);
+        ctx.fillStyle = style.top;
+        ctx.fill();
+        ctx.strokeStyle = hi ? (opts.hiStroke || '#FFFFFF') : style.stroke;
+        ctx.lineWidth = hi ? 2.2 : 1.25;
+        ctx.stroke();
+
+        ctx.beginPath();
+        ctx.moveTo(top.x - rx, top.y);
+        ctx.lineTo(bot.x - rx, bot.y);
+        ctx.ellipse(bot.x, bot.y, rx, ry, 0, Math.PI, 0, true);
+        ctx.lineTo(top.x + rx, top.y);
+        ctx.stroke();
+
+        ctx.restore();
+
+        if (id && a > 0.12) {
+          hitRegions.push({
+            id,
+            pts: [
+              { x: top.x - rx, y: top.y - ry },
+              { x: top.x + rx, y: top.y - ry },
+              { x: bot.x + rx, y: bot.y + ry },
+              { x: bot.x - rx, y: bot.y + ry }
+            ]
+          });
+        }
+        return top;
+      }
+
+      // Pictorial SWA Ring Buffer Halo (128 + 6 constant-size ring!)
+      function drawSwaRing(cam, x, y, z, r, color, alpha, sr, id) {
+        const a = modAlpha(id, alpha);
+        if (a <= 0.03) return;
+        const c = iso(x, y, z, cam, sr);
+        const rx = r * cam.S;
+        const ry = r * 0.42 * cam.S;
+        ctx.save();
+        ctx.globalAlpha = a;
+        ctx.strokeStyle = color;
+        ctx.lineWidth = 1.6;
+        ctx.setLineDash([4, 2.5]);
+        ctx.beginPath();
+        ctx.ellipse(c.x, c.y, rx, ry, 0, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.setLineDash([]);
+        // Moving write pointer bead on ring buffer
+        const ang = state.time * 1.4 + z;
+        ctx.fillStyle = color;
+        ctx.beginPath();
+        ctx.arc(c.x + Math.cos(ang) * rx, c.y + Math.sin(ang) * ry, 2.4, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+
+      function drawFlow(cam, pts, opts = {}) {
+        const pts2D = pts.map(p => iso(p[0], p[1], p[2], cam, p[3] || 0));
+        if (pts2D.length < 2) return;
+        const a = opts.alpha ?? 1;
+        if (a <= 0.02) return;
+
+        ctx.save();
+        ctx.globalAlpha = a;
+        ctx.lineCap = 'round';
+        ctx.lineJoin = 'round';
+
+        if (opts.glow) {
+          ctx.strokeStyle = opts.color;
+          ctx.globalAlpha = a * 0.28;
+          ctx.lineWidth = (opts.width || 2) + 4.5;
+          ctx.beginPath();
+          ctx.moveTo(pts2D[0].x, pts2D[0].y);
+          for (let i = 1; i < pts2D.length; i++) ctx.lineTo(pts2D[i].x, pts2D[i].y);
+          ctx.stroke();
+        }
+
+        ctx.globalAlpha = a;
+        ctx.strokeStyle = opts.color;
+        ctx.lineWidth = opts.width || 2;
+        if (opts.dash) ctx.setLineDash(opts.dash);
+        ctx.beginPath();
+        ctx.moveTo(pts2D[0].x, pts2D[0].y);
+        for (let i = 1; i < pts2D.length; i++) ctx.lineTo(pts2D[i].x, pts2D[i].y);
+        ctx.stroke();
+        ctx.setLineDash([]);
+
+        if (opts.arrow !== false) {
+          const pA = pts2D[pts2D.length - 2];
+          const pB = pts2D[pts2D.length - 1];
+          const ang = Math.atan2(pB.y - pA.y, pB.x - pA.x);
+          const sz = Math.max(5.5, cam.S * 0.20);
+          ctx.fillStyle = opts.color;
+          ctx.beginPath();
+          ctx.moveTo(pB.x, pB.y);
+          ctx.lineTo(pB.x - sz * Math.cos(ang - 0.45), pB.y - sz * Math.sin(ang - 0.45));
+          ctx.lineTo(pB.x - sz * Math.cos(ang + 0.45), pB.y - sz * Math.sin(ang + 0.45));
+          ctx.closePath();
+          ctx.fill();
+        }
+
+        if (opts.beads) {
+          let total = 0;
+          const segs = [];
+          for (let i = 1; i < pts2D.length; i++) {
+            const len = Math.hypot(pts2D[i].x - pts2D[i - 1].x, pts2D[i].y - pts2D[i - 1].y);
+            segs.push({ a: pts2D[i - 1], b: pts2D[i], len, start: total });
+            total += len;
+          }
+          const count = opts.beadCount || 2;
+          const speed = opts.speed || 0.25;
+          for (let k = 0; k < count; k++) {
+            const f = ((state.time * speed + k / count) % 1 + 1) % 1;
+            const d = f * total;
+            for (const s of segs) {
+              if (d >= s.start && d <= s.start + s.len && s.len > 0) {
+                const u = (d - s.start) / s.len;
+                const bx = s.a.x + (s.b.x - s.a.x) * u;
+                const by = s.a.y + (s.b.y - s.a.y) * u;
+                ctx.fillStyle = opts.color;
+                ctx.beginPath(); ctx.arc(bx, by, Math.max(3.2, cam.S * 0.105), 0, Math.PI * 2); ctx.fill();
+                ctx.fillStyle = '#FFFFFF';
+                ctx.beginPath(); ctx.arc(bx, by, Math.max(1.4, cam.S * 0.048), 0, Math.PI * 2); ctx.fill();
+                break;
+              }
+            }
+          }
+        }
+        ctx.restore();
+      }
+
+      function drawArch(cam, pA, pB, archH, opts = {}) {
+        const steps = 20;
+        const pts = [];
+        for (let i = 0; i <= steps; i++) {
+          const t = i / steps;
+          pts.push([
+            pA[0] + (pB[0] - pA[0]) * t,
+            pA[1] + (pB[1] - pA[1]) * t,
+            pA[2] + (pB[2] - pA[2]) * t + Math.sin(Math.PI * t) * archH,
+            (pA[3] || 0) + ((pB[3] || 0) - (pA[3] || 0)) * t
+          ]);
+        }
+        drawFlow(cam, pts, opts);
+      }
+
+      function drawTag(x, y, text, pal, opts = {}) {
+        const a = opts.alpha ?? 1;
+        if (a <= 0.04) return;
+        ctx.save();
+        ctx.globalAlpha = a;
+        const fs = Math.max(10.5, Math.min(12.5, opts.size || 11));
+        ctx.font = `600 ${fs}px -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif`;
+        const w = ctx.measureText(text).width + (opts.dot ? 19 : 12);
+        const h = fs + 7;
+        const align = opts.align || 'center';
+        let rx = align === 'left' ? x : (align === 'right' ? x - w : x - w / 2);
+        rx = Math.max(8, Math.min(canvasW - w - 8, rx));
+        const ry = Math.max(8, Math.min(canvasH - h - 8, y - h / 2));
+        const cyTag = ry + h / 2;
+
+        ctx.beginPath();
+        ctx.roundRect(rx, ry, w, h, 5);
+        ctx.fillStyle = pal.tagBg;
+        ctx.fill();
+        ctx.strokeStyle = opts.border || pal.tagBorder;
+        ctx.lineWidth = opts.borderWidth || 1;
+        ctx.stroke();
+
+        if (opts.dot) {
+          ctx.fillStyle = opts.dot;
+          ctx.beginPath();
+          ctx.arc(rx + 7, cyTag, 2.5, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.fillStyle = opts.color || pal.ink;
+        ctx.textAlign = 'left';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(text, rx + (opts.dot ? 13 : 6), cyTag + 0.5);
+        ctx.restore();
+      }
+
+      function drawRay(cam, p3D, dx, dy, text, pal, opts = {}) {
+        const a = modAlpha(opts.id, opts.alpha ?? 1);
+        if (a <= 0.05) return;
+        const p = iso(p3D[0], p3D[1], p3D[2], cam, p3D[3] || 0);
+        const tx = p.x + dx;
+        const ty = p.y + dy;
+        ctx.save();
+        ctx.globalAlpha = a * 0.82;
+        ctx.strokeStyle = opts.dot || pal.muted;
+        ctx.lineWidth = 1;
+        ctx.beginPath(); ctx.moveTo(p.x, p.y); ctx.lineTo(tx, ty); ctx.stroke();
+        ctx.fillStyle = opts.dot || pal.teal;
+        ctx.beginPath(); ctx.arc(p.x, p.y, 2.4, 0, Math.PI * 2); ctx.fill();
+        ctx.restore();
+        drawTag(tx, ty, text, pal, { ...opts, alpha: a, align: dx >= 0 ? 'left' : 'right' });
+      }
+
+      // ============================================================
+      // 5. Render Both Architectures (Qwen3-8B & DeepSeek-V4.1-Flash)
+      // ============================================================
+      function draw() {
+        const pal = getPalette();
+        const cam = getCamera();
+        const e = state.explode;
+        hitRegions = [];
+
+        // Deep Manim obsidian / drafting board backdrop
+        const bg = ctx.createLinearGradient(0, 0, 0, canvasH);
+        bg.addColorStop(0, pal.bgTop);
+        bg.addColorStop(1, pal.bgBottom);
+        ctx.fillStyle = bg;
+        ctx.fillRect(0, 0, canvasW, canvasH);
+
+        // Subtle coordinate dot grid
+        ctx.save();
+        ctx.fillStyle = pal.gridDot;
+        for (let gx = -12; gx <= 12; gx += 1.6) {
+          for (let gy = -10; gy <= 10; gy += 1.6) {
+            const gp = iso(gx, gy, -0.8, cam, 0);
+            if (gp.x > 0 && gp.x < canvasW && gp.y > 0 && gp.y < canvasH) {
+              ctx.fillRect(gp.x - 0.8, gp.y - 0.8, 1.6, 1.6);
+            }
+          }
+        }
+        ctx.restore();
+
+        // ========================================================
+        // PART A: Qwen3-8B (Left Side: x ∈ [-9.6, -6.2], y ∈ [+5.6, +9.0])
+        // x-y ∈ [-18.6, -11.8] -> cleanly on the LEFT 28%!
+        // x+y ∈ [-4.0, +2.8]   -> centered vertically!
+        // ========================================================
+        if (state.visQwen > 0.02) {
+          const qa = state.visQwen;
+          const qx0 = -9.4, qx1 = -6.4, qy0 = 5.8, qy1 = 8.8;
+
+          // Base GPU Platform (Single RTX / H20 card, 16.4 GB BF16 weights)
+          drawWafer(cam, qx0 - 0.4, qy0 - 0.4, -0.5, qx1 + 0.4, qy1 + 0.4, 0.0, pal.slateSlab, {
+            id: 'qwen-block', alpha: qa * 0.9, hiStroke: pal.hiStroke
+          });
+
+          // 6 Visual Representative Strata of Qwen3-8B's 36 Identical Dense Layers
+          const qLabels = ['Embed (151,936)', 'L0–L5 · GQA+QK-Norm', 'L6–L17 · 全稠密 SwiGLU', 'L18–L29 · 全稠密 SwiGLU', 'L30–L35 · 全稠密 SwiGLU', 'LM Head (151,936)'];
+          const zStepQ = 2.65 * e;
+          for (let i = 0; i < 6; i++) {
+            const z0 = 0.7 + i * zStepQ;
+            const z1 = z0 + (i === 0 || i === 5 ? 0.34 : 0.50);
+            const st = (i === 0 || i === 5) ? pal.slateSlab : pal.tealSlab;
+            drawWafer(cam, qx0, qy0, z0, qx1, qy1, z1, st, {
+              id: 'qwen-block',
+              alpha: qa,
+              denseBars: i >= 1 && i <= 4,
+              stairRank: i * 0.9,
+              hiStroke: pal.hiStroke
+            });
+
+            // EVERY layer (1..4) pours BF16 KV into Qwen3's giant KV tank!
+            if (i >= 1 && i <= 4) {
+              drawFlow(cam, [
+                [qx1, (qy0 + qy1) * 0.5, z0 + 0.25, i * 0.9],
+                [qx1 + 1.15, qy0 - 0.2, 1.8 + i * 0.65, 0]
+              ], {
+                color: pal.teal,
+                width: state.lens === 'kv-anatomy' ? 2.2 : 1.3,
+                alpha: modAlpha('qwen-kv', qa * 0.78),
+                beads: state.lens === 'kv-anatomy' || state.act === 1,
+                beadCount: 1,
+                speed: 0.30
+              });
+            }
+          }
+
+          // Single White/Cyan Residual Stream straight up the spine (1× stream vs mHC 4×!)
+          drawFlow(cam, [
+            [(qx0 + qx1) * 0.5, (qy0 + qy1) * 0.5, 0.9, 0],
+            [(qx0 + qx1) * 0.5, (qy0 + qy1) * 0.5, 0.7 + 5 * zStepQ + 0.3, 4.5]
+          ], {
+            color: pal.teal,
+            width: 2.2,
+            alpha: modAlpha('qwen-block', qa * 0.9),
+            beads: state.lens === 'prefill' || state.lens === 'decode' || state.act === 1,
+            beadCount: 3,
+            speed: 0.26
+          });
+
+          // GIANT Qwen3-8B BF16 KV Tank (72 GiB @ 512K — towering tall cylinder!)
+          drawCylinder(cam, -5.0, 5.1, 0.0, 0.92, 5.2, pal.cylTeal, {
+            id: 'qwen-kv',
+            alpha: qa,
+            rings: 7,
+            glow: state.lens === 'kv-anatomy',
+            hiStroke: pal.hiStroke
+          });
+
+          // Clean labels for Qwen3-8B
+          const qTop = iso((qx0 + qx1) * 0.5, (qy0 + qy1) * 0.5, 0.7 + 5 * zStepQ + 1.55, cam, 4.5);
+          drawTag(qTop.x, qTop.y, 'Qwen3-8B · 36 层均匀稠密 (8.2B)', pal, { dot: pal.teal, size: 11.5, alpha: qa });
+
+          const qBot = iso((qx0 + qx1) * 0.5, qy1 + 1.1, -0.55, cam, 0);
+          drawTag(qBot.x, qBot.y, 'BF16 权重 16.4 GB · 全层全算', pal, { size: 10.5, alpha: modAlpha('qwen-block', qa) });
+
+          const qKvTop = iso(-5.0, 5.1, 5.85, cam, 0);
+          drawTag(qKvTop.x, qKvTop.y, '36层全存: 144 KiB/tok', pal, { dot: pal.coral, size: 10.5, alpha: modAlpha('qwen-kv', qa) });
+          const qKvBot = iso(-5.0, 5.1, -0.55, cam, 0);
+          drawTag(qKvBot.x, qKvBot.y, '512K 需 72 GiB!', pal, { color: pal.coral, size: 10.5, alpha: modAlpha('qwen-kv', qa) });
+
+          // Extra anatomy labels in Act 1 solo mode
+          if (state.act === 1) {
+            drawRay(cam, [qx0, (qy0 + qy1) * 0.5, 0.7 + 3 * zStepQ + 0.25, 2.7], -18, 0, 'GQA 32Q:8KV + QK-Norm + RoPE', pal, { id: 'qwen-block', dot: pal.teal, alpha: qa });
+            drawRay(cam, [qx0, (qy0 + qy1) * 0.5, 0.7 + 2 * zStepQ + 0.25, 1.8], -18, 0, 'SwiGLU (4096 → 12288 → 4096)', pal, { id: 'qwen-block', dot: pal.gold, alpha: qa });
+            drawRay(cam, [qx0, (qy0 + qy1) * 0.5, 0.7 + 1 * zStepQ + 0.25, 0.9], -18, 0, '单路残差流 (1×)', pal, { id: 'qwen-block', dot: pal.green, alpha: qa });
+          }
+        }
+
+        // Crisp Vertical Manim Divider in Side-by-Side Mode (Act 6)
+        if (state.visQwen > 0.3 && state.visCed > 0.3) {
+          const divTop = iso(-3.8, 3.8, 13.8 * e, cam, 0);
+          const divBot = iso(-3.8, 3.8, -1.2, cam, 0);
+          ctx.save();
+          ctx.strokeStyle = pal.divider;
+          ctx.lineWidth = 1.2;
+          ctx.setLineDash([4, 5]);
+          ctx.beginPath();
+          ctx.moveTo(divTop.x, divTop.y);
+          ctx.lineTo(divBot.x, divBot.y);
+          ctx.stroke();
+          ctx.setLineDash([]);
+          ctx.restore();
+        }
+
+        // ========================================================
+        // PART B: DeepSeek-V4.1-Flash (40-Layer CED + Engram + CSA2)
+        // 3 spacious, zero-overlap columns on the right!
+        //   Col 1: Host DRAM Engram 196.6B     (x ∈ [-2.6, -0.6], y ∈ [1.2, 3.2])
+        //   Col 2: Causal Encoder L0–L19 (8B)  (x ∈ [ 0.6,  3.8], y ∈ [-2.2, 1.0])
+        //   Col 3: Decoder L20–L39 (16B)       (x ∈ [ 5.8,  9.0], y ∈ [-7.4, -4.2])
+        // ========================================================
+        if (state.visCed > 0.02) {
+          const va = state.visCed;
+          const ex0 = 0.6, ex1 = 3.8, ey0 = -2.2, ey1 = 1.0;       // Encoder Tower
+          const dx0 = 5.8, dx1 = 9.0, dy0 = -7.4, dy1 = -4.2;      // Decoder Tower
+          const zStep = 2.55 * e;
+
+          // --- GPU HBM Foundation Plate spanning Encoder + Decoder (~320-330 GB MXFP4+FP8) ---
+          drawWafer(cam, ex0 - 0.5, dy0 - 0.4, -0.52, dx1 + 0.5, ey1 + 0.5, 0.0, pal.slateSlab, {
+            id: 'v41-moe', alpha: va * 0.72, hiStroke: pal.hiStroke
+          });
+          const hbmLbl = iso(4.8, -3.2, -0.68, cam, 0);
+          drawTag(hbmLbl.x, hbmLbl.y, 'GPU HBM · 主干 ~552B (MXFP4 路由 + FP8 稠密 ≈ 320–330 GB)', pal, {
+            dot: pal.teal, size: 10.5, alpha: modAlpha('v41-moe', va)
+          });
+
+          // --- Col 1: Off-GPU Host Pinned DRAM + Engram 196.6B Lookup Cylinder ---
+          if (state.visEngram > 0.02) {
+            const ea = state.visEngram;
+            // Host DRAM Pad (dashed border showing OFF-GPU!)
+            drawWafer(cam, -2.8, 1.0, -0.45, -0.6, 3.3, 0.0, pal.lavSlab, {
+              id: 'v41-engram', alpha: ea * 0.65, dashed: true, hiStroke: pal.hiStroke
+            });
+            // Colossal Engram 196.6B Cylinder (183–189 GiB FP8!)
+            drawCylinder(cam, -1.7, 2.15, 0.0, 0.88, 6.2, pal.cylLav, {
+              id: 'v41-engram',
+              alpha: ea,
+              rings: 8,
+              glow: state.act === 4 || state.lens === 'decode',
+              hiStroke: pal.hiStroke
+            });
+
+            // PCIe 5.0 Async Prefetch Rays into Encoder Early (L1) & Mid (L14) Context-Aware Gates!
+            const pcieA = modAlpha('v41-engram', ea);
+            drawArch(cam, [-0.82, 2.15, 2.4, 0], [ex0, (ey0 + ey1) * 0.5, 0.7 + 0.45 * zStep, 0.4], 0.55, {
+              color: pal.lavender, width: (state.act === 4 || state.lens === 'decode') ? 2.6 : 1.7,
+              dash: [4, 3], alpha: pcieA, glow: state.act === 4 || state.lens === 'decode',
+              beads: true, beadCount: 2, speed: 0.34
+            });
+            drawArch(cam, [-0.82, 2.15, 5.2, 0], [ex0, (ey0 + ey1) * 0.5, 0.7 + 4.0 * zStep, 4.0], 0.75, {
+              color: pal.lavender, width: (state.act === 4 || state.lens === 'decode') ? 2.6 : 1.7,
+              dash: [4, 3], alpha: pcieA, glow: state.act === 4 || state.lens === 'decode',
+              beads: true, beadCount: 2, speed: 0.34
+            });
+
+            // Host Engram Labels
+            const engTop = iso(-1.7, 2.15, 6.95, cam, 0);
+            drawTag(engTop.x, engTop.y, 'Engram 196.6B (Host DRAM)', pal, { dot: pal.lavender, size: 11, alpha: pcieA });
+            const engSub = iso(-1.7, 2.15, -0.75, cam, 0);
+            drawTag(engSub.x, engSub.y, 'FP8 183–189 GiB · PCIe 预取', pal, { size: 10, alpha: pcieA });
+          }
+
+          // --- Col 2: Causal Encoder Tower (L0–L19 · 6 clean grouped strata, zero overlap!) ---
+          // Anchor layers L2, L8, L14 glow GOLD when KV lens/Act 5 is on!
+          const encStrata = [
+            { zIdx: 0, label: 'L0–L1 (纯 SWA)', anchor: false, swaOnly: true },
+            { zIdx: 1, label: 'L2 ★ 全局 KV #1 (2×)', anchor: true },
+            { zIdx: 2, label: 'L3–L7 (Reuse/Reindex)', anchor: false },
+            { zIdx: 3, label: 'L8 ★ 全局 KV #2 (2×)', anchor: true },
+            { zIdx: 4, label: 'L14 ★ 全局 KV #3 (2×)', anchor: true },
+            { zIdx: 5, label: 'L15–L19 → 输出 H₁₉', anchor: false }
+          ];
+
+          const showMoe = state.visMoe > 0.3;
+          const showKvHi = state.act === 5 || state.lens === 'kv-anatomy';
+
+          for (const s of encStrata) {
+            const z0 = 0.7 + s.zIdx * zStep;
+            const z1 = z0 + (s.anchor ? 0.56 : 0.42);
+            const id = s.anchor && showKvHi ? 'v41-kv-anchors' : (s.swaOnly ? 'v41-swa' : (state.act === 3 ? 'v41-moe' : 'v41-ced'));
+            const st = s.anchor ? pal.goldSlab : (s.swaOnly ? pal.slateSlab : pal.tealSlab);
+            drawWafer(cam, ex0, ey0, z0, ex1, ey1, z1, st, {
+              id,
+              alpha: va,
+              moeGrid: showMoe && !s.swaOnly,
+              activeColor: pal.gold,
+              sharedColor: pal.teal,
+              seed: s.zIdx * 3,
+              glow: s.anchor && (showKvHi || state.act === 6),
+              stairRank: s.zIdx * 0.85,
+              hiStroke: pal.hiStroke
+            });
+
+            // Miniature constant-size SWA ring halo on Encoder outer corner!
+            if (state.visKv > 0.2) {
+              drawSwaRing(cam, ex0 - 0.15, ey1 + 0.15, z0 + 0.25, 0.34, pal.teal, state.visKv * 0.85, s.zIdx * 0.85, 'v41-swa');
+            }
+
+            // Anchor KV emission rays down into tiny FP4 Global KV Tank!
+            if (s.anchor && state.visKv > 0.2) {
+              drawFlow(cam, [
+                [ex1, ey1 - 0.5, z0 + 0.28, s.zIdx * 0.85],
+                [4.6, -2.5, 0.95, 0]
+              ], {
+                color: pal.gold,
+                width: showKvHi ? 2.3 : 1.25,
+                dash: [4, 3],
+                alpha: modAlpha('v41-kv-anchors', state.visKv * 0.85),
+                beads: showKvHi || state.act === 6,
+                beadCount: 1,
+                speed: 0.28
+              });
+            }
+          }
+
+          // mHC 4-Stream Braided Residual Highway inside Encoder (vs Qwen3's 1 wire!)
+          if (state.visMoe > 0.2) {
+            const mhcA = modAlpha('v41-mhc', state.visMoe * 0.9);
+            const mhcColors = [pal.teal, pal.gold, pal.lavender, pal.green];
+            for (let k = 0; k < 4; k++) {
+              const off = (k - 1.5) * 0.22;
+              drawFlow(cam, [
+                [(ex0 + ex1) * 0.5 + off, (ey0 + ey1) * 0.5 - off, 0.85, 0],
+                [(ex0 + ex1) * 0.5 + off, (ey0 + ey1) * 0.5 - off, 0.7 + 5 * zStep + 0.4, 4.25]
+              ], {
+                color: mhcColors[k],
+                width: state.act === 3 ? 1.9 : 1.15,
+                alpha: mhcA,
+                arrow: k === 1,
+                beads: (state.lens === 'prefill' || state.lens === 'decode' || state.act === 3) && k % 2 === 0,
+                beadCount: 2,
+                speed: 0.28
+              });
+            }
+          }
+
+          // --- Col 3: Decoder Tower (L20–L39 · 6 clean strata) ---
+          const decStrata = [
+            { zIdx: 0, label: 'L20 ★ 全局 KV #4 (1× 投影)', anchor: true },
+            { zIdx: 1, label: 'L21–L25 (Reuse L20 KV)', anchor: false },
+            { zIdx: 2, label: 'L26–L30 (Reuse L20 KV)', anchor: false },
+            { zIdx: 3, label: 'L31–L34 (Reuse L20 KV)', anchor: false },
+            { zIdx: 4, label: 'L35–L36 (Reuse L20 KV)', anchor: false },
+            { zIdx: 5, label: 'L37–L39 (DSpark 特征层)', anchor: false, dspark: true }
+          ];
+
+          for (const s of decStrata) {
+            const z0 = 0.7 + s.zIdx * zStep;
+            const z1 = z0 + (s.anchor ? 0.62 : 0.42);
+            const id = s.anchor && showKvHi ? 'v41-kv-anchors' : (s.dspark ? 'v41-dspark' : (state.act === 3 ? 'v41-moe' : 'v41-ced'));
+            const st = s.anchor ? pal.goldSolid : (s.dspark ? pal.lavSlab : pal.greenSlab);
+            drawWafer(cam, dx0, dy0, z0, dx1, dy1, z1, st, {
+              id,
+              alpha: va,
+              moeGrid: showMoe && !s.anchor,
+              activeColor: pal.coral,
+              sharedColor: pal.green,
+              seed: 17 + s.zIdx * 5,
+              glow: (s.anchor && (showKvHi || state.act === 2 || state.act === 6)) || (s.dspark && state.lens === 'decode'),
+              stairRank: s.zIdx * 0.85,
+              hiStroke: pal.hiStroke
+            });
+
+            // Miniature SWA ring halo on Decoder outer corner (every layer still computes its own SWA!)
+            if (state.visKv > 0.2) {
+              drawSwaRing(cam, dx1 + 0.15, dy0 - 0.15, z0 + 0.25, 0.34, pal.green, state.visKv * 0.85, s.zIdx * 0.85, 'v41-swa');
+            }
+
+            // Emerald KV Reuse rays fanning UP from L20's single anchor to L21–L39!
+            if (s.zIdx > 0 && state.visKv > 0.2) {
+              drawFlow(cam, [
+                [dx0 + 0.35, dy1 - 0.35, 0.7 + 0.62, 0],
+                [dx0 + 0.35, dy1 - 0.35, z0 + 0.2, s.zIdx * 0.85]
+              ], {
+                color: pal.green,
+                width: showKvHi ? 1.8 : 1.1,
+                alpha: modAlpha('v41-kv-anchors', state.visKv * 0.7),
+                arrow: s.zIdx === 5
+              });
+            }
+          }
+
+          // --- THE ICONIC CED BRIDGE: H_19 (Top of Encoder) -> L20 Projection Gate (Base of Decoder) ---
+          const bridgeA = modAlpha('v41-ced', va);
+          drawArch(cam, [ex1, (ey0 + ey1) * 0.5, 0.7 + 5 * zStep + 0.35, 4.25], [dx0, (dy0 + dy1) * 0.5, 0.7 + 0.35, 0], 1.1, {
+            color: pal.gold,
+            width: (state.act === 2 || state.lens === 'prefill' || state.lens === 'decode') ? 3.0 : 2.2,
+            alpha: bridgeA,
+            glow: state.act === 2 || state.lens === 'prefill' || state.lens === 'decode',
+            beads: true,
+            beadCount: state.lens === 'prefill' ? 2 : 3,
+            speed: 0.24
+          });
+
+          // L20 also writes the 4th Global KV (288 B uncompressed) into the TINY Jewel-Sized 445 MiB Tank!
+          if (state.visKv > 0.2) {
+            const kvA = modAlpha('v41-kv-anchors', state.visKv);
+            // Tiny Jewel-Sized FP4 Global KV Cylinder (445 MiB @ 512K — 166× smaller than Qwen3's giant tank!)
+            drawCylinder(cam, 4.75, -2.55, 0.0, 0.56, 0.88, pal.cylGold, {
+              id: 'v41-kv-anchors',
+              alpha: state.visKv,
+              rings: 2,
+              glow: showKvHi || state.act === 6,
+              hiStroke: pal.hiStroke
+            });
+            drawFlow(cam, [
+              [dx0, (dy0 + dy1) * 0.5, 0.7 + 0.3, 0],
+              [5.15, -2.55, 0.88, 0]
+            ], {
+              color: pal.gold,
+              width: showKvHi ? 2.4 : 1.4,
+              dash: [4, 3],
+              alpha: kvA,
+              beads: showKvHi || state.act === 6,
+              beadCount: 1,
+              speed: 0.30
+            });
+
+            const vKvLbl = iso(4.75, -2.55, 1.55, cam, 0);
+            drawTag(vKvLbl.x, vKvLbl.y, '4层全局KV: ~890 B/tok (512K仅445MiB)', pal, {
+              dot: pal.gold, size: 10.5, alpha: kvA
+            });
+          }
+
+          // --- DSpark Speculative Draft Wing tapped off Decoder L37–L39 ---
+          const dsZ = 0.7 + 5 * zStep;
+          drawWafer(cam, dx1 + 0.9, dy0 + 0.4, dsZ - 0.1, dx1 + 2.4, dy1 - 0.4, dsZ + 0.42, pal.lavSlab, {
+            id: 'v41-dspark',
+            alpha: va,
+            glow: state.lens === 'decode',
+            stairRank: 4.25,
+            hiStroke: pal.hiStroke
+          });
+          drawFlow(cam, [
+            [dx1, (dy0 + dy1) * 0.5, dsZ + 0.2, 4.25],
+            [dx1 + 0.9, (dy0 + dy1) * 0.5, dsZ + 0.2, 4.25]
+          ], {
+            color: pal.lavender,
+            width: 2.0,
+            dash: [3, 3],
+            alpha: modAlpha('v41-dspark', va),
+            beads: state.lens === 'decode',
+            beadCount: 2,
+            speed: 0.35
+          });
+
+          // --- Clean Non-Overlapping Column Headers & Margin Callouts for V4.1-Flash ---
+          const encTop = iso((ex0 + ex1) * 0.5, (ey0 + ey1) * 0.5, 0.7 + 5 * zStep + 1.55, cam, 4.25);
+          drawTag(encTop.x, encTop.y, 'Causal Encoder L0–19 (Prefill 8B)', pal, {
+            dot: pal.teal, size: 11, alpha: modAlpha('v41-ced', va)
+          });
+
+          const decTop = iso((dx0 + dx1) * 0.5, (dy0 + dy1) * 0.5, 0.7 + 5 * zStep + 1.55, cam, 4.25);
+          drawTag(decTop.x, decTop.y, 'Decoder L20–39 (Decode 16B)', pal, {
+            dot: pal.green, size: 11, alpha: modAlpha('v41-ced', va)
+          });
+
+          const brMid = iso(4.8, -3.2, 0.7 + 3.1 * zStep, cam, 2.0);
+          drawTag(brMid.x, brMid.y, state.lens === 'prefill' ? 'Prefill: 99%止步H₁₉ · 仅尾140进Decoder' : 'H₁₉ → L20 一次性投影全局 KV', pal, {
+            dot: pal.gold, size: 10.5, alpha: bridgeA
+          });
+
+          const dsTag = iso(dx1 + 1.65, (dy0 + dy1) * 0.5, dsZ + 0.98, cam, 4.25);
+          drawTag(dsTag.x, dsTag.y, 'DSpark (L37–39)', pal, {
+            dot: pal.lavender, size: 10.5, alpha: modAlpha('v41-dspark', va)
+          });
+
+          // Focused right-margin ray callouts (cleanly inside open right margin, zero overlap!)
+          if (state.act === 5 || state.lens === 'kv-anatomy') {
+            drawRay(cam, [dx1, dy0 + 0.5, 0.7 + 0.3, 0], 10, 0, 'L20 投影288B · 后19层全复用', pal, { id: 'v41-kv-anchors', dot: pal.gold, alpha: va });
+            drawRay(cam, [dx1, dy0 + 0.5, 0.7 + 2.5 * zStep, 2.1], 10, 0, '全层SWA 128+6 (不落盘)', pal, { id: 'v41-swa', dot: pal.green, alpha: va });
+          } else if (state.act === 3) {
+            drawRay(cam, [dx1, dy0 + 0.5, 0.7 + 2 * zStep + 0.2, 1.7], 10, 0, 'MoE 384选6+1 (MXFP4)', pal, { id: 'v41-moe', dot: pal.coral, alpha: va });
+            drawRay(cam, [ex0, ey1, 0.7 + 3 * zStep + 0.2, 2.55], -14, 0, 'mHC 4路双随机残差', pal, { id: 'v41-mhc', dot: pal.lavender, alpha: va });
+          } else {
+            drawRay(cam, [dx1, dy0 + 0.5, 0.7 + 2 * zStep + 0.2, 1.7], 10, 0, 'L21–39 复用KV + SWA', pal, { id: 'v41-kv-anchors', dot: pal.green, alpha: va });
+            drawRay(cam, [dx1, dy0 + 0.5, 0.7 + 0.3, 0], 10, 4, '4源层: L2/8/14/20', pal, { id: 'v41-kv-anchors', dot: pal.gold, alpha: va });
+          }
+        }
+      }
+
+      // ============================================================
+      // 6. Hit-Testing, Subtitle, Inspector & Act Choreography
+      // ============================================================
+      function pointInPoly(px, py, pts) {
+        let inside = false;
+        for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) {
+          const xi = pts[i].x, yi = pts[i].y;
+          const xj = pts[j].x, yj = pts[j].y;
+          if (((yi > py) !== (yj > py)) && (px < ((xj - xi) * (py - yi)) / (yj - yi + 1e-9) + xi)) {
+            inside = !inside;
+          }
+        }
+        return inside;
+      }
+
+      function hitTest(px, py) {
+        for (let i = hitRegions.length - 1; i >= 0; i--) {
+          if (pointInPoly(px, py, hitRegions[i].pts)) return hitRegions[i].id;
+        }
+        return null;
+      }
+
+      function setActTargets(actNum) {
+        if (actNum === 1) {
+          state.targetQwen = 1; state.targetCed = 0; state.targetMoe = 0; state.targetEngram = 0; state.targetKv = 0;
+          state.targetCamShiftX = 14.5; state.targetCamZoomAct = 1.28;
+        } else if (actNum === 2) {
+          state.targetQwen = 0; state.targetCed = 1; state.targetMoe = 0; state.targetEngram = 0; state.targetKv = 0.25;
+          state.targetCamShiftX = -6.8; state.targetCamZoomAct = 1.22;
+        } else if (actNum === 3) {
+          state.targetQwen = 0; state.targetCed = 1; state.targetMoe = 1; state.targetEngram = 0; state.targetKv = 0.35;
+          state.targetCamShiftX = -6.8; state.targetCamZoomAct = 1.22;
+        } else if (actNum === 4) {
+          state.targetQwen = 0; state.targetCed = 1; state.targetMoe = 1; state.targetEngram = 1; state.targetKv = 0.45;
+          state.targetCamShiftX = -4.2; state.targetCamZoomAct = 1.18;
+        } else if (actNum === 5) {
+          state.targetQwen = 0; state.targetCed = 1; state.targetMoe = 1; state.targetEngram = 1; state.targetKv = 1;
+          state.targetCamShiftX = -4.2; state.targetCamZoomAct = 1.18;
+        } else {
+          state.targetQwen = 1; state.targetCed = 1; state.targetMoe = 1; state.targetEngram = 1; state.targetKv = 1;
+          state.targetCamShiftX = 0.0; state.targetCamZoomAct = 0.98;
+        }
+      }
+
+      function snapTransitions() {
+        state.visQwen = state.targetQwen;
+        state.visCed = state.targetCed;
+        state.visMoe = state.targetMoe;
+        state.visEngram = state.targetEngram;
+        state.visKv = state.targetKv;
+        state.camShiftX = state.targetCamShiftX;
+        state.camZoomAct = state.targetCamZoomAct;
+        state.stair = state.targetStair;
+      }
+
+      function updateSubtitle() {
+        const el = document.getElementById('subtitle-text');
+        const lm = LENS_META[state.lens];
+        el.textContent = (lm && lm.subtitle) ? lm.subtitle : ACTS[state.act].subtitle;
+      }
+
+      function renderInspector(id) {
+        const mod = MODULES[id] || MODULES['compare-overview'];
+        const select = document.getElementById('component-select');
+        if (select.value !== id) select.value = id;
+
+        const box = document.getElementById('inspector-body');
+        box.innerHTML = '';
+
+        const head = document.createElement('div');
+        head.className = 'space-y-1';
+        const badge = document.createElement('span');
+        badge.className = 'inline-block text-[11px] px-2 py-0.5 rounded-md border border-[var(--border)] bg-[var(--background)] text-[var(--primary)] font-medium';
+        badge.textContent = mod.tag;
+        const h2 = document.createElement('h2');
+        h2.className = 'text-sm font-semibold text-[var(--foreground)] m-0 pt-1';
+        h2.textContent = mod.title;
+        const sub = document.createElement('p');
+        sub.className = 'text-xs text-[var(--muted-foreground)] m-0';
+        sub.textContent = mod.subtitle;
+        head.append(badge, h2, sub);
+        box.appendChild(head);
+
+        const sWrap = document.createElement('div');
+        sWrap.className = 'space-y-1.5';
+        const sH3 = document.createElement('h3');
+        sH3.className = 'text-xs font-semibold text-[var(--foreground)] m-0';
+        sH3.textContent = '论文结构与实测口径';
+        const ul = document.createElement('ul');
+        ul.className = 'list-disc pl-4 space-y-1 text-[var(--muted-foreground)] m-0';
+        for (const s of mod.specs) {
+          const li = document.createElement('li');
+          li.textContent = s;
+          ul.appendChild(li);
+        }
+        sWrap.append(sH3, ul);
+        box.appendChild(sWrap);
+
+        const formulaCard = document.createElement('div');
+        formulaCard.className = 'rounded-lg border border-[var(--border)] bg-[var(--background)] p-2.5 space-y-1';
+        const fH3 = document.createElement('h3');
+        fH3.className = 'text-xs font-semibold text-[var(--foreground)] m-0';
+        fH3.textContent = '核心算账公式';
+        const fCode = document.createElement('code');
+        fCode.className = 'block mono-num text-[11px] text-[var(--primary)] whitespace-normal break-words';
+        fCode.textContent = mod.formula;
+        formulaCard.append(fH3, fCode);
+        box.appendChild(formulaCard);
+
+        const whyCard = document.createElement('div');
+        whyCard.className = 'rounded-lg border border-[var(--border)] bg-[var(--background)] p-2.5 space-y-1';
+        const wH3 = document.createElement('h3');
+        wH3.className = 'text-xs font-semibold text-[var(--foreground)] m-0';
+        wH3.textContent = '它解决什么麻烦';
+        const wP = document.createElement('p');
+        wP.className = 'text-xs text-[var(--muted-foreground)] m-0';
+        wP.textContent = mod.why;
+        whyCard.append(wH3, wP);
+        box.appendChild(whyCard);
+
+        const src = document.createElement('p');
+        src.className = 'text-[11px] text-[var(--muted-foreground)] m-0 pt-1 border-t border-[var(--border)]';
+        src.textContent = '依据：' + mod.source;
+        box.appendChild(src);
+      }
+
+      function setAct(actNum, immediate = false) {
+        state.act = actNum;
+        document.querySelectorAll('.act-btn').forEach(b => {
+          b.setAttribute('aria-pressed', String(Number(b.dataset.act) === actNum));
+        });
+        setActTargets(actNum);
+        if (immediate || !state.animating) snapTransitions();
+        if (state.lens === 'overview') {
+          state.selectedId = ACTS[actNum].mod;
+          renderInspector(state.selectedId);
+        }
+        updateSubtitle();
+        draw();
+      }
+
+      function resizeCanvas() {
+        const rect = canvas.getBoundingClientRect();
+        const dpr = Math.min(window.devicePixelRatio || 1, 2.5);
+        canvasW = Math.max(320, Math.round(rect.width));
+        canvasH = Math.max(460, Math.round(rect.height));
+        canvas.width = Math.round(canvasW * dpr);
+        canvas.height = Math.round(canvasH * dpr);
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        draw();
+      }
+
+      function initControls() {
+        const select = document.getElementById('component-select');
+        for (const id of MODULE_ORDER) {
+          const opt = document.createElement('option');
+          opt.value = id;
+          opt.textContent = MODULES[id].title;
+          select.appendChild(opt);
+        }
+        select.addEventListener('change', () => {
+          state.selectedId = select.value;
+          renderInspector(state.selectedId);
+          draw();
+        });
+
+        const playStoryBtn = document.getElementById('btn-play-story');
+        const syncPlayBtn = () => {
+          playStoryBtn.textContent = state.storyPlaying ? '⏸ 暂停演进' : '▶ 自动逐幕演进';
+        };
+
+        document.querySelectorAll('.act-btn').forEach(btn => {
+          btn.addEventListener('click', () => {
+            state.storyPlaying = false;
+            syncPlayBtn();
+            state.lens = 'overview';
+            document.querySelectorAll('[data-lens]').forEach(b => {
+              b.setAttribute('aria-pressed', String(b.dataset.lens === 'overview'));
+            });
+            setAct(Number(btn.dataset.act));
+          });
+        });
+
+        playStoryBtn.addEventListener('click', () => {
+          state.storyPlaying = !state.storyPlaying;
+          if (state.storyPlaying) {
+            state.lens = 'overview';
+            document.querySelectorAll('[data-lens]').forEach(b => {
+              b.setAttribute('aria-pressed', String(b.dataset.lens === 'overview'));
+            });
+            if (!state.animating) {
+              state.animating = true;
+              syncAnimBtn();
+              lastTs = 0;
+              requestAnimationFrame(tick);
+            }
+            state.storyTimer = 0;
+            setAct(1, false);
+          }
+          syncPlayBtn();
+        });
+
+        document.querySelectorAll('[data-layout]').forEach(btn => {
+          btn.addEventListener('click', () => {
+            state.layout = btn.dataset.layout;
+            state.targetStair = state.layout === 'stair' ? 1 : 0;
+            if (!state.animating) state.stair = state.targetStair;
+            document.querySelectorAll('[data-layout]').forEach(b => {
+              b.setAttribute('aria-pressed', String(b === btn));
+            });
+            draw();
+          });
+        });
+
+        document.querySelectorAll('[data-lens]').forEach(btn => {
+          btn.addEventListener('click', () => {
+            state.storyPlaying = false;
+            syncPlayBtn();
+            state.lens = btn.dataset.lens;
+            document.querySelectorAll('[data-lens]').forEach(b => {
+              b.setAttribute('aria-pressed', String(b === btn));
+            });
+            if (state.act < 6) setAct(6, !state.animating);
+            updateSubtitle();
+            draw();
+          });
+        });
+
+        const explodeRange = document.getElementById('explode-range');
+        const explodeReadout = document.getElementById('explode-readout');
+        explodeRange.addEventListener('input', () => {
+          state.explode = parseFloat(explodeRange.value);
+          explodeReadout.textContent = state.explode.toFixed(2) + '×';
+          draw();
+        });
+
+        document.getElementById('btn-zoom-in').addEventListener('click', () => {
+          state.zoom = Math.min(2.2, state.zoom * 1.15);
+          draw();
+        });
+        document.getElementById('btn-zoom-out').addEventListener('click', () => {
+          state.zoom = Math.max(0.65, state.zoom / 1.15);
+          draw();
+        });
+        document.getElementById('btn-reset-view').addEventListener('click', () => {
+          state.zoom = 1.0;
+          state.panX = 0;
+          state.panY = 0;
+          state.explode = 1.05;
+          explodeRange.value = '1.05';
+          explodeReadout.textContent = '1.05×';
+          draw();
+        });
+
+        const animBtn = document.getElementById('btn-toggle-anim');
+        function syncAnimBtn() {
+          animBtn.textContent = state.animating ? '暂停动效' : '恢复动效';
+        }
+        syncAnimBtn();
+        animBtn.addEventListener('click', () => {
+          state.animating = !state.animating;
+          if (!state.animating) {
+            state.storyPlaying = false;
+            syncPlayBtn();
+            snapTransitions();
+            draw();
+          } else {
+            lastTs = 0;
+            requestAnimationFrame(tick);
+          }
+          syncAnimBtn();
+        });
+
+        canvas.addEventListener('pointerdown', ev => {
+          state.dragging = true;
+          state.dragMoved = false;
+          state.dragStartX = ev.clientX;
+          state.dragStartY = ev.clientY;
+          state.dragOrigPanX = state.panX;
+          state.dragOrigPanY = state.panY;
+          canvas.setPointerCapture(ev.pointerId);
+          canvas.classList.add('dragging');
+        });
+        canvas.addEventListener('pointermove', ev => {
+          const rect = canvas.getBoundingClientRect();
+          const px = ev.clientX - rect.left;
+          const py = ev.clientY - rect.top;
+          if (state.dragging) {
+            const dx = ev.clientX - state.dragStartX;
+            const dy = ev.clientY - state.dragStartY;
+            if (Math.hypot(dx, dy) > 4) state.dragMoved = true;
+            state.panX = state.dragOrigPanX + dx;
+            state.panY = state.dragOrigPanY + dy;
+            draw();
+            return;
+          }
+          const hit = hitTest(px, py);
+          if (hit !== state.hoveredId) {
+            state.hoveredId = hit;
+            canvas.classList.toggle('hovering', Boolean(hit));
+            draw();
+          }
+        });
+        canvas.addEventListener('pointerup', ev => {
+          if (!state.dragging) return;
+          state.dragging = false;
+          canvas.classList.remove('dragging');
+          if (!state.dragMoved) {
+            const rect = canvas.getBoundingClientRect();
+            const hit = hitTest(ev.clientX - rect.left, ev.clientY - rect.top);
+            if (hit) {
+              state.selectedId = hit;
+              renderInspector(hit);
+              draw();
+            }
+          }
+        });
+        canvas.addEventListener('wheel', ev => {
+          ev.preventDefault();
+          state.zoom = Math.max(0.65, Math.min(2.2, state.zoom * (ev.deltaY < 0 ? 1.08 : 0.925)));
+          draw();
+        }, { passive: false });
+
+        window.addEventListener('themechange', draw);
+        new ResizeObserver(resizeCanvas).observe(canvas);
+      }
+
+      let lastTs = 0;
+      function tick(ts) {
+        if (!state.animating) return;
+        if (!lastTs) lastTs = ts;
+        const dt = Math.min(0.05, (ts - lastTs) / 1000);
+        lastTs = ts;
+        state.time += dt;
+
+        const k = Math.min(1, dt * 5.8);
+        state.visQwen += (state.targetQwen - state.visQwen) * k;
+        state.visCed += (state.targetCed - state.visCed) * k;
+        state.visMoe += (state.targetMoe - state.visMoe) * k;
+        state.visEngram += (state.targetEngram - state.visEngram) * k;
+        state.visKv += (state.targetKv - state.visKv) * k;
+        state.camShiftX += (state.targetCamShiftX - state.camShiftX) * k;
+        state.camZoomAct += (state.targetCamZoomAct - state.camZoomAct) * k;
+        state.stair += (state.targetStair - state.stair) * k;
+
+        if (state.storyPlaying) {
+          state.storyTimer += dt;
+          if (state.storyTimer >= 3.8) {
+            state.storyTimer = 0;
+            if (state.act < 6) {
+              setAct(state.act + 1, false);
+            } else {
+              state.storyPlaying = false;
+              document.getElementById('btn-play-story').textContent = '▶ 自动逐幕演进';
+            }
+          }
+        }
+
+        draw();
+        requestAnimationFrame(tick);
+      }
+
+      initControls();
+      setAct(6, true);
+      resizeCanvas();
+      if (state.animating) requestAnimationFrame(tick);
+    })();
+  </script>
+</body>
+</html>

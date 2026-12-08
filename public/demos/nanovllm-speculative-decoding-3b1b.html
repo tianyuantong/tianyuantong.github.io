@@ -1,0 +1,1183 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>nano-vLLM 投机解码（DFlash / DSpark 变长验证与 KV 回滚）· 3b1b 动画演示</title>
+  <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
+    <script>
+    (function () {
+      var t = localStorage.getItem('theme');
+      if (t === 'dark' || ((!t || t === 'auto') && window.matchMedia('(prefers-color-scheme: dark)').matches)) {
+        document.documentElement.classList.add('dark');
+      }
+    })();
+  </script>
+  <style>
+    :root {
+      --background: #f8fafc;
+      --foreground: #0f172a;
+      --card: #ffffff;
+      --border: #e2e8f0;
+      --muted-foreground: #475569;
+      --primary: #0284c7;
+      --primary-foreground: #ffffff;
+    }
+    html.dark {
+      --background: #0b1120;
+      --foreground: #e2e8f0;
+      --card: #111827;
+      --border: #1e293b;
+      --muted-foreground: #94a3b8;
+      --primary: #38bdf8;
+      --primary-foreground: #082f49;
+    }
+    * { box-sizing: border-box; }
+    button:focus-visible,
+    select:focus-visible,
+    input:focus-visible,
+    summary:focus-visible {
+      outline: 2px solid var(--primary);
+      outline-offset: 2px;
+    }
+    .stage-canvas {
+      display: block;
+      width: 100%;
+      height: 750px;
+      cursor: grab;
+      touch-action: none;
+    }
+    .stage-canvas.dragging { cursor: grabbing; }
+    .stage-canvas.hovering { cursor: pointer; }
+    @media (max-width: 960px) {
+      .stage-canvas { height: 570px; }
+    }
+    .pill-btn[aria-pressed="true"] {
+      background: var(--primary);
+      color: var(--primary-foreground);
+      border-color: var(--primary);
+      font-weight: 600;
+    }
+    .act-btn[aria-pressed="true"] {
+      border-color: var(--primary);
+      background: color-mix(in srgb, var(--primary) 16%, var(--card));
+      color: var(--foreground);
+      font-weight: 600;
+    }
+    .mono-num {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-variant-numeric: tabular-nums;
+    }
+  </style>
+</head>
+<body class="bg-[var(--background)] text-[var(--foreground)] antialiased m-0 p-0">
+  <nav aria-label="返回博客" class="max-w-[1480px] mx-auto px-4 pt-3 flex items-center justify-between text-xs text-[var(--muted-foreground)]">
+    <a href="/demos/" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border border-[var(--border)] bg-[var(--card)] text-[var(--foreground)] no-underline hover:border-[var(--primary)] transition-colors">
+      <span>←</span><span>返回交互图解目录</span>
+    </a>
+    <a href="/" class="text-[var(--muted-foreground)] hover:text-[var(--primary)] no-underline transition-colors">远垌的木屋</a>
+  </nav>
+  <div class="max-w-[1480px] mx-auto px-4 py-3.5 space-y-3">
+    <!-- Top 3-Takeaway Header -->
+    <header class="bg-[var(--card)] border border-[var(--border)] rounded-xl px-4 py-3 space-y-2.5">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div class="flex flex-wrap items-center gap-2.5">
+          <h1 class="text-base font-semibold tracking-tight m-0">nano-vLLM 投机解码：DSpark 变长验证与 KV 回滚（3b1b 交互动画）</h1>
+          <span class="text-xs px-2.5 py-0.5 rounded-full border border-[var(--border)] bg-[var(--background)] text-[var(--muted-foreground)] mono-num">
+            Qwen3-8B BF16 · RTX PRO 6000 · C=1: 2.08× / C=64: 1.14× → 1.25×
+          </span>
+        </div>
+        <span class="text-xs text-[var(--muted-foreground)]">依据：nano-vllm-dflash@651a687 · 08 集源码走读 · docs/RESULTS.md §1 &amp; §8</span>
+      </div>
+
+      <ul class="grid grid-cols-1 md:grid-cols-3 gap-2 text-xs leading-relaxed list-none p-0 m-0">
+        <li class="rounded-lg border border-[var(--border)] bg-[var(--background)] px-3 py-1.5">
+          <strong class="text-[var(--foreground)]">① 一轮六步 + 不变量 I1：</strong>
+          <span class="text-[var(--muted-foreground)]">每轮入口断言 <code class="mono-num">num_cached_tokens == len − 1</code>（锚点 KV 未算），经 propose → schedule → verify → ctx_store → accept → 单次拷回闭环。</span>
+        </li>
+        <li class="rounded-lg border border-[var(--border)] bg-[var(--background)] px-3 py-1.5">
+          <strong class="text-[var(--foreground)]">② 置信度变长不预见裁剪：</strong>
+          <span class="text-[var(--muted-foreground)]">第 j 位置信度只读 <code class="mono-num">d_{j-1}</code>，按存活率跨批排名、吞吐首降即停并补满最小 CUDA Graph，C=64 将 Verify 从 <strong>36.51 → 27.96 ms</strong>（总提速 <strong>1.25×</strong>）。</span>
+        </li>
+        <li class="rounded-lg border border-[var(--border)] bg-[var(--background)] px-3 py-1.5">
+          <strong class="text-[var(--foreground)]">③ 零擦除 KV 回滚：</strong>
+          <span class="text-[var(--muted-foreground)]">未验 draft 强制判拒，拒绝采样保严格分布无损；提交只改一个账本数 <code class="mono-num">num_cached_tokens = len − 1</code>，被拒槽不擦不退块，下轮直接覆盖。</span>
+        </li>
+      </ul>
+    </header>
+
+    <main class="space-y-3">
+      <!-- Story Scrubber + Mode Controls -->
+      <section aria-label="六步分镜与视角控制" class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-3 space-y-2.5">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div class="flex flex-wrap items-center gap-1.5" role="group" aria-label="一轮投机六幕分镜">
+            <button type="button" id="btn-play-story" class="min-h-8 px-3 py-1 text-xs rounded-lg border border-[var(--primary)] bg-[var(--primary)] text-[var(--primary-foreground)] font-medium cursor-pointer">
+              ▶ 自动逐幕演示
+            </button>
+            <button type="button" class="act-btn min-h-8 px-2.5 py-1 text-xs rounded-lg border border-[var(--border)] bg-[var(--background)] cursor-pointer" data-act="1" aria-pressed="false">1 入口 I1 与留块</button>
+            <button type="button" class="act-btn min-h-8 px-2.5 py-1 text-xs rounded-lg border border-[var(--border)] bg-[var(--background)] cursor-pointer" data-act="2" aria-pressed="false">2 Propose+Markov</button>
+            <button type="button" class="act-btn min-h-8 px-2.5 py-1 text-xs rounded-lg border border-[var(--border)] bg-[var(--background)] cursor-pointer" data-act="3" aria-pressed="false">3 存活率变长排座</button>
+            <button type="button" class="act-btn min-h-8 px-2.5 py-1 text-xs rounded-lg border border-[var(--border)] bg-[var(--background)] cursor-pointer" data-act="4" aria-pressed="false">4 Verify+写上下文</button>
+            <button type="button" class="act-btn min-h-8 px-2.5 py-1 text-xs rounded-lg border border-[var(--border)] bg-[var(--background)] cursor-pointer" data-act="5" aria-pressed="false">5 拒绝采样+KV回滚</button>
+            <button type="button" class="act-btn min-h-8 px-2.5 py-1 text-xs rounded-lg border border-[var(--border)] bg-[var(--background)] cursor-pointer" data-act="6" aria-pressed="true">6 全轮闭环与战果</button>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-2 text-xs">
+            <div class="flex items-center gap-1" role="group" aria-label="定长与变长切换">
+              <button type="button" class="pill-btn min-h-8 px-2.5 py-1 rounded-lg border border-[var(--border)] bg-[var(--background)] cursor-pointer" data-mode="varlen" aria-pressed="true">变长 DSpark (ΣL)</button>
+              <button type="button" class="pill-btn min-h-8 px-2.5 py-1 rounded-lg border border-[var(--border)] bg-[var(--background)] cursor-pointer" data-mode="fixed" aria-pressed="false">定长 DSpark (8B)</button>
+            </div>
+            <label for="spread-range" class="flex items-center gap-1.5 text-[var(--muted-foreground)]">
+              <span>间距</span>
+              <input id="spread-range" type="range" min="0.85" max="1.30" step="0.01" value="1.00" class="w-16 accent-[var(--primary)] cursor-pointer">
+              <span id="spread-readout" class="mono-num text-[var(--foreground)] w-9">1.00×</span>
+            </label>
+            <div class="flex items-center gap-1">
+              <button type="button" id="btn-zoom-out" class="min-h-8 min-w-8 px-2 py-1 rounded-lg border border-[var(--border)] bg-[var(--background)] cursor-pointer" aria-label="缩小视图">−</button>
+              <button type="button" id="btn-zoom-in" class="min-h-8 min-w-8 px-2 py-1 rounded-lg border border-[var(--border)] bg-[var(--background)] cursor-pointer" aria-label="放大视图">+</button>
+              <button type="button" id="btn-reset-view" class="min-h-8 px-2 py-1 rounded-lg border border-[var(--border)] bg-[var(--background)] cursor-pointer">重置</button>
+              <button type="button" id="btn-toggle-anim" class="min-h-8 px-2.5 py-1 rounded-lg border border-[var(--border)] bg-[var(--background)] cursor-pointer">暂停动效</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-1.5 pt-2 border-t border-[var(--border)] text-xs" role="group" aria-label="专题焦点切换">
+          <span class="text-[var(--muted-foreground)] mr-1">专题透视：</span>
+          <button type="button" class="pill-btn min-h-7 px-2.5 py-0.5 rounded-md border border-[var(--border)] bg-[var(--background)] cursor-pointer" data-lens="all" aria-pressed="true">全景闭环</button>
+          <button type="button" class="pill-btn min-h-7 px-2.5 py-0.5 rounded-md border border-[var(--border)] bg-[var(--background)] cursor-pointer" data-lens="invariants" aria-pressed="false">不变量追踪 (I1 / I3 共享块表)</button>
+          <button type="button" class="pill-btn min-h-7 px-2.5 py-0.5 rounded-md border border-[var(--border)] bg-[var(--background)] cursor-pointer" data-lens="lossless" aria-pressed="false">无损证明 (不预见 + 残差采样)</button>
+          <button type="button" class="pill-btn min-h-7 px-2.5 py-0.5 rounded-md border border-[var(--border)] bg-[var(--background)] cursor-pointer" data-lens="sync-points" aria-pressed="false">GPU↔CPU 同步点 (1 次 vs 2 次)</button>
+        </div>
+      </section>
+
+      <!-- Main 2.5D Stage + Right Inspector -->
+      <div class="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_355px] gap-4 items-start">
+        <figure class="m-0 bg-[var(--card)] border border-[var(--border)] rounded-xl overflow-hidden">
+          <canvas
+            id="stage-canvas"
+            class="stage-canvas"
+            role="img"
+            aria-label="nano-vLLM 投机解码一轮执行 3b1b 风格 2.5D 交互动画：展示 3 条并发序列从 Scheduler 块预留与不变量 I1 出发，经 5 层 DFlash 块前向和 DSpark Markov 串行修正、STS 存活率排名与吞吐拐点停表裁出变长验证序列、按总 token 数选 CUDA Graph 执行 target verify 与 after_verify 写上下文、GPU 侧变长拒绝采样与残差重采样，最后单次拷回并通过修改 num_cached_tokens 完成零擦除 KV 回滚。"
+          ></canvas>
+
+          <div aria-live="polite" class="px-4 py-2.5 border-t border-[var(--border)] bg-[var(--background)] text-xs leading-relaxed flex flex-wrap items-center justify-between gap-2">
+            <span id="subtitle-text" class="text-[var(--foreground)] font-medium"></span>
+            <span class="text-[11px] text-[var(--muted-foreground)] shrink-0">拖拽平移 · 滚轮缩放 · 点击任意模块查源码行号</span>
+          </div>
+
+          <figcaption class="px-4 py-2 border-t border-[var(--border)] flex flex-wrap items-center gap-4 text-[11px] text-[var(--muted-foreground)]">
+            <span class="inline-flex items-center gap-1.5"><span class="inline-block w-3 h-3 rounded-sm bg-[#58C4DD]"></span>已缓存 KV / 锚点 (I1)</span>
+            <span class="inline-flex items-center gap-1.5"><span class="inline-block w-3 h-3 rounded-sm bg-[#F0AC5F]"></span>被排座选中的 Draft (进入 Verify)</span>
+            <span class="inline-flex items-center gap-1.5"><span class="inline-block w-3 h-3 rounded-sm bg-[#83C167]"></span>拒绝采样通过 + Tail 交付</span>
+            <span class="inline-flex items-center gap-1.5"><span class="inline-block w-3 h-3 rounded-sm bg-[#FC6255]"></span>被拒 / 截断丢弃（KV 不擦除，只退账）</span>
+          </figcaption>
+        </figure>
+
+        <!-- Right Code & Spec Inspector -->
+        <aside class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 space-y-3" aria-label="源码行号与机制检视">
+          <div class="space-y-1.5">
+            <label for="module-select" class="block text-xs font-medium text-[var(--muted-foreground)]">点击立体构件，或切换核心源码节点：</label>
+            <select id="module-select" class="w-full min-h-9 px-2.5 py-1.5 text-xs rounded-lg border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)] cursor-pointer"></select>
+          </div>
+          <div id="inspector-body" aria-live="polite" class="space-y-3 pt-2 border-t border-[var(--border)] text-xs leading-relaxed"></div>
+        </aside>
+      </div>
+
+      <!-- Accessible Semantic Benchmark & Code Reference Table -->
+      <details class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-4">
+        <summary class="text-sm font-medium cursor-pointer select-none">
+          展开查看：K128b 四代投机方案实测对照表 &amp; `run_round` 源码行号速查（`@651a687`）
+        </summary>
+        <div class="mt-3 overflow-x-auto space-y-4">
+          <table class="w-full border-collapse text-xs text-left">
+            <caption class="text-left text-[var(--muted-foreground)] pb-2">
+              K128b 确认集四代投机加速比对照（Qwen3-8B BF16 · Colab G4 RTX PRO 6000 600W · 3 seeds 中位数，来源 docs/RESULTS.md §8）
+            </caption>
+            <thead>
+              <tr class="border-b border-[var(--border)] text-[var(--muted-foreground)]">
+                <th scope="col" class="py-2 pr-3 font-medium">并发 C</th>
+                <th scope="col" class="py-2 pr-3 font-medium">0.6B Draft (k=3)</th>
+                <th scope="col" class="py-2 pr-3 font-medium">DFlash (k=7)</th>
+                <th scope="col" class="py-2 pr-3 font-medium">定长 DSpark (k=7)</th>
+                <th scope="col" class="py-2 pr-3 font-medium">变长 DSpark</th>
+                <th scope="col" class="py-2 pr-3 font-medium">每行平均验证位</th>
+                <th scope="col" class="py-2 font-medium">每轮产出 (定/变)</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-[var(--border)] mono-num">
+              <tr>
+                <th scope="row" class="py-2 pr-3 font-medium">C = 1</th>
+                <td class="py-2 pr-3">1.50×</td>
+                <td class="py-2 pr-3">1.98×</td>
+                <td class="py-2 pr-3">2.05–2.18×</td>
+                <td class="py-2 pr-3">2.00–2.12×</td>
+                <td class="py-2 pr-3">8.00 / 8</td>
+                <td class="py-2">2.82 / 2.82</td>
+              </tr>
+              <tr>
+                <th scope="row" class="py-2 pr-3 font-medium">C = 8</th>
+                <td class="py-2 pr-3">1.21×</td>
+                <td class="py-2 pr-3">1.68×</td>
+                <td class="py-2 pr-3">1.71–1.80×</td>
+                <td class="py-2 pr-3">1.73–1.80×</td>
+                <td class="py-2 pr-3">6.68 / 8</td>
+                <td class="py-2">2.81 / 2.87</td>
+              </tr>
+              <tr>
+                <th scope="row" class="py-2 pr-3 font-medium">C = 32</th>
+                <td class="py-2 pr-3">1.00×</td>
+                <td class="py-2 pr-3">1.31×</td>
+                <td class="py-2 pr-3">1.44×</td>
+                <td class="py-2 pr-3"><strong>1.48× (+2.2%)</strong></td>
+                <td class="py-2 pr-3">4.62 / 8</td>
+                <td class="py-2">2.95 / 2.79</td>
+              </tr>
+              <tr>
+                <th scope="row" class="py-2 pr-3 font-medium">C = 64</th>
+                <td class="py-2 pr-3">0.85×</td>
+                <td class="py-2 pr-3">1.01×</td>
+                <td class="py-2 pr-3">1.14×</td>
+                <td class="py-2 pr-3"><strong>1.25× (+8.9%)</strong></td>
+                <td class="py-2 pr-3">4.43 / 8</td>
+                <td class="py-2">2.93 / 2.77</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </details>
+    </main>
+  </div>
+
+  <script>
+    (() => {
+      'use strict';
+
+      // ============================================================
+      // 1. Concrete 3-Sequence Batch Simulation Data & Code Refs
+      // ============================================================
+      // 3 live sequences in one speculative round (k = 7 drafts, max L = 8):
+      // Seq A (code completion, high confidence): varlen L = 7 (anchor + 6 drafts), accepts 4 + tail
+      // Seq B (NIAH retrieval, medium confidence): varlen L = 4 (anchor + 3 drafts), accepts 2 + tail
+      // Seq C (open books, low confidence): varlen L = 3 (anchor + 2 drafts), accepts 0 + tail (rejected at d0)
+      // Total varlen ΣL = 7 + 4 + 3 = 14 -> rounded up to Graph tier T = 16 (2 extra low-survival fill slots -> L = [8, 5, 3] or [7, 5, 4]!)
+      // Let's make the exact numbers crystal clear:
+      // Admitted before drop = 11 drafts -> B + 11 = 14 tokens -> smallest Graph >= 14 is T = 16 -> fill 2 more -> L = [8, 5, 3] (ΣL = 16)!
+      // Fixed-length mode: L = [8, 8, 8] (ΣL = 24 tokens — 8 wasted low-confidence draft verifies!)
+      const SEQS = [
+        {
+          name: 'Seq A (代码补全)',
+          surv: [0.94, 0.87, 0.78, 0.66, 0.51, 0.36, 0.22],
+          varlenL: 8,   // anchor + 7 drafts (all admitted/filled into graph T=16)
+          fixedL: 8,
+          accepted: 4,  // accepts d0..d3 + tail at pos 4
+          cachedBefore: 1023
+        },
+        {
+          name: 'Seq B (长文检索)',
+          surv: [0.89, 0.72, 0.48, 0.29, 0.14, 0.06, 0.02],
+          varlenL: 5,   // anchor + 4 drafts
+          fixedL: 8,
+          accepted: 2,  // accepts d0..d1 + tail at pos 2
+          cachedBefore: 511
+        },
+        {
+          name: 'Seq C (小说续写)',
+          surv: [0.58, 0.25, 0.09, 0.03, 0.01, 0.005, 0.002],
+          varlenL: 3,   // anchor + 2 drafts (d2..d6 NOT verified!)
+          fixedL: 8,
+          accepted: 0,  // rejected at d0 -> residual sample tail
+          cachedBefore: 767
+        }
+      ];
+
+      const ACTS = {
+        1: {
+          mod: 'entry-i1',
+          subtitle: '第 1 幕 · 入口不变量 I1 与块预留：Scheduler.schedule 先按 len + 7 留好物理块；run_round 入口逐行断言 num_cached_tokens == len − 1（锚点 token 尚无 KV）。'
+        },
+        2: {
+          mod: 'propose-markov',
+          subtitle: '第 2 幕 · ① Propose：5 层 DFlash 块读上下文缓存（共享块表 I3）一次出 7 个隐状态；DSpark 从左到右加 Markov 偏置采样 d₀..d₆，置信度头只读 d_{j-1} 算出 [B, 7] logit。'
+        },
+        3: {
+          mod: 'verify-schedule',
+          subtitle: '第 3 幕 · ② 变长排座（同步点 1）：把 [B, 7] 置信度拷回 CPU，按 STS 存活率跨批排序，吞吐 expected / round_ms 首次下降即停（保不预见无损），再向上补满最小 CUDA Graph（ΣL=16 vs 定长 24）！'
+        },
+        4: {
+          mod: 'verify-graph',
+          subtitle: '第 4 幕 · ③④ Verify + 写上下文：GPU 原地 _place_drafts 拼成平铺 [ΣL] 回放 graphs[num_tokens]；Target KV、aux 特征、DFlash 上下文三者共用同一份 verify_varlen_metadata，未验 draft 不进 Target。'
+        },
+        5: {
+          mod: 'accept-rollback',
+          subtitle: '第 5 幕 · ⑤⑥ 变长拒绝采样与零擦除回滚（同步点 2）：(u·q < p) & verified 连乘截断，拒位抽残差 clamp(p−q,0)；拷回 [B, k+2] 后只改一行 num_cached_tokens = len − 1，被拒槽不擦除、下轮覆盖！'
+        },
+        6: {
+          mod: 'round-overview',
+          subtitle: '第 6 幕 · 全轮闭环 & K128b 实测：C=64 下每行验证位从 8 裁到 4.43，Verify 从 36.51 ms 压到 27.96 ms，总加速比从定长 1.14× 跃升至 1.25×（0.6B 基线仅 0.85×）。'
+        }
+      };
+
+      const MODULES = {
+        'round-overview': {
+          badge: '全景 · SpeculativeDecoder.run_round',
+          title: '一轮变长投机解码完整骨架',
+          ref: 'nanovllm/engine/speculative.py:412-448@651a687',
+          points: [
+            '一轮六步：① propose（块前向+Markov+置信度）→ ② schedule（CPU 排变长 ΣL）→ ③ verify（按 ΣL 选 CUDA Graph）→ ④ after_verify（写 DFlash 上下文）→ ⑤ accept（变长拒绝采样）→ ⑥ 单次 D2H 拷回并交调度器提交。',
+            '定长与变长共享 95% 代码：定长只是 verified_lens = None（每行 L = k+1 = 8）的特例，一轮仅 1 次 D2H 同步；变长多出 426 行拷回 [B, 7] 置信度这 1 次额外同步。',
+            '在 RTX PRO 6000 / Qwen3-8B K128b 确认集上，C=1 达 2.08–2.20×，C=64 变长 DSpark 达 1.25×（较定长 +8.91%，GSM8K 准确率 −0.87 pt 通过无损闸门）。'
+          ],
+          why: '高并发时每行多验 1 个低概率草稿都要花真实的 Matrix Multiply 算力（C=64 验 8 位比验 1 位贵 49%），按存活率动态截断把省下的算力直接换回吞吐。'
+        },
+        'entry-i1': {
+          badge: '入口 · 不变量 I1 / I3 & 块预留',
+          title: 'Scheduler 预留 len+k 块 + 入口断言 I1',
+          ref: 'nanovllm/engine/scheduler.py:88 & speculative.py:417@651a687',
+          points: [
+            '不变量 I1：每轮开始前必有 seq.target_kv.num_cached_tokens == len(seq) − 1，即最后一个 token（锚点）还没进过 Target 算 KV。',
+            '不变量 I3：DFlash 的 5 层上下文缓存直接复用 Target 的同一张 block_table，不维护独立账本。',
+            '块预留：哪怕开了变长，Scheduler.schedule 仍按最坏情况 len + k（k=7）预先留足物理块，避免 verify 途中缺块触发抢占。'
+          ],
+          why: '锚点与被选中的 draft 打包进同一次 Target 前向一起算 KV 和 logits，既补齐锚点 KV 又一次性检验后续 draft。'
+        },
+        'propose-markov': {
+          badge: '① Propose · DFlash 块 + DSpark Markov 头',
+          title: '5 层块前向 + 7 行串行 Markov 修正 + 置信度头',
+          ref: 'nanovllm/engine/speculative.py:115-163 & models/dflash.py:110@651a687',
+          points: [
+            'DFlash 5 层轻量模型读上一轮写好的上下文 K/V，一次并行产出 k=7 个位置的隐状态。',
+            'DSpark 独有 _markov_rows：从左到右逐行采样 d₀..d₆，每行在 logits 上叠加只依赖前一个 token d_{j-1} 的低秩 Markov 偏置，将每轮接受数比 DFlash 提高 +7%–12%（2.53–2.70 → 2.81–2.95）。',
+            '高并发候选采样：DSpark 只在 top-84（top_k=20 + margin 64）内做 softmax，C=64 时 propose 反而比 DFlash 快 3.01 ms！',
+            '_confidence_logits（141 行）：第 j 行拼接 prev = [anchor, d₀..d₅]，绝不偷看 d_j 本身，这是无损的数学生命线。'
+          ],
+          why: '并行块生成缺少相邻 token 条件依赖；轻量 Markov 偏置以极低延迟补回连贯性，而“不看 d_j”保证了后续裁剪不破坏分布无损。'
+        },
+        'verify-schedule': {
+          badge: '② Schedule · VerifySchedule.verify_lengths（同步点 1）',
+          title: 'STS 存活率排名 + 吞吐首降停表 + CUDA Graph 补满',
+          ref: 'nanovllm/engine/verify_schedule.py:26-66@651a687',
+          points: [
+            '存活概率：对离线拟合的 7 个 STS 温度算 sigmoid(logit / T) 并沿行累乘 cumprod，保证同一行内存活率单调不增（选中的必是连续前缀）。',
+            '跨批排序 & 吞吐判停：全批 B×7 个候选按存活率降序排成一列，计算 expected / round_ms[B+n]；一旦吞吐首次下降（drops[0]）立即停止，排在后面的候选一个都不看（满足不预见条件！）。',
+            'CUDA Graph 进位补满：把 B + admitted 向上进位到装得下的最小 Graph 档位（1, 2, 4, 之后每 8 一档），按同一排名把剩余空槽补满，令 ΣL 恰好等于整张 Graph 的 token 数。'
+          ],
+          why: '只认第一次下降防止用后面的高方差样本倒推前面的决定；顺手填满已选 Graph 的空槽则属于“反正整张图都要跑，多验白赚”。'
+        },
+        'verify-graph': {
+          badge: '③④ Verify + after_verify · 平铺变长批',
+          title: 'GPU 原地 _place_drafts + 按 ΣL 回放 CUDA Graph',
+          ref: 'nanovllm/engine/batch_metadata.py:149-181 & speculative.py:502-517 & 327@651a687',
+          points: [
+            '变长平铺元数据：每条序列只排 length 个位置（从 len−1 开始），未选中的 draft 根本不进入 Target 前向；cu_seqlens_k 精确截断在 start + length，读不到后面残留的旧 KV。',
+            '_place_drafts（514 行）：draft 一直留在 GPU 上，靠 draft_source / draft_index 下标表在 GPU 原地填进 input_ids，省掉一次 D2H/H2D 折返。',
+            '按总 token 数选 Graph：变长图形状为 (min(T, max_batch), T)，空闲行槽设为零长度空行读全零 pad 块，slot_mapping 填 -1 不写缓存。',
+            'after_verify（327 行）：把 Target 导出的 aux（仅 ΣL 行）复用同一个 verify_varlen_metadata 写进 DFlash 上下文缓存，保证与 Target KV 槽位丝毫不差。'
+          ],
+          why: '把 Target KV、aux 特征、DFlash 上下文三者的槽号绑定到同一个纯函数，彻底消灭变长批的越界和错位风险。'
+        },
+        'accept-rollback': {
+          badge: '⑤⑥ Accept & Postprocess（同步点 2 · 零擦除回滚）',
+          title: 'accept_random_varlen 拒绝采样 + 一行退账回滚',
+          ref: 'nanovllm/layers/spec_sampler.py:123-180 & scheduler.py:119-131@651a687',
+          points: [
+            '严格无损验收：accepted = (u * q_draft < p_draft) & verified，再 cumprod 连乘取连续通过前缀 n_accept。未验位一律判 False，确保绝不会提交一个没算过 KV 的 token！',
+            'Tail 采样：若全部验过位都通过（n == L−1，is_bonus=True）直接从 p_next 抽 bonus token；若在某位被拒，则从残差分布 clamp(p_next − q_next, min=0) 抽修正 token（无需归一化，指数竞赛直接抽）。',
+            '单次 D2H 拷回（436 行）：把 [drafts, n_accept, tail] 拼成 [B, k+2] 一次 .tolist() 拷回 CPU。',
+            '零擦除 KV 回滚（scheduler.py:131）：追加 accepted + tail 后，只执行一行 seq.target_kv.num_cached_tokens = len(seq) − 1！被拒槽的旧 KV 留在显存不擦、物理块不还，下轮 verify 直接覆写且注意力靠 cu_seqlens_k 绝不误读。'
+          ],
+          why: '不擦显存、不频繁还块，把 KV 回滚的 GPU 开销压成绝对的 0 ms，同时完美回到入口不变量 I1。'
+        }
+      };
+
+      const MODULE_ORDER = ['round-overview', 'entry-i1', 'propose-markov', 'verify-schedule', 'verify-graph', 'accept-rollback'];
+
+      // ============================================================
+      // 2. Application State
+      // ============================================================
+      const prefersReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      const state = {
+        act: 6,
+        mode: 'varlen', // 'varlen' | 'fixed'
+        lens: 'all',    // 'all' | 'invariants' | 'lossless' | 'sync-points'
+        spread: 1.0,
+        zoom: 1.0,
+        panX: 0,
+        panY: 0,
+        selectedId: 'round-overview',
+        hoveredId: null,
+        storyPlaying: false,
+        storyTimer: 0,
+        animating: !prefersReducedMotion,
+        time: 0,
+        // Smooth act reveal weights (steps 1..5 + results bar)
+        rev: { 1: 1, 2: 1, 3: 1, 4: 1, 5: 1, 6: 1 },
+        dragging: false,
+        dragMoved: false,
+        dragStartX: 0,
+        dragStartY: 0,
+        dragOrigPanX: 0,
+        dragOrigPanY: 0
+      };
+
+      const canvas = document.getElementById('stage-canvas');
+      const ctx = canvas.getContext('2d');
+      let hitRegions = [];
+      let canvasW = 1000;
+      let canvasH = 750;
+
+      // ============================================================
+      // 3. 3b1b Theme Palette
+      // ============================================================
+      function isLightMode() {
+        if (document.documentElement.classList.contains('light')) return true;
+        if (document.documentElement.classList.contains('dark')) return false;
+        const m = getComputedStyle(document.body).backgroundColor.match(/\d+/g);
+        return m && m.length >= 3 && (0.299 * +m[0] + 0.587 * +m[1] + 0.114 * +m[2]) / 255 > 0.55;
+      }
+
+      function getPalette() {
+        if (isLightMode()) {
+          return {
+            bgTop: '#F8FAFE', bgBottom: '#EDF3FA',
+            gridDot: 'rgba(15,23,42,0.10)',
+            ink: '#0F172A', muted: '#475569',
+            tagBg: 'rgba(255,255,255,0.94)', tagBorder: 'rgba(15,23,42,0.16)',
+            teal: '#0284C7', green: '#15803D', gold: '#B45309', coral: '#DC2626', lav: '#7C3AED',
+            tealSlab: { top: 'rgba(14,165,233,0.15)', left: 'rgba(2,132,199,0.22)', right: 'rgba(3,105,161,0.28)', stroke: '#0284C7' },
+            greenSlab: { top: 'rgba(22,163,74,0.16)', left: 'rgba(21,128,61,0.22)', right: 'rgba(22,101,52,0.28)', stroke: '#15803D' },
+            goldSlab: { top: 'rgba(245,158,11,0.22)', left: 'rgba(217,119,6,0.28)', right: 'rgba(180,83,9,0.34)', stroke: '#B45309' },
+            coralSlab: { top: 'rgba(239,68,68,0.18)', left: 'rgba(220,38,38,0.24)', right: 'rgba(185,28,28,0.30)', stroke: '#DC2626' },
+            lavSlab: { top: 'rgba(139,92,246,0.16)', left: 'rgba(124,58,237,0.22)', right: 'rgba(109,40,217,0.28)', stroke: '#7C3AED' },
+            slateSlab: { top: '#E2E8F0', left: '#CBD5E1', right: '#94A3B8', stroke: '#475569' },
+            hi: '#0F172A'
+          };
+        }
+        return {
+          bgTop: '#0A0E18', bgBottom: '#05070D',
+          gridDot: 'rgba(148,163,184,0.15)',
+          ink: '#ECEFF4', muted: '#94A3B8',
+          tagBg: 'rgba(10,14,24,0.90)', tagBorder: 'rgba(148,163,184,0.26)',
+          teal: '#58C4DD', green: '#83C167', gold: '#F0AC5F', coral: '#FC6255', lav: '#C792EA',
+          tealSlab: { top: 'rgba(88,196,221,0.17)', left: 'rgba(41,134,165,0.24)', right: 'rgba(22,85,112,0.32)', stroke: '#58C4DD' },
+          greenSlab: { top: 'rgba(131,193,103,0.18)', left: 'rgba(79,145,62,0.24)', right: 'rgba(46,98,38,0.32)', stroke: '#83C167' },
+          goldSlab: { top: 'rgba(240,172,95,0.24)', left: 'rgba(196,124,42,0.30)', right: 'rgba(138,82,22,0.38)', stroke: '#F0AC5F' },
+          coralSlab: { top: 'rgba(252,98,85,0.20)', left: 'rgba(204,58,48,0.26)', right: 'rgba(142,34,28,0.34)', stroke: '#FC6255' },
+          lavSlab: { top: 'rgba(199,146,234,0.18)', left: 'rgba(138,92,186,0.24)', right: 'rgba(88,52,134,0.32)', stroke: '#C792EA' },
+          slateSlab: { top: '#273449', left: '#1B2536', right: '#111827', stroke: '#64748B' },
+          hi: '#FFFFFF'
+        };
+      }
+
+      // ============================================================
+      // 4. Low-Pitch 2.5D Primitives (Clean Horizontal Pipeline!)
+      // ============================================================
+      const AX_X = 0.90;
+      const AX_Y = 0.24;
+
+      function getCamera() {
+        const baseS = Math.min(canvasW / (42.5 * state.spread), canvasH / 18.5);
+        const S = baseS * state.zoom;
+        return { S, cx: canvasW * 0.495 + state.panX, cy: canvasH * 0.74 + state.panY };
+      }
+
+      function iso(x, y, z, cam) {
+        return {
+          x: cam.cx + (x - y) * AX_X * cam.S * state.spread,
+          y: cam.cy + (x + y) * AX_Y * cam.S - z * cam.S
+        };
+      }
+
+      function zoneAlpha(actReq, id) {
+        const r = state.rev[actReq] ?? 1;
+        if (r <= 0.02) return 0;
+        let f = (state.act < 6 && state.act !== actReq) ? 0.34 : 1.0;
+        if (state.lens === 'invariants' && id !== 'entry-i1' && id !== 'verify-graph' && id !== 'accept-rollback') f *= 0.28;
+        if (state.lens === 'lossless' && id !== 'propose-markov' && id !== 'verify-schedule' && id !== 'accept-rollback') f *= 0.28;
+        if (state.lens === 'sync-points' && id !== 'verify-schedule' && id !== 'accept-rollback') f *= 0.32;
+        if (state.selectedId === id || state.hoveredId === id) f = 1.0;
+        return r * f;
+      }
+
+      function polyPath(pts) {
+        ctx.beginPath();
+        ctx.moveTo(pts[0].x, pts[0].y);
+        for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i].x, pts[i].y);
+        ctx.closePath();
+      }
+
+      function drawBox(cam, x0, y0, z0, x1, y1, z1, style, opts = {}) {
+        const id = opts.id || null;
+        const a = opts.alpha ?? 1;
+        if (a <= 0.02) return null;
+        const hi = id && (state.selectedId === id || state.hoveredId === id);
+
+        const p000 = iso(x0, y0, z0, cam), p100 = iso(x1, y0, z0, cam), p110 = iso(x1, y1, z0, cam), p010 = iso(x0, y1, z0, cam);
+        const p001 = iso(x0, y0, z1, cam), p101 = iso(x1, y0, z1, cam), p111 = iso(x1, y1, z1, cam), p011 = iso(x0, y1, z1, cam);
+
+        ctx.save();
+        ctx.globalAlpha = a;
+        if (hi || opts.glow) {
+          ctx.shadowColor = opts.glowColor || style.stroke;
+          ctx.shadowBlur = hi ? 15 : 10;
+        }
+        polyPath([p010, p110, p111, p011]); ctx.fillStyle = style.left; ctx.fill();
+        polyPath([p100, p110, p111, p101]); ctx.fillStyle = style.right; ctx.fill();
+        polyPath([p001, p101, p111, p011]); ctx.fillStyle = style.top; ctx.fill();
+        ctx.shadowBlur = 0;
+
+        ctx.strokeStyle = hi ? (opts.hi || '#FFFFFF') : style.stroke;
+        ctx.lineWidth = hi ? 2.2 : (opts.lineWidth || 1.15);
+        if (opts.dashed) ctx.setLineDash([4, 3]);
+        polyPath([p001, p101, p111, p011]); ctx.stroke();
+        polyPath([p010, p110, p111, p011]); ctx.stroke();
+        polyPath([p100, p110, p111, p101]); ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.restore();
+
+        if (id && a > 0.12) hitRegions.push({ id, pts: [p001, p101, p100, p110, p010, p011] });
+        return iso((x0 + x1) * 0.5, (y0 + y1) * 0.5, z1, cam);
+      }
+
+      function drawFlow(cam, pts3D, opts = {}) {
+        const pts = pts3D.map(p => iso(p[0], p[1], p[2], cam));
+        const a = opts.alpha ?? 1;
+        if (a <= 0.02 || pts.length < 2) return;
+        ctx.save();
+        ctx.globalAlpha = a;
+        ctx.lineCap = 'round';
+        ctx.lineJoin = 'round';
+        if (opts.glow) {
+          ctx.strokeStyle = opts.color;
+          ctx.globalAlpha = a * 0.28;
+          ctx.lineWidth = (opts.width || 2) + 4;
+          ctx.beginPath(); ctx.moveTo(pts[0].x, pts[0].y);
+          for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i].x, pts[i].y);
+          ctx.stroke();
+        }
+        ctx.globalAlpha = a;
+        ctx.strokeStyle = opts.color;
+        ctx.lineWidth = opts.width || 2;
+        if (opts.dash) ctx.setLineDash(opts.dash);
+        ctx.beginPath(); ctx.moveTo(pts[0].x, pts[0].y);
+        for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i].x, pts[i].y);
+        ctx.stroke();
+        ctx.setLineDash([]);
+
+        if (opts.arrow !== false) {
+          const pA = pts[pts.length - 2], pB = pts[pts.length - 1];
+          const ang = Math.atan2(pB.y - pA.y, pB.x - pA.x);
+          const sz = Math.max(5.5, cam.S * 0.20);
+          ctx.fillStyle = opts.color;
+          ctx.beginPath();
+          ctx.moveTo(pB.x, pB.y);
+          ctx.lineTo(pB.x - sz * Math.cos(ang - 0.45), pB.y - sz * Math.sin(ang - 0.45));
+          ctx.lineTo(pB.x - sz * Math.cos(ang + 0.45), pB.y - sz * Math.sin(ang + 0.45));
+          ctx.closePath();
+          ctx.fill();
+        }
+
+        if (opts.beads) {
+          let total = 0;
+          const segs = [];
+          for (let i = 1; i < pts.length; i++) {
+            const len = Math.hypot(pts[i].x - pts[i - 1].x, pts[i].y - pts[i - 1].y);
+            segs.push({ a: pts[i - 1], b: pts[i], len, start: total });
+            total += len;
+          }
+          const cnt = opts.beadCount || 2;
+          const spd = opts.speed || 0.28;
+          for (let k = 0; k < cnt; k++) {
+            const f = ((state.time * spd + k / cnt) % 1 + 1) % 1;
+            const d = f * total;
+            for (const s of segs) {
+              if (d >= s.start && d <= s.start + s.len && s.len > 0) {
+                const u = (d - s.start) / s.len;
+                const bx = s.a.x + (s.b.x - s.a.x) * u;
+                const by = s.a.y + (s.b.y - s.a.y) * u;
+                ctx.fillStyle = opts.color;
+                ctx.beginPath(); ctx.arc(bx, by, Math.max(3.2, cam.S * 0.105), 0, Math.PI * 2); ctx.fill();
+                ctx.fillStyle = '#FFFFFF';
+                ctx.beginPath(); ctx.arc(bx, by, Math.max(1.4, cam.S * 0.048), 0, Math.PI * 2); ctx.fill();
+                break;
+              }
+            }
+          }
+        }
+        ctx.restore();
+      }
+
+      function drawTag(x, y, text, pal, opts = {}) {
+        const a = opts.alpha ?? 1;
+        if (a <= 0.04) return;
+        ctx.save();
+        ctx.globalAlpha = a;
+        const fs = Math.max(10.5, Math.min(12.5, opts.size || 11));
+        ctx.font = `600 ${fs}px -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif`;
+        const w = ctx.measureText(text).width + (opts.dot ? 19 : 12);
+        const h = fs + 7;
+        const align = opts.align || 'center';
+        let rx = align === 'left' ? x : (align === 'right' ? x - w : x - w / 2);
+        rx = Math.max(8, Math.min(canvasW - w - 8, rx));
+        const ry = Math.max(8, Math.min(canvasH - h - 8, y - h / 2));
+        const cyTag = ry + h / 2;
+
+        ctx.beginPath();
+        ctx.roundRect(rx, ry, w, h, 5);
+        ctx.fillStyle = pal.tagBg;
+        ctx.fill();
+        ctx.strokeStyle = opts.border || pal.tagBorder;
+        ctx.lineWidth = opts.borderWidth || 1;
+        ctx.stroke();
+
+        if (opts.dot) {
+          ctx.fillStyle = opts.dot;
+          ctx.beginPath(); ctx.arc(rx + 7, cyTag, 2.5, 0, Math.PI * 2); ctx.fill();
+        }
+        ctx.fillStyle = opts.color || pal.ink;
+        ctx.textAlign = 'left';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(text, rx + (opts.dot ? 13 : 6), cyTag + 0.5);
+        ctx.restore();
+      }
+
+      // ============================================================
+      // 5. Render the 3b1b 2.5D Speculative Decoding Round Scene
+      // ============================================================
+      function draw() {
+        const pal = getPalette();
+        const cam = getCamera();
+        hitRegions = [];
+
+        const bg = ctx.createLinearGradient(0, 0, 0, canvasH);
+        bg.addColorStop(0, pal.bgTop);
+        bg.addColorStop(1, pal.bgBottom);
+        ctx.fillStyle = bg;
+        ctx.fillRect(0, 0, canvasW, canvasH);
+
+        // Coordinate dot grid
+        ctx.save();
+        ctx.fillStyle = pal.gridDot;
+        for (let gx = -12; gx <= 12; gx += 1.6) {
+          for (let gy = -10; gy <= 10; gy += 1.6) {
+            const p = iso(gx, gy, -0.5, cam);
+            if (p.x > 0 && p.x < canvasW && p.y > 0 && p.y < canvasH) ctx.fillRect(p.x - 0.8, p.y - 0.8, 1.6, 1.6);
+          }
+        }
+        ctx.restore();
+
+        const isVarlen = state.mode === 'varlen';
+
+        // ============================================================
+        // 4 NON-OVERLAPPING HORIZONTAL STAGE ISLANDS ALONG (x - y):
+        //   Island 1 (Far Left):  Entry I1 + Block Table      (x=-9.8..-6.2, y=6.0..9.6)
+        //   Island 2 (Mid Left):  Propose (DFlash + Markov)   (x=-4.8..-1.2, y=1.0..4.6)
+        //   Island 3 (Mid Right): Schedule + Target Verify    (x= 0.8.. 4.6, y=-4.6..-0.8)
+        //   Island 4 (Far Right): Accept + Zero-Erase Rollback(x= 6.4..10.2, y=-10.2..-6.4)
+        //   Bottom Stage:         K128b 3D Speedup Comparison Bars (Act 6)
+        // ============================================================
+
+        // --- ISLAND 1: Entry I1 & Pre-Reserved KV Block Table (Act 1) ---
+        const a1 = zoneAlpha(1, 'entry-i1');
+        if (a1 > 0.02) {
+          // Base platform
+          drawBox(cam, -9.8, 6.0, 4.2, -6.2, 9.6, 4.65, pal.slateSlab, { id: 'entry-i1', alpha: a1, hi: pal.hi });
+          // 3 sequence KV rows stacked cleanly in 3D space (Seq A, B, C)
+          for (let r = 0; r < 3; r++) {
+            const zRow = 5.4 + (2 - r) * 2.5;
+            // Cached prefix blocks (0..len-2) in glowing teal
+            for (let b = 0; b < 3; b++) {
+              drawBox(cam, -9.5 + b * 0.68, 6.5, zRow, -8.92 + b * 0.68, 7.6, zRow + 0.55, pal.tealSlab, {
+                id: 'entry-i1', alpha: a1, hi: pal.hi
+              });
+            }
+            // Anchor token slot (len - 1: EMPTY! Highlighted with dashed golden frame -> I1!)
+            drawBox(cam, -7.42, 6.5, zRow, -6.82, 7.6, zRow + 0.62, pal.goldSlab, {
+              id: 'entry-i1', alpha: a1, dashed: true, glow: state.lens === 'invariants' || state.act === 1, hi: pal.hi
+            });
+            // Pre-reserved len + k empty block (dashed teal)
+            drawBox(cam, -6.72, 6.5, zRow, -6.28, 7.6, zRow + 0.48, pal.slateSlab, {
+              id: 'entry-i1', alpha: a1 * 0.65, dashed: true, hi: pal.hi
+            });
+          }
+          const t1 = iso(-8.0, 7.8, 12.1, cam);
+          drawTag(t1.x, t1.y, '① 入口不变量 I1 & 预留 len+7 块', pal, { dot: pal.teal, alpha: a1 });
+          const b1 = iso(-8.0, 9.2, 3.6, cam);
+          drawTag(b1.x, b1.y, 'num_cached = len − 1 (锚点缺KV)', pal, { dot: pal.gold, size: 10, alpha: a1 });
+        }
+
+        // --- ISLAND 2: Propose (5-Layer DFlash + DSpark Markov 7 Rows + Confidence) (Act 2) ---
+        const a2 = zoneAlpha(2, 'propose-markov');
+        if (a2 > 0.02) {
+          // Shared DFlash Context KV Slab at bottom (I3!)
+          drawBox(cam, -4.8, 1.0, 4.2, -1.2, 4.6, 4.68, pal.tealSlab, {
+            id: 'propose-markov', alpha: a2, glow: state.lens === 'invariants', hi: pal.hi
+          });
+          // 5 lightweight DFlash draft layers (floating wafer stack)
+          for (let l = 0; l < 3; l++) {
+            drawBox(cam, -4.6, 1.4, 5.5 + l * 0.85, -1.4, 4.2, 5.85 + l * 0.85, pal.lavSlab, {
+              id: 'propose-markov', alpha: a2, hi: pal.hi
+            });
+          }
+          // 7 Draft Token Cubes (d0..d6) emerging on top + Markov left-to-right arrows!
+          const zDraft = 8.9;
+          for (let j = 0; j < 7; j++) {
+            const dx = -4.65 + j * 0.48;
+            drawBox(cam, dx, 2.0, zDraft, dx + 0.36, 3.5, zDraft + 0.68, pal.goldSlab, {
+              id: 'propose-markov', alpha: a2, glow: state.act === 2, hi: pal.hi
+            });
+            if (j > 0) {
+              drawFlow(cam, [[dx - 0.12, 2.75, zDraft + 0.72], [dx + 0.04, 2.75, zDraft + 0.72]], {
+                color: pal.coral, width: 1.8, alpha: a2, arrow: true
+              });
+            }
+          }
+          // Confidence Head prism floating above (reading ONLY d_{j-1}!)
+          drawBox(cam, -4.2, 1.8, 10.6, -1.8, 3.6, 11.15, pal.coralSlab, {
+            id: 'propose-markov', alpha: a2, glow: state.lens === 'lossless' || state.act === 2, hi: pal.hi
+          });
+
+          // Flow arrow from Island 1 -> Island 2
+          drawFlow(cam, [[-6.2, 7.6, 7.6], [-4.8, 2.8, 7.6]], {
+            color: pal.teal, width: 2.0, alpha: Math.min(a1, a2) + 0.15, beads: true, beadCount: 2, speed: 0.30
+          });
+
+          const t2 = iso(-3.0, 2.8, 12.2, cam);
+          drawTag(t2.x, t2.y, '② Propose: DFlash 5层 + Markov 7行', pal, { dot: pal.lav, alpha: a2 });
+          const c2 = iso(-3.0, 2.8, 11.4, cam);
+          drawTag(c2.x, c2.y, '置信度只读 d_{j-1} (保无损!)', pal, { dot: pal.coral, size: 10, alpha: a2 });
+          const b2 = iso(-3.0, 4.3, 3.6, cam);
+          drawTag(b2.x, b2.y, 'I3: DFlash 共享同一张块表', pal, { size: 10, alpha: a2 });
+        }
+
+        // --- ISLAND 3: VerifySchedule Ranking + Target Verify CUDA Graph (Acts 3 & 4) ---
+        const a3s = zoneAlpha(3, 'verify-schedule');
+        const a3v = zoneAlpha(4, 'verify-graph');
+        const a3 = Math.max(a3s, a3v);
+        if (a3 > 0.02) {
+          // TOP DECK (Act 3): Confidence Survival Ranking Bar Deck (CPU Sync #1!)
+          if (a3s > 0.02) {
+            drawBox(cam, 0.8, -4.6, 9.6, 4.6, -0.8, 9.95, pal.slateSlab, {
+              id: 'verify-schedule', alpha: a3s * 0.9, hi: pal.hi
+            });
+            // Draw 10 representative ranked survival probability bars across the 3 sequences!
+            const ranked = [
+              { s: 0.94, keep: true, fill: false },
+              { s: 0.89, keep: true, fill: false },
+              { s: 0.87, keep: true, fill: false },
+              { s: 0.78, keep: true, fill: false },
+              { s: 0.72, keep: true, fill: false },
+              { s: 0.66, keep: true, fill: false },
+              { s: 0.58, keep: true, fill: false },
+              { s: 0.48, keep: true, fill: false },
+              { s: 0.36, keep: isVarlen ? true : true, fill: isVarlen }, // Graph fill slot!
+              { s: 0.14, keep: !isVarlen, fill: false },
+              { s: 0.06, keep: !isVarlen, fill: false },
+              { s: 0.02, keep: !isVarlen, fill: false }
+            ];
+            for (let i = 0; i < ranked.length; i++) {
+              const bx = 1.0 + i * 0.29;
+              const h = 0.25 + ranked[i].s * 2.1;
+              const st = ranked[i].fill ? pal.lavSlab : (ranked[i].keep ? pal.goldSlab : pal.coralSlab);
+              drawBox(cam, bx, -3.5, 9.95, bx + 0.22, -2.0, 9.95 + h, st, {
+                id: 'verify-schedule', alpha: a3s * (ranked[i].keep ? 1 : 0.45), hi: pal.hi
+              });
+            }
+            // Throughput Drop Knife Plane (stopping line!)
+            if (isVarlen) {
+              drawFlow(cam, [[3.38, -4.4, 9.95], [3.38, -1.0, 12.2]], {
+                color: pal.coral, width: 2.2, dash: [4, 3], alpha: a3s, arrow: false
+              });
+            }
+
+            // Sync #1 arrow from Propose Confidence -> Schedule
+            drawFlow(cam, [[-1.8, 2.7, 10.9], [0.8, -2.7, 10.9]], {
+              color: pal.coral, width: 2.2, dash: [5, 3], alpha: a3s,
+              glow: state.lens === 'sync-points', beads: true, beadCount: 2, speed: 0.32
+            });
+
+            const t3s = iso(2.7, -2.7, 13.0, cam);
+            drawTag(t3s.x, t3s.y, isVarlen ? '③ Schedule (同步点1): 存活率排座 → ΣL=16' : '定长模式: 跳过排座 → 固定 8B=24', pal, {
+              dot: isVarlen ? pal.gold : pal.muted, alpha: a3s
+            });
+          }
+
+          // BOTTOM DECK (Act 4): Target Verify CUDA Graph (Flat [ΣL] Ragged Batch!) + after_verify
+          if (a3v > 0.02) {
+            drawBox(cam, 0.8, -4.6, 4.2, 4.6, -0.8, 4.75, pal.greenSlab, {
+              id: 'verify-graph', alpha: a3v, glow: state.act === 4, hi: pal.hi
+            });
+            // Draw the 3 sequences packed into the flat CUDA Graph buffer (Seq A: 8, Seq B: 5/8, Seq C: 3/8)
+            for (let r = 0; r < 3; r++) {
+              const L = isVarlen ? SEQS[r].varlenL : SEQS[r].fixedL;
+              const zR = 5.2 + (2 - r) * 1.15;
+              for (let j = 0; j < 8; j++) {
+                const vx = 1.0 + j * 0.42;
+                const active = j < L;
+                const isAnchor = j === 0;
+                const st = isAnchor ? pal.tealSlab : (active ? pal.goldSlab : pal.slateSlab);
+                drawBox(cam, vx, -3.5, zR, vx + 0.34, -2.0, zR + (active ? 0.52 : 0.16), st, {
+                  id: 'verify-graph',
+                  alpha: a3v * (active ? 1 : 0.22),
+                  dashed: !active,
+                  hi: pal.hi
+                });
+              }
+            }
+            // Arrow from Schedule down into Verify Graph
+            drawFlow(cam, [[2.7, -2.7, 9.6], [2.7, -2.7, 8.2]], {
+              color: pal.gold, width: 2.2, alpha: a3v, beads: true, beadCount: 2, speed: 0.34
+            });
+            // Feedback arrow: after_verify writes aux -> DFlash Context Cache (back to Island 2 bottom!)
+            drawFlow(cam, [[0.8, -1.6, 4.5], [-1.2, 2.8, 4.5]], {
+              color: pal.lav, width: 1.9, dash: [4, 3], alpha: a3v * 0.9,
+              beads: state.act === 4 || state.act === 6, beadCount: 2, speed: 0.25
+            });
+
+            const b3 = iso(2.7, -1.2, 3.4, cam);
+            drawTag(b3.x, b3.y, isVarlen ? '④ Verify Graph[16] + after_verify 写上下文' : '④ Verify Graph[24] (多算 8 个低概率位)', pal, {
+              dot: pal.green, size: 10.5, alpha: a3v
+            });
+          }
+        }
+
+        // --- ISLAND 4: Accept Random Varlen + Zero-Erase KV Rollback (Act 5) ---
+        const a5 = zoneAlpha(5, 'accept-rollback');
+        if (a5 > 0.02) {
+          // Base slab
+          drawBox(cam, 6.4, -10.2, 4.2, 10.2, -6.4, 4.68, pal.slateSlab, {
+            id: 'accept-rollback', alpha: a5, hi: pal.hi
+          });
+          // Show acceptance prefix + tail + ZERO-ERASE rejected KV slots for Seq A, B, C!
+          for (let r = 0; r < 3; r++) {
+            const seq = SEQS[r];
+            const L = isVarlen ? seq.varlenL : seq.fixedL;
+            const acc = seq.accepted; // accepted drafts count
+            const zR = 5.4 + (2 - r) * 2.4;
+            for (let j = 0; j < 8; j++) {
+              const ax = 6.6 + j * 0.42;
+              const isAnchor = j === 0;
+              const isAcc = j >= 1 && j <= acc;
+              const isTail = j === acc + 1;
+              const isRej = j > acc + 1 && j < L;
+              const isUnver = j >= L;
+              const st = isAnchor ? pal.tealSlab : (isAcc ? pal.greenSlab : (isTail ? pal.lavSlab : (isRej ? pal.coralSlab : pal.slateSlab)));
+              drawBox(cam, ax, -9.0, zR, ax + 0.34, -7.6, zR + (isUnver ? 0.14 : (isRej ? 0.32 : 0.62)), st, {
+                id: 'accept-rollback',
+                alpha: a5 * (isUnver ? 0.18 : (isRej ? 0.48 : 1.0)),
+                dashed: isRej || isUnver,
+                glow: isTail && (state.act === 5 || state.lens === 'lossless'),
+                hi: pal.hi
+              });
+            }
+            // Golden ledger cursor snapping back to num_cached_tokens = len - 1!
+            const cursorX = 6.6 + (acc + 1) * 0.42 + 0.17;
+            drawFlow(cam, [[cursorX, -7.5, zR + 1.15], [cursorX, -7.5, zR + 0.68]], {
+              color: pal.gold, width: 2.0, alpha: a5, arrow: true
+            });
+          }
+
+          // Flow from Island 3 Verify -> Island 4 Accept
+          drawFlow(cam, [[4.6, -2.7, 6.6], [6.4, -8.3, 6.6]], {
+            color: pal.green, width: 2.2, alpha: a5,
+            glow: state.lens === 'sync-points', beads: true, beadCount: 2, speed: 0.32
+          });
+
+          const t5 = iso(8.3, -8.3, 12.1, cam);
+          drawTag(t5.x, t5.y, '⑤⑥ 变长拒绝采样 + 零擦除 KV 回滚', pal, { dot: pal.green, alpha: a5 });
+          const b5 = iso(8.3, -6.8, 3.5, cam);
+          drawTag(b5.x, b5.y, '同步点2: 拷回[B,k+2] · 只改 num_cached=len−1', pal, {
+            dot: pal.coral, size: 10, alpha: a5
+          });
+        }
+
+        // --- BOTTOM STAGE (Act 6): 3D K128b Speedup Pedestal (C=64 Evolution!) ---
+        const a6 = state.rev[6];
+        if (a6 > 0.05) {
+          const bars = [
+            { label: '0.6B (0.85×)', val: 0.85, st: pal.slateSlab },
+            { label: 'DFlash (1.01×)', val: 1.01, st: pal.tealSlab },
+            { label: '定长 DSpark (1.14×)', val: 1.14, st: pal.goldSlab },
+            { label: '变长 DSpark (1.25×)', val: 1.25, st: pal.greenSlab }
+          ];
+          const baseZ = -0.2;
+          // 1.0x Break-even reference line
+          drawFlow(cam, [[-4.8, 5.2, baseZ + 1.6], [3.6, -3.2, baseZ + 1.6]], {
+            color: pal.coral, width: 1.4, dash: [4, 3], alpha: a6 * 0.75, arrow: false
+          });
+          for (let i = 0; i < bars.length; i++) {
+            const bx = -4.2 + i * 2.1;
+            const by = 4.6 - i * 2.1;
+            const h = bars[i].val * 1.6;
+            drawBox(cam, bx, by, baseZ, bx + 1.15, by + 1.15, baseZ + h, bars[i].st, {
+              id: 'round-overview', alpha: a6, glow: i === 3, hi: pal.hi
+            });
+            const lp = iso(bx + 0.58, by + 0.58, baseZ + h + 0.45, cam);
+            drawTag(lp.x, lp.y, bars[i].label, pal, { size: 10, alpha: a6 });
+          }
+          const chartTitle = iso(-0.8, 2.8, baseZ - 0.55, cam);
+          drawTag(chartTitle.x, chartTitle.y, 'K128b 高并发 C=64 实测加速比（红虚线 = 1.0× 盈亏线 · 变长省 8.55 ms/轮 Verify）', pal, {
+            dot: pal.green, size: 10.5, alpha: a6
+          });
+        }
+      }
+
+      // ============================================================
+      // 6. Hit-Testing, Inspector & Controls
+      // ============================================================
+      function pointInPoly(px, py, pts) {
+        let inside = false;
+        for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) {
+          const xi = pts[i].x, yi = pts[i].y, xj = pts[j].x, yj = pts[j].y;
+          if (((yi > py) !== (yj > py)) && (px < ((xj - xi) * (py - yi)) / (yj - yi + 1e-9) + xi)) inside = !inside;
+        }
+        return inside;
+      }
+
+      function hitTest(px, py) {
+        for (let i = hitRegions.length - 1; i >= 0; i--) {
+          if (pointInPoly(px, py, hitRegions[i].pts)) return hitRegions[i].id;
+        }
+        return null;
+      }
+
+      function updateSubtitle() {
+        const el = document.getElementById('subtitle-text');
+        if (state.mode === 'fixed' && state.act >= 3) {
+          el.textContent = '定长对比模式（8B=24 token）：跳过 Schedule 排座，Seq C 低置信度尾部 5 个草稿照样送进 Target 硬算，浪费高并发 Verify 算力！切回「变长 DSpark」看对比。';
+        } else {
+          el.textContent = ACTS[state.act].subtitle;
+        }
+      }
+
+      function renderInspector(id) {
+        const m = MODULES[id] || MODULES['round-overview'];
+        const sel = document.getElementById('module-select');
+        if (sel.value !== id) sel.value = id;
+
+        const box = document.getElementById('inspector-body');
+        box.innerHTML = '';
+
+        const head = document.createElement('div');
+        head.className = 'space-y-1';
+        const badge = document.createElement('span');
+        badge.className = 'inline-block text-[11px] px-2 py-0.5 rounded-md border border-[var(--border)] bg-[var(--background)] text-[var(--primary)] font-medium';
+        badge.textContent = m.badge;
+        const h2 = document.createElement('h2');
+        h2.className = 'text-sm font-semibold text-[var(--foreground)] m-0 pt-1';
+        h2.textContent = m.title;
+        const ref = document.createElement('code');
+        ref.className = 'block mono-num text-[11px] text-[var(--muted-foreground)] break-all';
+        ref.textContent = m.ref;
+        head.append(badge, h2, ref);
+        box.appendChild(head);
+
+        const ul = document.createElement('ul');
+        ul.className = 'list-disc pl-4 space-y-1.5 text-[var(--muted-foreground)] m-0';
+        for (const p of m.points) {
+          const li = document.createElement('li');
+          li.textContent = p;
+          ul.appendChild(li);
+        }
+        box.appendChild(ul);
+
+        const whyCard = document.createElement('div');
+        whyCard.className = 'rounded-lg border border-[var(--border)] bg-[var(--background)] p-2.5 space-y-1';
+        const wH = document.createElement('h3');
+        wH.className = 'text-xs font-semibold text-[var(--foreground)] m-0';
+        wH.textContent = '设计动机与面试要点';
+        const wP = document.createElement('p');
+        wP.className = 'text-xs text-[var(--muted-foreground)] m-0';
+        wP.textContent = m.why;
+        whyCard.append(wH, wP);
+        box.appendChild(whyCard);
+      }
+
+      function setAct(n, immediate = false) {
+        state.act = n;
+        document.querySelectorAll('.act-btn').forEach(b => b.setAttribute('aria-pressed', String(Number(b.dataset.act) === n)));
+        if (immediate || !state.animating) {
+          for (let i = 1; i <= 6; i++) state.rev[i] = i <= n ? 1 : 0;
+        }
+        state.selectedId = ACTS[n].mod;
+        renderInspector(state.selectedId);
+        updateSubtitle();
+        draw();
+      }
+
+      function resizeCanvas() {
+        const r = canvas.getBoundingClientRect();
+        const dpr = Math.min(window.devicePixelRatio || 1, 2.5);
+        canvasW = Math.max(320, Math.round(r.width));
+        canvasH = Math.max(460, Math.round(r.height));
+        canvas.width = Math.round(canvasW * dpr);
+        canvas.height = Math.round(canvasH * dpr);
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        draw();
+      }
+
+      function initControls() {
+        const sel = document.getElementById('module-select');
+        for (const id of MODULE_ORDER) {
+          const opt = document.createElement('option');
+          opt.value = id;
+          opt.textContent = MODULES[id].title;
+          sel.appendChild(opt);
+        }
+        sel.addEventListener('change', () => {
+          state.selectedId = sel.value;
+          renderInspector(state.selectedId);
+          draw();
+        });
+
+        const playBtn = document.getElementById('btn-play-story');
+        const syncPlay = () => { playBtn.textContent = state.storyPlaying ? '⏸ 暂停演示' : '▶ 自动逐幕演示'; };
+
+        document.querySelectorAll('.act-btn').forEach(btn => {
+          btn.addEventListener('click', () => {
+            state.storyPlaying = false;
+            syncPlay();
+            setAct(Number(btn.dataset.act));
+          });
+        });
+
+        playBtn.addEventListener('click', () => {
+          state.storyPlaying = !state.storyPlaying;
+          if (state.storyPlaying) {
+            if (!state.animating) {
+              state.animating = true;
+              syncAnim();
+              lastTs = 0;
+              requestAnimationFrame(tick);
+            }
+            state.storyTimer = 0;
+            for (let i = 2; i <= 6; i++) state.rev[i] = 0;
+            setAct(1, false);
+          }
+          syncPlay();
+        });
+
+        document.querySelectorAll('[data-mode]').forEach(btn => {
+          btn.addEventListener('click', () => {
+            state.mode = btn.dataset.mode;
+            document.querySelectorAll('[data-mode]').forEach(b => b.setAttribute('aria-pressed', String(b === btn)));
+            updateSubtitle();
+            draw();
+          });
+        });
+
+        document.querySelectorAll('[data-lens]').forEach(btn => {
+          btn.addEventListener('click', () => {
+            state.lens = btn.dataset.lens;
+            document.querySelectorAll('[data-lens]').forEach(b => b.setAttribute('aria-pressed', String(b === btn)));
+            if (state.act < 6) setAct(6, !state.animating);
+            draw();
+          });
+        });
+
+        const spRange = document.getElementById('spread-range');
+        const spRead = document.getElementById('spread-readout');
+        spRange.addEventListener('input', () => {
+          state.spread = parseFloat(spRange.value);
+          spRead.textContent = state.spread.toFixed(2) + '×';
+          draw();
+        });
+
+        document.getElementById('btn-zoom-in').addEventListener('click', () => { state.zoom = Math.min(2.2, state.zoom * 1.15); draw(); });
+        document.getElementById('btn-zoom-out').addEventListener('click', () => { state.zoom = Math.max(0.65, state.zoom / 1.15); draw(); });
+        document.getElementById('btn-reset-view').addEventListener('click', () => {
+          state.zoom = 1.0; state.panX = 0; state.panY = 0; state.spread = 1.0;
+          spRange.value = '1.00'; spRead.textContent = '1.00×';
+          draw();
+        });
+
+        const animBtn = document.getElementById('btn-toggle-anim');
+        function syncAnim() { animBtn.textContent = state.animating ? '暂停动效' : '恢复动效'; }
+        syncAnim();
+        animBtn.addEventListener('click', () => {
+          state.animating = !state.animating;
+          if (!state.animating) {
+            state.storyPlaying = false;
+            syncPlay();
+            for (let i = 1; i <= 6; i++) state.rev[i] = i <= state.act ? 1 : 0;
+            draw();
+          } else {
+            lastTs = 0;
+            requestAnimationFrame(tick);
+          }
+          syncAnim();
+        });
+
+        canvas.addEventListener('pointerdown', ev => {
+          state.dragging = true; state.dragMoved = false;
+          state.dragStartX = ev.clientX; state.dragStartY = ev.clientY;
+          state.dragOrigPanX = state.panX; state.dragOrigPanY = state.panY;
+          canvas.setPointerCapture(ev.pointerId);
+          canvas.classList.add('dragging');
+        });
+        canvas.addEventListener('pointermove', ev => {
+          const r = canvas.getBoundingClientRect();
+          if (state.dragging) {
+            const dx = ev.clientX - state.dragStartX, dy = ev.clientY - state.dragStartY;
+            if (Math.hypot(dx, dy) > 4) state.dragMoved = true;
+            state.panX = state.dragOrigPanX + dx; state.panY = state.dragOrigPanY + dy;
+            draw(); return;
+          }
+          const hit = hitTest(ev.clientX - r.left, ev.clientY - r.top);
+          if (hit !== state.hoveredId) {
+            state.hoveredId = hit;
+            canvas.classList.toggle('hovering', Boolean(hit));
+            draw();
+          }
+        });
+        canvas.addEventListener('pointerup', ev => {
+          if (!state.dragging) return;
+          state.dragging = false; canvas.classList.remove('dragging');
+          if (!state.dragMoved) {
+            const r = canvas.getBoundingClientRect();
+            const hit = hitTest(ev.clientX - r.left, ev.clientY - r.top);
+            if (hit) { state.selectedId = hit; renderInspector(hit); draw(); }
+          }
+        });
+        canvas.addEventListener('wheel', ev => {
+          ev.preventDefault();
+          state.zoom = Math.max(0.65, Math.min(2.2, state.zoom * (ev.deltaY < 0 ? 1.08 : 0.925)));
+          draw();
+        }, { passive: false });
+
+        window.addEventListener('themechange', draw);
+        new ResizeObserver(resizeCanvas).observe(canvas);
+      }
+
+      let lastTs = 0;
+      function tick(ts) {
+        if (!state.animating) return;
+        if (!lastTs) lastTs = ts;
+        const dt = Math.min(0.05, (ts - lastTs) / 1000);
+        lastTs = ts;
+        state.time += dt;
+
+        for (let i = 1; i <= 6; i++) {
+          const t = i <= state.act ? 1 : 0;
+          state.rev[i] += (t - state.rev[i]) * Math.min(1, dt * 5.5);
+          if (Math.abs(t - state.rev[i]) < 0.005) state.rev[i] = t;
+        }
+        if (state.storyPlaying) {
+          state.storyTimer += dt;
+          if (state.storyTimer >= 3.8) {
+            state.storyTimer = 0;
+            if (state.act < 6) setAct(state.act + 1, false);
+            else { state.storyPlaying = false; document.getElementById('btn-play-story').textContent = '▶ 自动逐幕演示'; }
+          }
+        }
+        draw();
+        requestAnimationFrame(tick);
+      }
+
+      initControls();
+      setAct(6, true);
+      resizeCanvas();
+      if (state.animating) requestAnimationFrame(tick);
+    })();
+  </script>
+</body>
+</html>

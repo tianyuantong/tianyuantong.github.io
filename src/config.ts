@@ -36,6 +36,10 @@ export const navBarConfig: NavBarConfig = {
 	links: [
 		LinkPreset.Home,
 		LinkPreset.Archive,
+		{
+			name: "交互图解",
+			url: "/demos/",
+		},
 		LinkPreset.About,
 		{
 			name: "GitHub",

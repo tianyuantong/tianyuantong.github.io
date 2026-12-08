@@ -1,0 +1,1207 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>nano-vLLM 双卡 1P1D 分离与 P2P 停顿根因修复 · 3b1b 动画演示</title>
+  <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
+    <script>
+    (function () {
+      var t = localStorage.getItem('theme');
+      if (t === 'dark' || ((!t || t === 'auto') && window.matchMedia('(prefers-color-scheme: dark)').matches)) {
+        document.documentElement.classList.add('dark');
+      }
+    })();
+  </script>
+  <style>
+    :root {
+      --background: #f8fafc;
+      --foreground: #0f172a;
+      --card: #ffffff;
+      --border: #e2e8f0;
+      --muted-foreground: #475569;
+      --primary: #0284c7;
+      --primary-foreground: #ffffff;
+    }
+    html.dark {
+      --background: #0b1120;
+      --foreground: #e2e8f0;
+      --card: #111827;
+      --border: #1e293b;
+      --muted-foreground: #94a3b8;
+      --primary: #38bdf8;
+      --primary-foreground: #082f49;
+    }
+    * { box-sizing: border-box; }
+    button:focus-visible,
+    select:focus-visible,
+    input:focus-visible,
+    summary:focus-visible {
+      outline: 2px solid var(--primary);
+      outline-offset: 2px;
+    }
+    .stage-canvas {
+      display: block;
+      width: 100%;
+      height: 760px;
+      cursor: grab;
+      touch-action: none;
+    }
+    .stage-canvas.dragging { cursor: grabbing; }
+    .stage-canvas.hovering { cursor: pointer; }
+    @media (max-width: 960px) {
+      .stage-canvas { height: 580px; }
+    }
+    .pill-btn[aria-pressed="true"] {
+      background: var(--primary);
+      color: var(--primary-foreground);
+      border-color: var(--primary);
+      font-weight: 600;
+    }
+    .act-btn[aria-pressed="true"] {
+      border-color: var(--primary);
+      background: color-mix(in srgb, var(--primary) 16%, var(--card));
+      color: var(--foreground);
+      font-weight: 600;
+    }
+    .mono-num {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-variant-numeric: tabular-nums;
+    }
+  </style>
+</head>
+<body class="bg-[var(--background)] text-[var(--foreground)] antialiased m-0 p-0">
+  <nav aria-label="返回博客" class="max-w-[1480px] mx-auto px-4 pt-3 flex items-center justify-between text-xs text-[var(--muted-foreground)]">
+    <a href="/demos/" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border border-[var(--border)] bg-[var(--card)] text-[var(--foreground)] no-underline hover:border-[var(--primary)] transition-colors">
+      <span>←</span><span>返回交互图解目录</span>
+    </a>
+    <a href="/" class="text-[var(--muted-foreground)] hover:text-[var(--primary)] no-underline transition-colors">远垌的木屋</a>
+  </nav>
+  <div class="max-w-[1480px] mx-auto px-4 py-3.5 space-y-3">
+    <!-- Top 3-Takeaway Header -->
+    <header class="bg-[var(--card)] border border-[var(--border)] rounded-xl px-4 py-3 space-y-2.5">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div class="flex flex-wrap items-center gap-2.5">
+          <h1 class="text-base font-semibold tracking-tight m-0">nano-vLLM 双卡 1P1D 分离与 P2P 停顿根因修复（3b1b 交互动画）</h1>
+          <span class="text-xs px-2.5 py-0.5 rounded-full border border-[var(--border)] bg-[var(--background)] text-[var(--muted-foreground)] mono-num">
+            2× RTX PRO 6000 · C=64 最长停顿：891–1,035 ms → 25 ms · DSpark ITL p99：−69%～−79%
+          </span>
+        </div>
+        <span class="text-xs text-[var(--muted-foreground)]">依据：disagg/dual-gpu-1p1d@77fd7ed（修复前 @ed1f665）· 09 集源码走读与答案要点</span>
+      </div>
+
+      <ul class="grid grid-cols-1 md:grid-cols-3 gap-2 text-xs leading-relaxed list-none p-0 m-0">
+        <li class="rounded-lg border border-[var(--border)] bg-[var(--background)] px-3 py-1.5">
+          <strong class="text-[var(--foreground)]">① 修复前三级根因（ed1f665）：</strong>
+          <span class="text-[var(--muted-foreground)]">P 的 <code class="mono-num">.tolist()</code> 占住 <code class="mono-num">cuda:0</code> 驱动锁 ~900 ms；25.5 GiB 池超 <code class="mono-num">INT32_MAX</code> 拆成 1,088 个碎 kernel（10 ms &gt; 9.5 ms 空窗）；D 在 <code class="mono-num">while True</code> 里连撞 4 批卡死 3.6 s。</span>
+        </li>
+        <li class="rounded-lg border border-[var(--border)] bg-[var(--background)] px-3 py-1.5">
+          <strong class="text-[var(--foreground)]">② 修复后单向隔离（77fd7ed）：</strong>
+          <span class="text-[var(--muted-foreground)]">交接改由 <strong>P 线程推式发起</strong>：<code class="mono-num">index_select</code> 打包进 16 块连续缓冲 → 单次连续 <code class="mono-num">cudaMemcpyAsync</code>（Copy Engine 不占 SM）直推 D 卡 <strong>96 格环</strong>，D 线程零触碰 <code class="mono-num">cuda:0</code>。</span>
+        </li>
+        <li class="rounded-lg border border-[var(--border)] bg-[var(--background)] px-3 py-1.5">
+          <strong class="text-[var(--foreground)]">③ 四个 Event 守住正确与尾延迟：</strong>
+          <span class="text-[var(--muted-foreground)]"><code class="mono-num">prefill_done</code> 保打包不读脏块，<code class="mono-num">p_done</code> 还 P 块，<code class="mono-num">dma_done.query()</code> 防整批陪等，<code class="mono-num">unpack_done</code> 防“发射≠执行”静默踩环。</span>
+        </li>
+      </ul>
+    </header>
+
+    <main class="space-y-3">
+      <!-- Story Scrubber + Mode Toggle -->
+      <section aria-label="六幕分镜与修复前后切换" class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-3 space-y-2.5">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div class="flex flex-wrap items-center gap-1.5" role="group" aria-label="1P1D 六幕分镜演进">
+            <button type="button" id="btn-play-story" class="min-h-8 px-3 py-1 text-xs rounded-lg border border-[var(--primary)] bg-[var(--primary)] text-[var(--primary-foreground)] font-medium cursor-pointer">
+              ▶ 自动逐幕演示
+            </button>
+            <button type="button" class="act-btn min-h-8 px-2.5 py-1 text-xs rounded-lg border border-[var(--border)] bg-[var(--background)] cursor-pointer" data-act="1" aria-pressed="false">1 双卡四流布局</button>
+            <button type="button" class="act-btn min-h-8 px-2.5 py-1 text-xs rounded-lg border border-[var(--border)] bg-[var(--background)] cursor-pointer" data-act="2" aria-pressed="false">2 故障重现(ed1f665)</button>
+            <button type="button" class="act-btn min-h-8 px-2.5 py-1 text-xs rounded-lg border border-[var(--border)] bg-[var(--background)] cursor-pointer" data-act="3" aria-pressed="false">3 P推式打包DMA</button>
+            <button type="button" class="act-btn min-h-8 px-2.5 py-1 text-xs rounded-lg border border-[var(--border)] bg-[var(--background)] cursor-pointer" data-act="4" aria-pressed="false">4 96格环与背压</button>
+            <button type="button" class="act-btn min-h-8 px-2.5 py-1 text-xs rounded-lg border border-[var(--border)] bg-[var(--background)] cursor-pointer" data-act="5" aria-pressed="false">5 D无阻塞解包</button>
+            <button type="button" class="act-btn min-h-8 px-2.5 py-1 text-xs rounded-lg border border-[var(--border)] bg-[var(--background)] cursor-pointer" data-act="6" aria-pressed="true">6 全流水与战果</button>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-2 text-xs">
+            <div class="flex items-center gap-1" role="group" aria-label="版本对比开关">
+              <button type="button" class="pill-btn min-h-8 px-2.5 py-1 rounded-lg border border-[var(--border)] bg-[var(--background)] cursor-pointer" data-ver="fixed" aria-pressed="true">修复后 (77fd7ed P推环)</button>
+              <button type="button" class="pill-btn min-h-8 px-2.5 py-1 rounded-lg border border-[var(--border)] bg-[var(--background)] cursor-pointer" data-ver="broken" aria-pressed="false">修复前 (ed1f665 D拉卡死)</button>
+            </div>
+            <label for="spread-range" class="flex items-center gap-1.5 text-[var(--muted-foreground)]">
+              <span>间距</span>
+              <input id="spread-range" type="range" min="0.85" max="1.28" step="0.01" value="1.00" class="w-16 accent-[var(--primary)] cursor-pointer">
+              <span id="spread-readout" class="mono-num text-[var(--foreground)] w-9">1.00×</span>
+            </label>
+            <div class="flex items-center gap-1">
+              <button type="button" id="btn-zoom-out" class="min-h-8 min-w-8 px-2 py-1 rounded-lg border border-[var(--border)] bg-[var(--background)] cursor-pointer" aria-label="缩小视图">−</button>
+              <button type="button" id="btn-zoom-in" class="min-h-8 min-w-8 px-2 py-1 rounded-lg border border-[var(--border)] bg-[var(--background)] cursor-pointer" aria-label="放大视图">+</button>
+              <button type="button" id="btn-reset-view" class="min-h-8 px-2 py-1 rounded-lg border border-[var(--border)] bg-[var(--background)] cursor-pointer">重置</button>
+              <button type="button" id="btn-toggle-anim" class="min-h-8 px-2.5 py-1 rounded-lg border border-[var(--border)] bg-[var(--background)] cursor-pointer">暂停动效</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-1.5 pt-2 border-t border-[var(--border)] text-xs" role="group" aria-label="专题焦点">
+          <span class="text-[var(--muted-foreground)] mr-1">专题透视：</span>
+          <button type="button" class="pill-btn min-h-7 px-2.5 py-0.5 rounded-md border border-[var(--border)] bg-[var(--background)] cursor-pointer" data-lens="all" aria-pressed="true">全景流水线</button>
+          <button type="button" class="pill-btn min-h-7 px-2.5 py-0.5 rounded-md border border-[var(--border)] bg-[var(--background)] cursor-pointer" data-lens="events" aria-pressed="false">4 个 CUDA Event 接力棒</button>
+          <button type="button" class="pill-btn min-h-7 px-2.5 py-0.5 rounded-md border border-[var(--border)] bg-[var(--background)] cursor-pointer" data-lens="ring" aria-pressed="false">96 格环背压 &amp; 静默踩环防护</button>
+          <button type="button" class="pill-btn min-h-7 px-2.5 py-0.5 rounded-md border border-[var(--border)] bg-[var(--background)] cursor-pointer" data-lens="query-tradeoff" aria-pressed="false">为什么进批前必先 dma_done.query()?</button>
+        </div>
+      </section>
+
+      <!-- Main Twin-GPU 2.5D Stage + Inspector -->
+      <div class="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_355px] gap-4 items-start">
+        <figure class="m-0 bg-[var(--card)] border border-[var(--border)] rounded-xl overflow-hidden">
+          <canvas
+            id="stage-canvas"
+            class="stage-canvas"
+            role="img"
+            aria-label="nano-vLLM 双卡 1P1D PD 分离与 P2P 停顿根因修复 3b1b 2.5D 交互动画：左侧 cuda:0 运行 pd-prefill 线程、p_stream 与 transfer_stream（16 块连续打包缓冲 _p_pack），右侧 cuda:1 运行 pd-decode 线程、96 格环形暂存区 _d_stage、d_transfer_stream 与 d_stream；支持对比修复前 D 线程拉 KV 撞上 cuda:0 CUcontext 驱动锁导致 3.6 秒零解码，与修复后 P 线程单次连续 cudaMemcpyAsync 推环、D 线程先 query 再解包的全流水线。"
+          ></canvas>
+
+          <div aria-live="polite" class="px-4 py-2.5 border-t border-[var(--border)] bg-[var(--background)] text-xs leading-relaxed flex flex-wrap items-center justify-between gap-2">
+            <span id="subtitle-text" class="text-[var(--foreground)] font-medium"></span>
+            <span class="text-[11px] text-[var(--muted-foreground)] shrink-0">拖拽平移 · 滚轮缩放 · 点击任意模块查源码行号</span>
+          </div>
+
+          <figcaption class="px-4 py-2 border-t border-[var(--border)] flex flex-wrap items-center gap-4 text-[11px] text-[var(--muted-foreground)]">
+            <span class="inline-flex items-center gap-1.5"><span class="inline-block w-4 h-0.5 bg-[#58C4DD]"></span>cuda:0 (P 卡) 打包 / 连续 P2P DMA 推环</span>
+            <span class="inline-flex items-center gap-1.5"><span class="inline-block w-4 h-0.5 bg-[#83C167]"></span>cuda:1 (D 卡) d_stream 解包 &amp; Decode 轮</span>
+            <span class="inline-flex items-center gap-1.5"><span class="inline-block w-4 h-0 border-t-2 border-dashed border-[#F0AC5F]"></span>4 个 CUDA Event 同步接力棒</span>
+            <span class="inline-flex items-center gap-1.5"><span class="inline-block w-4 h-0 border-t-2 border-dashed border-[#FC6255]"></span>修复前 CUcontext 驱动锁 / 碎 kernel 阻塞</span>
+          </figcaption>
+        </figure>
+
+        <!-- Right-side Code & Spec Inspector -->
+        <aside class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 space-y-3" aria-label="源码行号与根因检视">
+          <div class="space-y-1.5">
+            <label for="module-select" class="block text-xs font-medium text-[var(--muted-foreground)]">点击立体构件，或切换核心源码节点：</label>
+            <select id="module-select" class="w-full min-h-9 px-2.5 py-1.5 text-xs rounded-lg border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)] cursor-pointer"></select>
+          </div>
+          <div id="inspector-body" aria-live="polite" class="space-y-3 pt-2 border-t border-[var(--border)] text-xs leading-relaxed"></div>
+        </aside>
+      </div>
+
+      <!-- Accessible Semantic Reference Table: 4 CUDA Events + Pre/Post Fix Numbers -->
+      <details class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-4">
+        <summary class="text-sm font-medium cursor-pointer select-none">
+          展开查看：四个 CUDA Event 责任表 &amp; 修复前后（ed1f665 → ae3c96e/77fd7ed）实测对照
+        </summary>
+        <div class="mt-3 overflow-x-auto space-y-4">
+          <table class="w-full border-collapse text-xs text-left">
+            <caption class="text-left text-[var(--muted-foreground)] pb-2">
+              一条请求跨卡交接一路上的 4 个 CUDA Event（来源：09 集答案要点 §3.1，disagg/dual-gpu-1p1d@77fd7ed）
+            </caption>
+            <thead>
+              <tr class="border-b border-[var(--border)] text-[var(--muted-foreground)]">
+                <th scope="col" class="py-2 pr-3 font-medium">Event</th>
+                <th scope="col" class="py-2 pr-3 font-medium">谁记录</th>
+                <th scope="col" class="py-2 pr-3 font-medium">记在哪张卡哪条流</th>
+                <th scope="col" class="py-2 pr-3 font-medium">谁等 / 怎么等</th>
+                <th scope="col" class="py-2 font-medium">守住什么条件</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-[var(--border)]">
+              <tr>
+                <th scope="row" class="py-2 pr-3 font-medium mono-num">prefill_done</th>
+                <td class="py-2 pr-3">P 线程</td>
+                <td class="py-2 pr-3 mono-num">cuda:0 · p_stream</td>
+                <td class="py-2 pr-3">transfer_stream GPU 侧 wait_event（CPU 不阻塞）</td>
+                <td class="py-2">target KV + draft 上下文 K/V 全落地后才能打包</td>
+              </tr>
+              <tr>
+                <th scope="row" class="py-2 pr-3 font-medium mono-num">p_done</th>
+                <td class="py-2 pr-3">P 线程</td>
+                <td class="py-2 pr-3 mono-num">cuda:0 · transfer_stream</td>
+                <td class="py-2 pr-3">P 线程非阻塞 query()（reclaim_p）</td>
+                <td class="py-2">P 块读完打包并拷走，可归还 P 块池（不等 D 接纳）</td>
+              </tr>
+              <tr>
+                <th scope="row" class="py-2 pr-3 font-medium mono-num">dma_done</th>
+                <td class="py-2 pr-3">P 线程</td>
+                <td class="py-2 pr-3 mono-num">cuda:1 · d_transfer_stream</td>
+                <td class="py-2 pr-3">D 线程每轮开头先 query()，解包前 d_stream wait_event</td>
+                <td class="py-2">DMA 已落环才进批（不让老请求整批陪着等传输）</td>
+              </tr>
+              <tr>
+                <th scope="row" class="py-2 pr-3 font-medium mono-num">unpack_done</th>
+                <td class="py-2 pr-3">D 线程</td>
+                <td class="py-2 pr-3 mono-num">cuda:1 · d_stream</td>
+                <td class="py-2 pr-3">D 线程（及 P 环满时）query()（reclaim_stage）</td>
+                <td class="py-2">解包 kernel 真正跑完才释放环格（防发射≠执行静默覆写）</td>
+              </tr>
+            </tbody>
+          </table>
+
+          <table class="w-full border-collapse text-xs text-left">
+            <caption class="text-left text-[var(--muted-foreground)] pb-2">
+              双卡 1P1D 修复前后 C=64 实测对比（2× RTX PRO 6000 · K128b，来源 docs/RESULTS.md &amp; 09 集答案要点）
+            </caption>
+            <thead>
+              <tr class="border-b border-[var(--border)] text-[var(--muted-foreground)]">
+                <th scope="col" class="py-2 pr-3 font-medium">指标（C = 64）</th>
+                <th scope="col" class="py-2 pr-3 font-medium">修复前 (ed1f665 · D 线程拉)</th>
+                <th scope="col" class="py-2 pr-3 font-medium">修复后 (ae3c96e / 77fd7ed · P 推环)</th>
+                <th scope="col" class="py-2 font-medium">核心原因</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-[var(--border)] mono-num">
+              <tr>
+                <th scope="row" class="py-2 pr-3 font-medium">起步等完整波 Prefill</th>
+                <td class="py-2 pr-3">3/3 次等满 4.58 s（3.6 s 零解码）</td>
+                <td class="py-2 pr-3"><strong>0/3 次</strong></td>
+                <td class="py-2 font-sans">D 线程不再触碰 cuda:0，不撞 P 的 CUcontext 锁</td>
+              </tr>
+              <tr>
+                <th scope="row" class="py-2 pr-3 font-medium">普通解码最长停顿</th>
+                <td class="py-2 pr-3">891 / 959 / 1,035 ms</td>
+                <td class="py-2 pr-3"><strong>25 ms</strong>（单轮 p99 23.2 ms）</td>
+                <td class="py-2 font-sans">消除单批 ~900 ms 驱动锁排队</td>
+              </tr>
+              <tr>
+                <th scope="row" class="py-2 pr-3 font-medium">DSpark 最长停顿 / ITL p99</th>
+                <td class="py-2 pr-3">停顿 197–263 ms · 全程 ITL p99 90.6–182 ms</td>
+                <td class="py-2 pr-3"><strong>停顿 81 ms · C=8–64 ITL p99 31.6–81.4 ms</strong></td>
+                <td class="py-2 font-sans">全程 ITL p99 压至单卡默认的 0.24–0.31×（−69%～−79%）</td>
+              </tr>
+              <tr>
+                <th scope="row" class="py-2 pr-3 font-medium">单条请求跨卡发射次数</th>
+                <td class="py-2 pr-3">块数 × 缓存数 × 16 核（14 请求 ≈ 1,088 核）</td>
+                <td class="py-2 pr-3"><strong>固定每缓存 1 打包 + 1 连续 DMA（与块数无关）</strong></td>
+                <td class="py-2 font-sans">64-bit index_select + Copy Engine cudaMemcpyAsync（0 占 SM）</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </details>
+    </main>
+  </div>
+
+  <script>
+    (() => {
+      'use strict';
+
+      // ============================================================
+      // 1. Ground-Truth 1P1D Architecture & Bug-Fix Narrative
+      // ============================================================
+      const ACTS = {
+        1: {
+          ver: 'fixed',
+          mod: 'arch-overview',
+          subtitle: '第 1 幕 · 单进程双线程双卡四流：P 线程驻 cuda:0（p_stream + transfer_stream），D 线程驻 cuda:1（d_transfer_stream + d_stream）；P 做完 prefill 记下 prefill_done，首 token 的 KV 留到 D 第一轮补算（I1）。'
+        },
+        2: {
+          ver: 'broken',
+          mod: 'bug-ed1f665',
+          subtitle: '第 2 幕 · 修复前（ed1f665）事故重现：P 的 .tolist() 占住 cuda:0 CUcontext 驱动锁 ~900 ms！D 线程发 1,088 次碎 kernel（10 ms > 9.5 ms 空窗）撞锁排队，在 while True 里连撞 4 批整整 3.6 s 零解码！'
+        },
+        3: {
+          ver: 'fixed',
+          mod: 'p-push-dma',
+          subtitle: '第 3 幕 · 修复后① P 线程推式打包 DMA（77fd7ed）：P 在两步 prefill 间隙自己执行 begin_handoff——64-bit index_select 打包进 16 块 _p_pack，单次连续 cudaMemcpyAsync（Copy Engine 0 占 SM）推进 D 卡环，记 p_done 与 dma_done！'
+        },
+        4: {
+          ver: 'fixed',
+          mod: 'staging-ring',
+          subtitle: '第 4 幕 · 修复后② 96 格环形暂存区与背压绕回：演示经典算例 A 占 [0,3)、B 占 [3,5)；C 要连续 4 格（尾剩 3 格、绕回 0 撞 A）自动触发背压留在 _pending_handoffs，待 A/B 解包释放后 C 绕回 [0,4)！'
+        },
+        5: {
+          ver: 'fixed',
+          mod: 'd-unpack-reclaim',
+          subtitle: '第 5 幕 · 修复后③ D 线程零触碰 cuda:0：每轮开头先查 dma_done.query()（防老请求整批陪等 26 ms），再在 d_stream 上 index_copy_ 解包进离散 D 块并记 unpack_done；CPU 亲眼看到 unpack_done 完成才放环格！'
+        },
+        6: {
+          ver: 'fixed',
+          mod: 'results-compare',
+          subtitle: '第 6 幕 · 全流水线并跑与实测战果：C=64 起步等待 3/3 → 0/3，普通解码最长停顿从 891–1,035 ms 骤降至 25 ms，DSpark 全程 ITL p99 压至单卡默认的 0.24–0.31×！'
+        }
+      };
+
+      const MODULES = {
+        'arch-overview': {
+          badge: '架构全景 · 单进程双线程双卡四流',
+          title: 'DisaggLLM 双卡 1P1D 流水线总览',
+          ref: 'nanovllm/disagg/disagg_engine.py:61-66 & 364-389@77fd7ed',
+          points: [
+            '单进程双线程：pd-prefill 专注 cuda:0，pd-decode 专注 cuda:1；线程本地上下文（context.py:20）隔离注意力状态，Python 锁只包队列头尾簿记、绝不包 GPU 调用。',
+            '四条 CUDA 流：cuda:0 上 p_stream（Prefill + prefill_draft）与 transfer_stream（打包 + 推 DMA）；cuda:1 上 d_transfer_stream（接 DMA）与 d_stream（解包 + DSpark Decode）。',
+            '入口不变量 I1 跨卡延续：P 产出首 token 但不算首 token KV（num_cached_tokens == len − 1），D 的第一轮自动补算它。'
+          ],
+          why: '彻底把长 Prefill 剥离出 Decode 卡，消除单卡高并发下 Prefill 插队导致的百毫秒级 ITL 尖峰。'
+        },
+        'bug-ed1f665': {
+          badge: '故障复盘 · 修复前三级根因 (ed1f665)',
+          title: '为什么 D 线程会在起步 3.6 秒一轮未跑？',
+          ref: 'disagg_engine.py:185-207 & kv_transfer.py:109-126@ed1f665',
+          points: [
+            '根因 1（源头）：P 线程在 ModelRunner.run 末尾调 .tolist() 做同步拷贝，期间持有 cuda:0 的 CUcontext 驱动锁长达 ~900 ms；D 线程拉 KV 时凡触碰 cuda:0（wait_event / wait_stream / copy_ / 销毁 event）全部被挡死！',
+            '根因 2（放大器）：25.52 GiB 的 KV 池跨层偏移超 INT32_MAX 12.59 倍，PyTorch TensorIterator 退化为 32-bit 索引切片，每块非连续 copy_ 拆成 16 个 kernel；14 条请求发射 ~1,088 个核耗时 10 ms > P 两批间 9.5 ms 空窗，必撞锁！',
+            '根因 3（连环锁）：_flush_handoffs 是无上限 while True，撞完第 2 批出来时 P 已把第 2 批补进队列并开始第 3 批，D 连撞 4 批共停顿 3.6 s（单次最长 891–1,035 ms）！',
+            '关键辨析：不是死锁（P 每批都会放锁）、也不是 GIL 或 Python _lock 导致；只砍 while True 次数也修不好（会变成跑一轮卡 0.9 s），必须把 cuda:0 操作彻底移出 D 线程！'
+          ],
+          why: '这是一次教科书级的跨线程 CUDA Context 锁 + 32-bit 索引核裂变复合根因定位。'
+        },
+        'p-push-dma': {
+          badge: '核心修复 · P 线程推式交接 (77fd7ed)',
+          title: 'begin_handoff：占环 → 1 次打包 → 1 次连续 DMA',
+          ref: 'nanovllm/disagg/kv_transfer.py:223-286@77fd7ed (0d8c827 更正 API 名)',
+          points: [
+            '调用时机：夹在 P 线程两步 prefill 之间（_stage_pending_handoffs），此时 P 不在 .tolist() 里，绝不撞自己的 cuda:0 锁。',
+            '打包去碎片：transfer_stream 先 GPU 侧 wait_event(prefill_done)（CPU 不阻塞），再用单个 64-bit index_select 把离散 P 块拼进 16 块连续 _p_pack（~656 MiB），target 与 draft 缓存各 1 次，次数与 prompt 块数彻底脱钩！',
+            '硬件 Copy Engine 搬运：源与目的均连续，d_view.copy_(p_view, non_blocking=True) 落到 P2P 下的 cudaMemcpyAsync（PyTorch 2.9.1 Copy.cu，由 Copy Engine 硬件搬运、0 占 SM 算力；分支头 0d8c827 已将 docstring 从 cudaMemcpyPeerAsync 更正为 cudaMemcpyAsync）。',
+            '双卡双 Event：p_done 记在 cuda:0（P 线程靠它及时归还 P 块，不等 D 接纳），dma_done 记在 cuda:1（交给 D 线程查询进批）。'
+          ],
+          why: '把发射次数从 1,088 个 SM 碎核压成固定 2 次打包 + 2 次 Copy Engine DMA，且彻底断绝 D 线程对 cuda:0 的触碰。'
+        },
+        'staging-ring': {
+          badge: '关键载体 · D 卡 96 格环形暂存区 (~3.84 GiB)',
+          title: '为什么一定要在 D 卡多造一个 96 格环？（四大理由）',
+          ref: 'nanovllm/disagg/kv_transfer.py:98-150@77fd7ed',
+          points: [
+            '① 线程归属解耦：D 的块管理器 d_bm 无锁且每轮被 D 修改，P 不能直接分 D 块；环在构造时固定分配、有独立占用表锁，P 可随时占格推数据。',
+            '② 保证跨卡那一跳两头连续：D 块是离散的，有了环就能先连续 DMA 进环，再在 D 本卡内 index_copy_ 散开。',
+            '③ 消除 d_alloc_event：解包排在 d_stream 里，天然落在上一轮释放之后、本轮使用之前。',
+            '④ 自带背压与连续找位：_find_stage_slot_unlocked 只试 write_pos 和 0 两个起点，要求整条请求连续不拆（如 A[0,3)、B[3,5) 占着时，4 格的 C 尾剩 3 格不够、绕回 0 撞 A，自动留队背压，待 A/B 解包释放后绕回 [0,4)）。'
+          ],
+          why: '代价是数据在本卡多拷两次（各一次打包/解包）并多占 ~3.84 GiB D 显存 + 656 MiB P 缓冲，换来绝对的线程隔离与 Copy Engine 零 SM 占用。'
+        },
+        'd-unpack-reclaim': {
+          badge: 'D 侧闭环 · 无阻塞进批 + unpack_done 回收',
+          title: 'end_handoff：为什么先 query() 且等 unpack_done 才放环？',
+          ref: 'disagg_engine.py:240-252 & kv_transfer.py:174-190 & 288-320@77fd7ed',
+          points: [
+            '单向零触碰：D 线程在 decode_step 开头只查 cuda:1 上的 dma_done.query() 与 d_bm 空闲块，全程不碰 cuda:0。',
+            '为什么必先 dma_done.query()（c4c0830）？正确性本身已由 d_stream.wait_event(dma_done) 保证；先 query() 是为了防“新请求拷贝还没完就进批，导致同一条 d_stream 上 5 条老请求整批陪着卡 26 ms”！',
+            '边界细节（len=513 算例）：当 prompt 正好是 256 整数倍时，D 按 len = prompt+1 分块会比 P 多 1 块（如 B 分 [23,24,25]），只往 [23,24] 解包，第 25 块留给首 token。',
+            '防静默踩环（4.2 题）：end_handoff 返回只表示 index_copy_ 排进了 d_stream（发射 ≠ 执行）！若立刻标环空闲，P 的下一笔 DMA 会经拷贝流抢跑覆写未解包数据、静默乱码不报错；必须等 CPU 看到 unpack_done.query()==True 才从 _occupied_stage 删除。'
+          ],
+          why: '每条防线各司其职：wait_event 保正确、dma_done.query() 保老请求尾延迟、unpack_done 保异步流不踩数据。'
+        },
+        'results-compare': {
+          badge: '实测战果 · 2× RTX PRO 6000 (C=8–64)',
+          title: '修复前后尾延迟与停顿对比',
+          ref: 'docs/RESULTS.md & release results-pd-disagg (ed1f665 → ae3c96e)',
+          points: [
+            '起步等待完整 Prefill 波（C=64）：3/3 次等满 4.58 s → 0/3 次，首波一到 D 立即开跑！',
+            '普通解码最长轮间停顿（C=64）：891 / 959 / 1,035 ms → 25 ms（逼近单轮 p99 23.2 ms，无额外卡顿）。',
+            'DSpark 解码最长停顿（C=64）：197–263 ms → 81 ms（逼近单轮 p99 80.1 ms）；C=8–64 全程 ITL p99 压降至 31.6–81.4 ms（单卡默认的 0.24–0.31×，post-arrival 压至 21.6–81.4 ms）。',
+            '诚实边界（隔离是单向的）：D 彻底不碰 cuda:0，但 P 推 DMA 时仍需在 d_transfer_stream 记 dma_done（环满时查 unpack_done），慢的是交接而不是 D 的 token 间隔。'
+          ],
+          why: '既压碎了 1P1D 的最大工程暗雷，又把单卡高并发下被 Prefill 拖烂的 ITL 尾延迟直接砍掉七成以上。'
+        }
+      };
+
+      const MODULE_ORDER = ['arch-overview', 'bug-ed1f665', 'p-push-dma', 'staging-ring', 'd-unpack-reclaim', 'results-compare'];
+
+      // ============================================================
+      // 2. Application State
+      // ============================================================
+      const prefersReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      const state = {
+        act: 6,
+        ver: 'fixed',   // 'fixed' (77fd7ed) | 'broken' (ed1f665)
+        lens: 'all',    // 'all' | 'events' | 'ring' | 'query-tradeoff'
+        spread: 1.0,
+        zoom: 1.0,
+        panX: 0,
+        panY: 0,
+        selectedId: 'arch-overview',
+        hoveredId: null,
+        storyPlaying: false,
+        storyTimer: 0,
+        animating: !prefersReducedMotion,
+        time: 0,
+        dragging: false,
+        dragMoved: false,
+        dragStartX: 0,
+        dragStartY: 0,
+        dragOrigPanX: 0,
+        dragOrigPanY: 0
+      };
+
+      const canvas = document.getElementById('stage-canvas');
+      const ctx = canvas.getContext('2d');
+      let hitRegions = [];
+      let canvasW = 1000;
+      let canvasH = 760;
+
+      // ============================================================
+      // 3. 3b1b Theme Palette
+      // ============================================================
+      function isLightMode() {
+        if (document.documentElement.classList.contains('light')) return true;
+        if (document.documentElement.classList.contains('dark')) return false;
+        const m = getComputedStyle(document.body).backgroundColor.match(/\d+/g);
+        return m && m.length >= 3 && (0.299 * +m[0] + 0.587 * +m[1] + 0.114 * +m[2]) / 255 > 0.55;
+      }
+
+      function getPalette() {
+        if (isLightMode()) {
+          return {
+            bgTop: '#F8FAFE', bgBottom: '#EDF3FA',
+            gridDot: 'rgba(15,23,42,0.10)',
+            ink: '#0F172A', muted: '#475569',
+            tagBg: 'rgba(255,255,255,0.94)', tagBorder: 'rgba(15,23,42,0.16)',
+            teal: '#0284C7', green: '#15803D', gold: '#B45309', coral: '#DC2626', lav: '#7C3AED',
+            tealSlab: { top: 'rgba(14,165,233,0.15)', left: 'rgba(2,132,199,0.22)', right: 'rgba(3,105,161,0.28)', stroke: '#0284C7' },
+            greenSlab: { top: 'rgba(22,163,74,0.15)', left: 'rgba(21,128,61,0.22)', right: 'rgba(22,101,52,0.28)', stroke: '#15803D' },
+            goldSlab: { top: 'rgba(245,158,11,0.22)', left: 'rgba(217,119,6,0.28)', right: 'rgba(180,83,9,0.34)', stroke: '#B45309' },
+            coralSlab: { top: 'rgba(239,68,68,0.18)', left: 'rgba(220,38,38,0.25)', right: 'rgba(185,28,28,0.32)', stroke: '#DC2626' },
+            lavSlab: { top: 'rgba(139,92,246,0.16)', left: 'rgba(124,58,237,0.22)', right: 'rgba(109,40,217,0.28)', stroke: '#7C3AED' },
+            slateSlab: { top: '#E2E8F0', left: '#CBD5E1', right: '#94A3B8', stroke: '#475569' },
+            hi: '#0F172A'
+          };
+        }
+        return {
+          bgTop: '#0A0E18', bgBottom: '#05070D',
+          gridDot: 'rgba(148,163,184,0.15)',
+          ink: '#ECEFF4', muted: '#94A3B8',
+          tagBg: 'rgba(10,14,24,0.90)', tagBorder: 'rgba(148,163,184,0.26)',
+          teal: '#58C4DD', green: '#83C167', gold: '#F0AC5F', coral: '#FC6255', lav: '#C792EA',
+          tealSlab: { top: 'rgba(88,196,221,0.16)', left: 'rgba(41,134,165,0.23)', right: 'rgba(22,85,112,0.32)', stroke: '#58C4DD' },
+          greenSlab: { top: 'rgba(131,193,103,0.16)', left: 'rgba(79,145,62,0.23)', right: 'rgba(46,98,38,0.32)', stroke: '#83C167' },
+          goldSlab: { top: 'rgba(240,172,95,0.24)', left: 'rgba(196,124,42,0.30)', right: 'rgba(138,82,22,0.38)', stroke: '#F0AC5F' },
+          coralSlab: { top: 'rgba(252,98,85,0.22)', left: 'rgba(204,58,48,0.28)', right: 'rgba(142,34,28,0.36)', stroke: '#FC6255' },
+          lavSlab: { top: 'rgba(199,146,234,0.18)', left: 'rgba(138,92,186,0.24)', right: 'rgba(88,52,134,0.32)', stroke: '#C792EA' },
+          slateSlab: { top: '#253146', left: '#1A2435', right: '#111827', stroke: '#64748B' },
+          hi: '#FFFFFF'
+        };
+      }
+
+      // ============================================================
+      // 4. Low-Pitch 2.5D Primitives + Sculpted 3D Circular Ring!
+      // ============================================================
+      const AX_X = 0.90;
+      const AX_Y = 0.24;
+
+      function getCamera() {
+        const baseS = Math.min(canvasW / (39.5 * state.spread), canvasH / 20.0);
+        const S = baseS * state.zoom;
+        return { S, cx: canvasW * 0.50 + state.panX, cy: canvasH * 0.72 + state.panY };
+      }
+
+      function iso(x, y, z, cam) {
+        return {
+          x: cam.cx + (x - y) * AX_X * cam.S * state.spread,
+          y: cam.cy + (x + y) * AX_Y * cam.S - z * cam.S
+        };
+      }
+
+      function modAlpha(id) {
+        if (state.selectedId === id || state.hoveredId === id) return 1.0;
+        if (state.lens === 'ring' && id !== 'staging-ring' && id !== 'd-unpack-reclaim') return 0.28;
+        if (state.lens === 'events' && id === 'results-compare') return 0.25;
+        if (state.lens === 'query-tradeoff' && id !== 'd-unpack-reclaim' && id !== 'staging-ring') return 0.30;
+        return 1.0;
+      }
+
+      function polyPath(pts) {
+        ctx.beginPath();
+        ctx.moveTo(pts[0].x, pts[0].y);
+        for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i].x, pts[i].y);
+        ctx.closePath();
+      }
+
+      function drawBox(cam, x0, y0, z0, x1, y1, z1, style, opts = {}) {
+        const id = opts.id || null;
+        const a = (opts.alpha ?? 1) * (id ? modAlpha(id) : 1);
+        if (a <= 0.02) return null;
+        const hi = id && (state.selectedId === id || state.hoveredId === id);
+
+        const p000 = iso(x0, y0, z0, cam), p100 = iso(x1, y0, z0, cam), p110 = iso(x1, y1, z0, cam), p010 = iso(x0, y1, z0, cam);
+        const p001 = iso(x0, y0, z1, cam), p101 = iso(x1, y0, z1, cam), p111 = iso(x1, y1, z1, cam), p011 = iso(x0, y1, z1, cam);
+
+        ctx.save();
+        ctx.globalAlpha = a;
+        if (hi || opts.glow) {
+          ctx.shadowColor = opts.glowColor || style.stroke;
+          ctx.shadowBlur = hi ? 16 : 10;
+        }
+        polyPath([p010, p110, p111, p011]); ctx.fillStyle = style.left; ctx.fill();
+        polyPath([p100, p110, p111, p101]); ctx.fillStyle = style.right; ctx.fill();
+        polyPath([p001, p101, p111, p011]); ctx.fillStyle = style.top; ctx.fill();
+        ctx.shadowBlur = 0;
+
+        ctx.strokeStyle = hi ? (opts.hi || '#FFFFFF') : style.stroke;
+        ctx.lineWidth = hi ? 2.2 : (opts.lineWidth || 1.15);
+        if (opts.dashed) ctx.setLineDash([4, 3]);
+        polyPath([p001, p101, p111, p011]); ctx.stroke();
+        polyPath([p010, p110, p111, p011]); ctx.stroke();
+        polyPath([p100, p110, p111, p101]); ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.restore();
+
+        if (id && a > 0.12) hitRegions.push({ id, pts: [p001, p101, p100, p110, p010, p011] });
+        return iso((x0 + x1) * 0.5, (y0 + y1) * 0.5, z1, cam);
+      }
+
+      // Sculptural 3D Isometric Ring Buffer (8 animated ring sectors representing the 96-block staging ring!)
+      function drawStagingRing3D(cam, cx, cy, z, rOut, rIn, pal, opts = {}) {
+        const id = 'staging-ring';
+        const a = (opts.alpha ?? 1) * modAlpha(id);
+        if (a <= 0.02) return;
+        const hi = state.selectedId === id || state.hoveredId === id;
+
+        // Live 3-phase cycle of our canonical 09-set example (capacity 8):
+        // Phase 0 (0..0.38): A occupies [0,3) teal, B occupies [3,5) gold, C(4) blocked (backpressure!)
+        // Phase 1 (0.38..0.68): A unpacked & reclaimed! Only B [3,5) occupied; C STILL blocked (non-contiguous 3+3!)
+        // Phase 2 (0.68..1.00): B unpacked & reclaimed! C wraps around to [0,4) lavender!
+        const cyc = (state.time * 0.12) % 1;
+        const phase = state.act === 4 || state.lens === 'ring' ? (cyc < 0.38 ? 0 : (cyc < 0.68 ? 1 : 2)) : 0;
+
+        const sectors = 8;
+        const center2D = iso(cx, cy, z, cam);
+        const rxO = rOut * AX_X * cam.S * state.spread;
+        const ryO = rOut * AX_Y * cam.S * 1.65;
+        const rxI = rIn * AX_X * cam.S * state.spread;
+        const ryI = rIn * AX_Y * cam.S * 1.65;
+
+        ctx.save();
+        ctx.globalAlpha = a;
+
+        for (let i = 0; i < sectors; i++) {
+          const a0 = (i / sectors) * Math.PI * 2 - Math.PI / 2 + 0.04;
+          const a1 = ((i + 1) / sectors) * Math.PI * 2 - Math.PI / 2 - 0.04;
+          let fill = 'rgba(148,163,184,0.16)';
+          let stroke = pal.muted;
+          if (phase === 0) {
+            if (i < 3) { fill = pal.tealSlab.top; stroke = pal.teal; }
+            else if (i < 5) { fill = pal.goldSlab.top; stroke = pal.gold; }
+          } else if (phase === 1) {
+            if (i >= 3 && i < 5) { fill = pal.goldSlab.top; stroke = pal.gold; }
+          } else {
+            if (i < 4) { fill = pal.lavSlab.top; stroke = pal.lav; }
+          }
+
+          ctx.beginPath();
+          ctx.ellipse(center2D.x, center2D.y, rxO, ryO, 0, a0, a1);
+          ctx.ellipse(center2D.x, center2D.y, rxI, ryI, 0, a1, a0, true);
+          ctx.closePath();
+          ctx.fillStyle = fill;
+          ctx.fill();
+          ctx.strokeStyle = hi ? pal.hi : stroke;
+          ctx.lineWidth = hi ? 2.0 : 1.4;
+          ctx.stroke();
+        }
+
+        // Write pointer arrow marker
+        const wpIdx = phase === 2 ? 4 : 5;
+        const wpAng = (wpIdx / sectors) * Math.PI * 2 - Math.PI / 2;
+        const wx = center2D.x + Math.cos(wpAng) * (rxO + 7);
+        const wy = center2D.y + Math.sin(wpAng) * (ryO + 5);
+        ctx.fillStyle = pal.gold;
+        ctx.beginPath(); ctx.arc(wx, wy, 3.6, 0, Math.PI * 2); ctx.fill();
+
+        ctx.restore();
+
+        // Register clickable polygon
+        const pts = [];
+        for (let k = 0; k < 10; k++) {
+          const ang = (k / 10) * Math.PI * 2;
+          pts.push({ x: center2D.x + Math.cos(ang) * rxO, y: center2D.y + Math.sin(ang) * ryO });
+        }
+        hitRegions.push({ id, pts });
+
+        // Dynamic ring phase status tag
+        const phaseTxt = phase === 0
+          ? '环: A[0,3) B[3,5) · C(4格) 背压等待'
+          : (phase === 1 ? '环: A已释放 · 仍无连续4格 (C继续等)' : '环: B释放 → C绕回占 [0,4)!');
+        drawTag(center2D.x, center2D.y + ryO + 16, phaseTxt, pal, {
+          dot: phase === 2 ? pal.lav : (phase === 1 ? pal.coral : pal.gold), size: 10, alpha: a
+        });
+      }
+
+      function drawFlow(cam, pts3D, opts = {}) {
+        const pts = pts3D.map(p => iso(p[0], p[1], p[2], cam));
+        const a = opts.alpha ?? 1;
+        if (a <= 0.02 || pts.length < 2) return;
+        ctx.save();
+        ctx.globalAlpha = a;
+        ctx.lineCap = 'round';
+        ctx.lineJoin = 'round';
+        if (opts.glow) {
+          ctx.strokeStyle = opts.color;
+          ctx.globalAlpha = a * 0.28;
+          ctx.lineWidth = (opts.width || 2) + 4.5;
+          ctx.beginPath(); ctx.moveTo(pts[0].x, pts[0].y);
+          for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i].x, pts[i].y);
+          ctx.stroke();
+        }
+        ctx.globalAlpha = a;
+        ctx.strokeStyle = opts.color;
+        ctx.lineWidth = opts.width || 2;
+        if (opts.dash) ctx.setLineDash(opts.dash);
+        ctx.beginPath(); ctx.moveTo(pts[0].x, pts[0].y);
+        for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i].x, pts[i].y);
+        ctx.stroke();
+        ctx.setLineDash([]);
+
+        if (opts.arrow !== false) {
+          const pA = pts[pts.length - 2], pB = pts[pts.length - 1];
+          const ang = Math.atan2(pB.y - pA.y, pB.x - pA.x);
+          const sz = Math.max(5.5, cam.S * 0.20);
+          ctx.fillStyle = opts.color;
+          ctx.beginPath();
+          ctx.moveTo(pB.x, pB.y);
+          ctx.lineTo(pB.x - sz * Math.cos(ang - 0.45), pB.y - sz * Math.sin(ang - 0.45));
+          ctx.lineTo(pB.x - sz * Math.cos(ang + 0.45), pB.y - sz * Math.sin(ang + 0.45));
+          ctx.closePath();
+          ctx.fill();
+        }
+
+        if (opts.beads) {
+          let total = 0;
+          const segs = [];
+          for (let i = 1; i < pts.length; i++) {
+            const len = Math.hypot(pts[i].x - pts[i - 1].x, pts[i].y - pts[i - 1].y);
+            segs.push({ a: pts[i - 1], b: pts[i], len, start: total });
+            total += len;
+          }
+          const cnt = opts.beadCount || 2;
+          const spd = opts.speed || 0.28;
+          for (let k = 0; k < cnt; k++) {
+            const f = ((state.time * spd + k / cnt) % 1 + 1) % 1;
+            const d = f * total;
+            for (const s of segs) {
+              if (d >= s.start && d <= s.start + s.len && s.len > 0) {
+                const u = (d - s.start) / s.len;
+                const bx = s.a.x + (s.b.x - s.a.x) * u;
+                const by = s.a.y + (s.b.y - s.a.y) * u;
+                ctx.fillStyle = opts.color;
+                ctx.beginPath(); ctx.arc(bx, by, Math.max(3.2, cam.S * 0.105), 0, Math.PI * 2); ctx.fill();
+                ctx.fillStyle = '#FFFFFF';
+                ctx.beginPath(); ctx.arc(bx, by, Math.max(1.4, cam.S * 0.048), 0, Math.PI * 2); ctx.fill();
+                break;
+              }
+            }
+          }
+        }
+        ctx.restore();
+      }
+
+      function drawArch(cam, pA, pB, h, opts = {}) {
+        const pts = [];
+        for (let i = 0; i <= 20; i++) {
+          const t = i / 20;
+          pts.push([
+            pA[0] + (pB[0] - pA[0]) * t,
+            pA[1] + (pB[1] - pA[1]) * t,
+            pA[2] + (pB[2] - pA[2]) * t + Math.sin(Math.PI * t) * h
+          ]);
+        }
+        drawFlow(cam, pts, opts);
+      }
+
+      function drawTag(x, y, text, pal, opts = {}) {
+        const a = opts.alpha ?? 1;
+        if (a <= 0.04) return;
+        ctx.save();
+        ctx.globalAlpha = a;
+        const fs = Math.max(10.5, Math.min(12.5, opts.size || 11));
+        ctx.font = `600 ${fs}px -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif`;
+        const w = ctx.measureText(text).width + (opts.dot ? 19 : 12);
+        const h = fs + 7;
+        const align = opts.align || 'center';
+        let rx = align === 'left' ? x : (align === 'right' ? x - w : x - w / 2);
+        rx = Math.max(8, Math.min(canvasW - w - 8, rx));
+        const ry = Math.max(8, Math.min(canvasH - h - 8, y - h / 2));
+        const cyTag = ry + h / 2;
+
+        ctx.beginPath();
+        ctx.roundRect(rx, ry, w, h, 5);
+        ctx.fillStyle = pal.tagBg;
+        ctx.fill();
+        ctx.strokeStyle = opts.border || pal.tagBorder;
+        ctx.lineWidth = opts.borderWidth || 1;
+        ctx.stroke();
+
+        if (opts.dot) {
+          ctx.fillStyle = opts.dot;
+          ctx.beginPath(); ctx.arc(rx + 7, cyTag, 2.5, 0, Math.PI * 2); ctx.fill();
+        }
+        ctx.fillStyle = opts.color || pal.ink;
+        ctx.textAlign = 'left';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(text, rx + (opts.dot ? 13 : 6), cyTag + 0.5);
+        ctx.restore();
+      }
+
+      // ============================================================
+      // 5. Render Twin-GPU 1P1D Architecture & Live Bug vs Fix
+      // ============================================================
+      function draw() {
+        const pal = getPalette();
+        const cam = getCamera();
+        hitRegions = [];
+
+        const bg = ctx.createLinearGradient(0, 0, 0, canvasH);
+        bg.addColorStop(0, pal.bgTop);
+        bg.addColorStop(1, pal.bgBottom);
+        ctx.fillStyle = bg;
+        ctx.fillRect(0, 0, canvasW, canvasH);
+
+        // Coordinate dot field
+        ctx.save();
+        ctx.fillStyle = pal.gridDot;
+        for (let gx = -12; gx <= 12; gx += 1.6) {
+          for (let gy = -10; gy <= 10; gy += 1.6) {
+            const p = iso(gx, gy, -0.5, cam);
+            if (p.x > 0 && p.x < canvasW && p.y > 0 && p.y < canvasH) ctx.fillRect(p.x - 0.8, p.y - 0.8, 1.6, 1.6);
+          }
+        }
+        ctx.restore();
+
+        const isBroken = state.ver === 'broken';
+
+        // ============================================================
+        // TOP CPU HOST STRIP (z = 10.6): Two Threads + Two Queues
+        // ============================================================
+        drawBox(cam, -7.8, 4.4, 10.2, -3.6, 7.6, 10.75, pal.tealSlab, {
+          id: isBroken ? 'bug-ed1f665' : 'p-push-dma', glow: state.act === 3, hi: pal.hi
+        });
+        const pThPt = iso(-5.7, 6.0, 11.35, cam);
+        drawTag(pThPt.x, pThPt.y, isBroken ? 'P 线程 (停在 .tolist() 持 cuda:0 锁 900ms!)' : 'P 线程 pd-prefill (两步间隙推 DMA)', pal, {
+          dot: isBroken ? pal.coral : pal.teal
+        });
+
+        // Center CPU Queues (_pending_handoffs & _ready_for_decode)
+        drawBox(cam, -1.6, -1.6, 10.2, 1.6, 1.6, 10.65, pal.slateSlab, { id: 'arch-overview', hi: pal.hi });
+        const qPt = iso(0, 0, 11.2, cam);
+        drawTag(qPt.x, qPt.y, isBroken ? '_pending_handoffs (P 不断补货)' : '_pending → _ready_for_decode', pal, {
+          dot: pal.gold, size: 10.5
+        });
+
+        // Right CPU Thread: pd-decode
+        drawBox(cam, 3.6, -7.6, 10.2, 7.8, -4.4, 10.75, isBroken ? pal.coralSlab : pal.greenSlab, {
+          id: isBroken ? 'bug-ed1f665' : 'd-unpack-reclaim', glow: isBroken || state.act === 5, hi: pal.hi
+        });
+        const dThPt = iso(5.7, -6.0, 11.35, cam);
+        drawTag(dThPt.x, dThPt.y, isBroken ? 'D 线程 (卡死在 _flush_handoffs while True!)' : 'D 线程 pd-decode (零触碰 cuda:0!)', pal, {
+          dot: isBroken ? pal.coral : pal.green
+        });
+
+        // CPU Queue arrows
+        drawFlow(cam, [[-3.6, 6.0, 10.5], [-1.6, 0.0, 10.5]], { color: pal.teal, width: 1.8, beads: true, beadCount: 2, speed: 0.26 });
+        drawFlow(cam, [[1.6, 0.0, 10.5], [3.6, -6.0, 10.5]], {
+          color: isBroken ? pal.coral : pal.green, width: 1.8, dash: isBroken ? [4, 3] : null,
+          beads: !isBroken, beadCount: 2, speed: 0.26
+        });
+
+        // ============================================================
+        // LEFT GPU ISLAND: cuda:0 (Prefill GPU) x ∈ [-9.0, -3.2], y ∈ [3.2, 9.0]
+        // ============================================================
+        drawBox(cam, -9.0, 3.2, 2.2, -3.2, 9.0, 2.65, isBroken ? pal.coralSlab : pal.tealSlab, {
+          id: isBroken ? 'bug-ed1f665' : 'arch-overview', dashed: isBroken, lineWidth: 1.6, hi: pal.hi
+        });
+
+        // p_stream: Prefill Forward + prefill_draft
+        drawBox(cam, -8.6, 3.7, 2.65, -5.8, 6.0, 4.15, pal.tealSlab, { id: 'arch-overview', hi: pal.hi });
+        // Discrete P KV Cache Pool (scattered blocks!)
+        for (let b = 0; b < 4; b++) {
+          const bx = -8.4 + b * 0.65;
+          drawBox(cam, bx, 6.6, 2.65, bx + 0.48, 8.3, 3.85, (b % 2 === 0) ? pal.tealSlab : pal.lavSlab, {
+            id: isBroken ? 'bug-ed1f665' : 'p-push-dma', hi: pal.hi
+          });
+        }
+
+        // Fixed Mode: _p_pack Contiguous Buffer (16 blocks = 656 MiB) on transfer_stream
+        if (!isBroken) {
+          drawBox(cam, -5.0, 4.2, 2.65, -3.5, 7.8, 4.25, pal.goldSlab, {
+            id: 'p-push-dma', glow: state.act === 3, hi: pal.hi
+          });
+          // index_select 1x packing arrow (discrete P blocks -> contiguous _p_pack)
+          drawFlow(cam, [[-6.0, 7.4, 3.5], [-5.0, 6.0, 3.5]], {
+            color: pal.teal, width: 2.2, beads: true, beadCount: 2, speed: 0.34
+          });
+          // Event ①: prefill_done (p_stream -> transfer_stream wait_event)
+          drawFlow(cam, [[-5.8, 4.9, 3.8], [-5.0, 5.2, 3.8]], {
+            color: pal.gold, width: 1.8, dash: [3, 3], glow: state.lens === 'events'
+          });
+          const pPackPt = iso(-4.25, 6.0, 4.9, cam);
+          drawTag(pPackPt.x, pPackPt.y, '_p_pack (16块连续 · index_select)', pal, { dot: pal.gold, size: 10 });
+          const ev1Pt = iso(-6.6, 4.4, 4.85, cam);
+          drawTag(ev1Pt.x, ev1Pt.y, '① prefill_done · ② p_done(还P块)', pal, {
+            dot: pal.gold, size: 10, alpha: state.lens === 'events' ? 1.0 : 0.85
+          });
+        } else {
+          // BROKEN MODE (ed1f665): Glowing Crimson CUcontext Lock Wall slamming cuda:0!
+          drawBox(cam, -4.4, 3.4, 2.65, -3.3, 8.8, 6.4, pal.coralSlab, {
+            id: 'bug-ed1f665', glow: true, hi: pal.hi
+          });
+          const lockPt = iso(-3.85, 6.1, 7.05, cam);
+          drawTag(lockPt.x, lockPt.y, '🔒 cuda:0 CUcontext 驱动锁 (~900ms!)', pal, {
+            dot: pal.coral, border: pal.coral, borderWidth: 1.6
+          });
+        }
+
+        // Control drop from P thread to cuda:0
+        drawFlow(cam, [[-5.7, 6.0, 10.2], [-6.8, 5.5, 4.2]], {
+          color: pal.teal, width: 1.6, dash: [3, 4], arrow: true
+        });
+        const gpu0Lbl = iso(-6.1, 9.5, 1.8, cam);
+        drawTag(gpu0Lbl.x, gpu0Lbl.y, 'GPU 0 (cuda:0) · Prefill 卡 (Target 2×36 + Draft 2×5)', pal, { dot: pal.teal });
+
+        // ============================================================
+        // RIGHT GPU ISLAND: cuda:1 (Decode GPU) x ∈ [3.2, 9.0], y ∈ [-9.0, -3.2]
+        // ============================================================
+        drawBox(cam, 3.2, -9.0, 2.2, 9.0, -3.2, 2.65, pal.greenSlab, {
+          id: 'arch-overview', lineWidth: 1.6, hi: pal.hi
+        });
+
+        // Fixed Mode: 96-Block Sculptural Circular Staging Ring on left half of cuda:1!
+        if (!isBroken) {
+          drawStagingRing3D(cam, 4.85, -4.85, 3.85, 1.75, 0.92, pal, { alpha: 1 });
+          const ringTitle = iso(4.85, -4.85, 5.25, cam);
+          drawTag(ringTitle.x, ringTitle.y, '_d_stage 96格环 (~3.84 GiB) · ③ dma_done', pal, {
+            dot: pal.gold, size: 10.5, alpha: modAlpha('staging-ring')
+          });
+
+          // Single Contiguous P2P Copy Engine DMA Ribbon from _p_pack (cuda:0) -> 96-Block Ring (cuda:1)!
+          drawArch(cam, [-3.5, 6.0, 3.9], [3.55, -4.85, 3.9], 1.75, {
+            color: pal.teal, width: 3.2, glow: state.act === 3 || state.act === 6,
+            beads: true, beadCount: 3, speed: 0.28
+          });
+          const dmaMid = iso(0.0, 0.5, 6.4, cam);
+          drawTag(dmaMid.x, dmaMid.y, '单次连续 cudaMemcpyAsync (Copy Engine · 0 占 SM!)', pal, {
+            dot: pal.teal, size: 11
+          });
+
+          // Unpack arrow inside cuda:1: Staging Ring -> Discrete D KV Blocks (on d_stream!)
+          drawFlow(cam, [[6.0, -5.6, 3.8], [7.0, -6.8, 3.8]], {
+            color: pal.green, width: 2.4, glow: state.act === 5,
+            beads: true, beadCount: 2, speed: 0.34
+          });
+        } else {
+          // BROKEN MODE (ed1f665): Chaotic Swarm of Fragmented Red Pull-Arrows fired by D thread hitting the Lock!
+          for (let k = 0; k < 5; k++) {
+            const zOff = 3.2 + k * 0.65;
+            drawFlow(cam, [[4.5, -5.5, zOff], [-3.2, 5.5 + (k - 2) * 0.5, zOff]], {
+              color: pal.coral, width: 1.7, dash: [4, 3], glow: true,
+              beads: true, beadCount: 2, speed: 0.22
+            });
+          }
+          const badMid = iso(0.2, 0.2, 6.9, cam);
+          drawTag(badMid.x, badMid.y, '💥 D 线程逐块拉 KV: 1,088 个碎 kernel (10ms > 9.5ms) 撞死在锁上!', pal, {
+            dot: pal.coral, border: pal.coral, borderWidth: 1.5, size: 10.5
+          });
+        }
+
+        // Right half of cuda:1: d_stream (Decode DSpark) + Discrete D KV Pool
+        drawBox(cam, 6.6, -8.5, 2.65, 8.7, -6.2, 4.35, pal.greenSlab, {
+          id: 'd-unpack-reclaim', glow: state.act === 5 || state.lens === 'query-tradeoff', hi: pal.hi
+        });
+        for (let b = 0; b < 3; b++) {
+          const bx = 6.75 + b * 0.62;
+          // 3rd block dashed = Request B (len=513) extra block reserved for first token!
+          drawBox(cam, bx, -5.6, 2.65, bx + 0.48, -3.9, 3.65, b === 2 ? pal.goldSlab : pal.greenSlab, {
+            id: 'd-unpack-reclaim', dashed: b === 2, hi: pal.hi
+          });
+        }
+
+        // Control drop from D thread strictly to cuda:1 (in fixed mode!)
+        drawFlow(cam, [[5.7, -6.0, 10.2], [7.6, -7.3, 4.4]], {
+          color: isBroken ? pal.coral : pal.green, width: 1.8, dash: [3, 4], arrow: true
+        });
+        if (!isBroken) {
+          const dEvPt = iso(7.7, -7.3, 5.15, cam);
+          drawTag(dEvPt.x, dEvPt.y, '先 dma_done.query() → 解包 → ④ unpack_done', pal, {
+            dot: pal.green, size: 10, alpha: modAlpha('d-unpack-reclaim')
+          });
+        }
+        const gpu1Lbl = iso(6.1, -2.7, 1.8, cam);
+        drawTag(gpu1Lbl.x, gpu1Lbl.y, 'GPU 1 (cuda:1) · Decode 卡 (d_stream 专跑 DSpark)', pal, { dot: pal.green });
+
+        // ============================================================
+        // BOTTOM STAGE (Act 6): 3D Before vs After Max-Stall Bars!
+        // ============================================================
+        const showBars = state.act === 6 || state.selectedId === 'results-compare';
+        const barA = showBars ? modAlpha('results-compare') : 0.35;
+        const bars = [
+          { lbl: '修复前普通停顿 (959ms)', h: 2.35, st: pal.coralSlab },
+          { lbl: '修复后普通停顿 (25ms!)', h: 0.25, st: pal.greenSlab },
+          { lbl: '修复前 DSpark 停顿 (263ms)', h: 1.25, st: pal.goldSlab },
+          { lbl: '修复后 DSpark 停顿 (81ms!)', h: 0.55, st: pal.tealSlab }
+        ];
+        const bZ = -0.35;
+        for (let i = 0; i < bars.length; i++) {
+          const bx = -4.2 + i * 2.25;
+          const by = 4.2 - i * 2.25;
+          drawBox(cam, bx, by, bZ, bx + 1.15, by + 1.15, bZ + bars[i].h, bars[i].st, {
+            id: 'results-compare', alpha: barA, glow: i === 1 || i === 3, hi: pal.hi
+          });
+          const pT = iso(bx + 0.58, by + 0.58, bZ + bars[i].h + 0.45, cam);
+          drawTag(pT.x, pT.y, bars[i].lbl, pal, { size: 10, alpha: barA });
+        }
+        const barCap = iso(0.0, 0.2, bZ - 0.65, cam);
+        drawTag(barCap.x, barCap.y, 'C=64 实测最大停顿骤降：普通解码 959 → 25 ms ｜ DSpark 全程 ITL p99 压至单卡 0.24–0.31×', pal, {
+          dot: pal.green, size: 10.5, alpha: barA
+        });
+      }
+
+      // ============================================================
+      // 6. Hit-Testing, Inspector & Controls
+      // ============================================================
+      function pointInPoly(px, py, pts) {
+        let inside = false;
+        for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) {
+          const xi = pts[i].x, yi = pts[i].y, xj = pts[j].x, yj = pts[j].y;
+          if (((yi > py) !== (yj > py)) && (px < ((xj - xi) * (py - yi)) / (yj - yi + 1e-9) + xi)) inside = !inside;
+        }
+        return inside;
+      }
+
+      function hitTest(px, py) {
+        for (let i = hitRegions.length - 1; i >= 0; i--) {
+          if (pointInPoly(px, py, hitRegions[i].pts)) return hitRegions[i].id;
+        }
+        return null;
+      }
+
+      function updateSubtitle() {
+        const el = document.getElementById('subtitle-text');
+        if (state.ver === 'broken' && state.act !== 2) {
+          el.textContent = '已切换至修复前（ed1f665）：D 线程在 while True 中逐块拉 cuda:0（1,088 次碎 kernel）撞死在 P 的 CUcontext 锁（~900 ms），导致起步 3.6 秒零解码！';
+        } else {
+          el.textContent = ACTS[state.act].subtitle;
+        }
+      }
+
+      function renderInspector(id) {
+        const m = MODULES[id] || MODULES['arch-overview'];
+        const sel = document.getElementById('module-select');
+        if (sel.value !== id) sel.value = id;
+
+        const box = document.getElementById('inspector-body');
+        box.innerHTML = '';
+
+        const head = document.createElement('div');
+        head.className = 'space-y-1';
+        const badge = document.createElement('span');
+        badge.className = 'inline-block text-[11px] px-2 py-0.5 rounded-md border border-[var(--border)] bg-[var(--background)] text-[var(--primary)] font-medium';
+        badge.textContent = m.badge;
+        const h2 = document.createElement('h2');
+        h2.className = 'text-sm font-semibold text-[var(--foreground)] m-0 pt-1';
+        h2.textContent = m.title;
+        const ref = document.createElement('code');
+        ref.className = 'block mono-num text-[11px] text-[var(--muted-foreground)] break-all';
+        ref.textContent = m.ref;
+        head.append(badge, h2, ref);
+        box.appendChild(head);
+
+        const ul = document.createElement('ul');
+        ul.className = 'list-disc pl-4 space-y-1.5 text-[var(--muted-foreground)] m-0';
+        for (const p of m.points) {
+          const li = document.createElement('li');
+          li.textContent = p;
+          ul.appendChild(li);
+        }
+        box.appendChild(ul);
+
+        const whyCard = document.createElement('div');
+        whyCard.className = 'rounded-lg border border-[var(--border)] bg-[var(--background)] p-2.5 space-y-1';
+        const wH = document.createElement('h3');
+        wH.className = 'text-xs font-semibold text-[var(--foreground)] m-0';
+        wH.textContent = '工程取舍与面试核心';
+        const wP = document.createElement('p');
+        wP.className = 'text-xs text-[var(--muted-foreground)] m-0';
+        wP.textContent = m.why;
+        whyCard.append(wH, wP);
+        box.appendChild(whyCard);
+      }
+
+      function syncVerBtns() {
+        document.querySelectorAll('[data-ver]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.ver === state.ver)));
+      }
+
+      function setAct(n) {
+        state.act = n;
+        state.ver = ACTS[n].ver;
+        syncVerBtns();
+        document.querySelectorAll('.act-btn').forEach(b => b.setAttribute('aria-pressed', String(Number(b.dataset.act) === n)));
+        state.selectedId = ACTS[n].mod;
+        renderInspector(state.selectedId);
+        updateSubtitle();
+        draw();
+      }
+
+      function resizeCanvas() {
+        const r = canvas.getBoundingClientRect();
+        const dpr = Math.min(window.devicePixelRatio || 1, 2.5);
+        canvasW = Math.max(320, Math.round(r.width));
+        canvasH = Math.max(460, Math.round(r.height));
+        canvas.width = Math.round(canvasW * dpr);
+        canvas.height = Math.round(canvasH * dpr);
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        draw();
+      }
+
+      function initControls() {
+        const sel = document.getElementById('module-select');
+        for (const id of MODULE_ORDER) {
+          const opt = document.createElement('option');
+          opt.value = id;
+          opt.textContent = MODULES[id].title;
+          sel.appendChild(opt);
+        }
+        sel.addEventListener('change', () => {
+          state.selectedId = sel.value;
+          renderInspector(state.selectedId);
+          draw();
+        });
+
+        const playBtn = document.getElementById('btn-play-story');
+        const syncPlay = () => { playBtn.textContent = state.storyPlaying ? '⏸ 暂停演示' : '▶ 自动逐幕演示'; };
+
+        document.querySelectorAll('.act-btn').forEach(btn => {
+          btn.addEventListener('click', () => {
+            state.storyPlaying = false;
+            syncPlay();
+            setAct(Number(btn.dataset.act));
+          });
+        });
+
+        playBtn.addEventListener('click', () => {
+          state.storyPlaying = !state.storyPlaying;
+          if (state.storyPlaying) {
+            if (!state.animating) {
+              state.animating = true;
+              syncAnim();
+              lastTs = 0;
+              requestAnimationFrame(tick);
+            }
+            state.storyTimer = 0;
+            setAct(1);
+          }
+          syncPlay();
+        });
+
+        document.querySelectorAll('[data-ver]').forEach(btn => {
+          btn.addEventListener('click', () => {
+            state.storyPlaying = false;
+            syncPlay();
+            state.ver = btn.dataset.ver;
+            syncVerBtns();
+            state.selectedId = state.ver === 'broken' ? 'bug-ed1f665' : 'p-push-dma';
+            renderInspector(state.selectedId);
+            updateSubtitle();
+            draw();
+          });
+        });
+
+        document.querySelectorAll('[data-lens]').forEach(btn => {
+          btn.addEventListener('click', () => {
+            state.lens = btn.dataset.lens;
+            document.querySelectorAll('[data-lens]').forEach(b => b.setAttribute('aria-pressed', String(b === btn)));
+            if (state.lens === 'ring') {
+              state.ver = 'fixed'; syncVerBtns();
+              state.selectedId = 'staging-ring'; renderInspector('staging-ring');
+            } else if (state.lens === 'query-tradeoff') {
+              state.ver = 'fixed'; syncVerBtns();
+              state.selectedId = 'd-unpack-reclaim'; renderInspector('d-unpack-reclaim');
+            }
+            draw();
+          });
+        });
+
+        const spRange = document.getElementById('spread-range');
+        const spRead = document.getElementById('spread-readout');
+        spRange.addEventListener('input', () => {
+          state.spread = parseFloat(spRange.value);
+          spRead.textContent = state.spread.toFixed(2) + '×';
+          draw();
+        });
+
+        document.getElementById('btn-zoom-in').addEventListener('click', () => { state.zoom = Math.min(2.2, state.zoom * 1.15); draw(); });
+        document.getElementById('btn-zoom-out').addEventListener('click', () => { state.zoom = Math.max(0.65, state.zoom / 1.15); draw(); });
+        document.getElementById('btn-reset-view').addEventListener('click', () => {
+          state.zoom = 1.0; state.panX = 0; state.panY = 0; state.spread = 1.0;
+          spRange.value = '1.00'; spRead.textContent = '1.00×';
+          draw();
+        });
+
+        const animBtn = document.getElementById('btn-toggle-anim');
+        function syncAnim() { animBtn.textContent = state.animating ? '暂停动效' : '恢复动效'; }
+        syncAnim();
+        animBtn.addEventListener('click', () => {
+          state.animating = !state.animating;
+          if (!state.animating) {
+            state.storyPlaying = false;
+            syncPlay();
+            draw();
+          } else {
+            lastTs = 0;
+            requestAnimationFrame(tick);
+          }
+          syncAnim();
+        });
+
+        canvas.addEventListener('pointerdown', ev => {
+          state.dragging = true; state.dragMoved = false;
+          state.dragStartX = ev.clientX; state.dragStartY = ev.clientY;
+          state.dragOrigPanX = state.panX; state.dragOrigPanY = state.panY;
+          canvas.setPointerCapture(ev.pointerId);
+          canvas.classList.add('dragging');
+        });
+        canvas.addEventListener('pointermove', ev => {
+          const r = canvas.getBoundingClientRect();
+          if (state.dragging) {
+            const dx = ev.clientX - state.dragStartX, dy = ev.clientY - state.dragStartY;
+            if (Math.hypot(dx, dy) > 4) state.dragMoved = true;
+            state.panX = state.dragOrigPanX + dx; state.panY = state.dragOrigPanY + dy;
+            draw(); return;
+          }
+          const hit = hitTest(ev.clientX - r.left, ev.clientY - r.top);
+          if (hit !== state.hoveredId) {
+            state.hoveredId = hit;
+            canvas.classList.toggle('hovering', Boolean(hit));
+            draw();
+          }
+        });
+        canvas.addEventListener('pointerup', ev => {
+          if (!state.dragging) return;
+          state.dragging = false; canvas.classList.remove('dragging');
+          if (!state.dragMoved) {
+            const r = canvas.getBoundingClientRect();
+            const hit = hitTest(ev.clientX - r.left, ev.clientY - r.top);
+            if (hit) { state.selectedId = hit; renderInspector(hit); draw(); }
+          }
+        });
+        canvas.addEventListener('wheel', ev => {
+          ev.preventDefault();
+          state.zoom = Math.max(0.65, Math.min(2.2, state.zoom * (ev.deltaY < 0 ? 1.08 : 0.925)));
+          draw();
+        }, { passive: false });
+
+        window.addEventListener('themechange', draw);
+        new ResizeObserver(resizeCanvas).observe(canvas);
+      }
+
+      let lastTs = 0;
+      function tick(ts) {
+        if (!state.animating) return;
+        if (!lastTs) lastTs = ts;
+        const dt = Math.min(0.05, (ts - lastTs) / 1000);
+        lastTs = ts;
+        state.time += dt;
+
+        if (state.storyPlaying) {
+          state.storyTimer += dt;
+          if (state.storyTimer >= 4.0) {
+            state.storyTimer = 0;
+            if (state.act < 6) setAct(state.act + 1);
+            else { state.storyPlaying = false; document.getElementById('btn-play-story').textContent = '▶ 自动逐幕演示'; }
+          }
+        }
+        draw();
+        requestAnimationFrame(tick);
+      }
+
+      initControls();
+      setAct(6);
+      resizeCanvas();
+      if (state.animating) requestAnimationFrame(tick);
+    })();
+  </script>
+</body>
+</html>
