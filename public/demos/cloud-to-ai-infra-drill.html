@@ -1,0 +1,1051 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="dark">
+<title>从金融云到智算中心 · 基础设施工程推演</title>
+<style>
+:root{
+  --bg:#060b12;
+  --bg-elev:#0c1420;
+  --surface:#0f1927;
+  --surface-2:#142235;
+  --stage:#070e17;
+  --line:rgba(148,163,184,.14);
+  --line-strong:rgba(148,163,184,.26);
+  --paper:#f1f5f9;
+  --ink:#cbd5e1;
+  --muted:#8fa3b8;
+  --teal:#5eead4;
+  --teal-dim:rgba(94,234,212,.14);
+  --teal-line:rgba(94,234,212,.42);
+  --blue:#7dd3fc;
+  --gold:#fbbf24;
+  --gold-dim:rgba(251,191,36,.14);
+  --rose:#fb7185;
+  --rose-dim:rgba(251,113,133,.14);
+  --mono:ui-monospace,SFMono-Regular,"SF Mono",Menlo,Consolas,monospace;
+  --radius-lg:16px;
+  --radius-md:11px;
+  --radius-sm:8px;
+  --shadow-card:0 12px 32px -12px rgba(0,0,0,.65),inset 0 1px 0 rgba(255,255,255,.05);
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{
+  margin:0;
+  background:
+    radial-gradient(900px 420px at 12% -6%,rgba(45,212,191,.10),transparent 65%),
+    radial-gradient(760px 420px at 88% 4%,rgba(56,189,248,.08),transparent 60%),
+    var(--bg);
+  color:var(--paper);
+  font:15px/1.68 -apple-system,BlinkMacSystemFont,"PingFang SC","Inter","Microsoft YaHei",sans-serif;
+  -webkit-font-smoothing:antialiased;
+}
+.blog-back-nav{
+  display:flex;align-items:center;justify-content:space-between;
+  padding:8px 4vw;
+  font-size:12px;
+  background:rgba(6,11,18,.82);
+  color:var(--muted);
+  border-bottom:1px solid var(--line);
+  position:sticky;top:0;z-index:100;
+  backdrop-filter:blur(12px);
+}
+.blog-back-nav a{
+  color:var(--paper);text-decoration:none;
+  display:inline-flex;align-items:center;gap:6px;
+  padding:4px 10px;border-radius:7px;
+  border:1px solid var(--line);background:rgba(15,25,39,.7);
+  transition:border-color .16s,color .16s,background .16s;
+}
+.blog-back-nav a:hover{border-color:var(--teal-line);color:var(--teal);background:rgba(20,34,53,.9)}
+.blog-back-nav .blog-home-link{border:none;background:transparent;color:var(--muted);padding:4px 6px}
+.blog-back-nav .blog-home-link:hover{color:var(--teal);background:transparent}
+
+main{max-width:1380px;margin:auto;padding:0 3.5vw 36px}
+h1,h2,h3,p,figure,ul{margin:0}
+h1{font-size:clamp(24px,2.5vw,34px);letter-spacing:-.035em;line-height:1.22;font-weight:720}
+h1 span{
+  background:linear-gradient(120deg,var(--teal),var(--blue));
+  -webkit-background-clip:text;background-clip:text;color:transparent;
+}
+h2{font-size:clamp(18px,1.75vw,23px);line-height:1.35;letter-spacing:-.02em;font-weight:680}
+h3{font-size:16.5px;line-height:1.5;font-weight:650}
+a{color:var(--blue);text-underline-offset:4px;text-decoration-color:rgba(125,211,252,.4)}
+a:hover{color:var(--teal)}
+button,input,textarea{font:inherit;color:inherit}
+button,summary{cursor:pointer;touch-action:manipulation}
+button{
+  border:1px solid var(--line);
+  background:var(--surface-2);
+  border-radius:var(--radius-sm);
+  padding:7px 12px;line-height:1.45;
+  transition:background .16s,border-color .16s,color .16s,transform .12s,box-shadow .16s;
+}
+button:hover,summary:hover{border-color:var(--line-strong);color:#fff;background:#1a2c44}
+button:active:not(:disabled){transform:translateY(1px)}
+button:disabled{opacity:.35;cursor:default}
+:focus-visible{outline:2px solid var(--teal);outline-offset:2px}
+button[aria-pressed=true],.chosen{
+  color:var(--teal);
+  border-color:var(--teal-line);
+  background:linear-gradient(180deg,rgba(45,212,191,.18),rgba(45,212,191,.09));
+  box-shadow:inset 0 1px 0 rgba(94,234,212,.22);
+}
+.mono,.small,small,.eyebrow{font-family:var(--mono);font-size:12px;letter-spacing:.06em;color:var(--muted)}
+.eyebrow{color:var(--teal);font-weight:600;display:flex;align-items:center;gap:9px}
+#mark{height:19px;width:24px;filter:drop-shadow(0 0 8px rgba(94,234,212,.35))}
+
+.head,.bar,.row,.actions,.foot,.intro,.caption{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.head{padding:14px 0 10px}
+.head .actions{
+  gap:3px;padding:3px;border-radius:10px;
+  background:rgba(12,20,32,.9);border:1px solid var(--line);
+}
+.head .actions button{
+  font-size:13px;padding:5px 12px;border:1px solid transparent;background:transparent;border-radius:7px;color:var(--muted);
+}
+.head .actions button:hover{color:#fff;background:rgba(255,255,255,.04)}
+.head .actions button[aria-pressed=true]{
+  color:var(--teal);background:rgba(45,212,191,.15);border-color:rgba(94,234,212,.32);font-weight:600;
+}
+.actions{gap:8px}.actions button{font-size:13.5px;padding:6px 12px}
+
+.intro{align-items:flex-end;flex-wrap:wrap;margin-bottom:14px;gap:12px}
+.intro p{font-size:14px;color:var(--muted);margin-top:5px;max-width:780px;line-height:1.58}
+#count{
+  min-width:138px;padding:8px 12px;border-radius:10px;
+  background:rgba(15,25,39,.75);border:1px solid var(--line);
+  font-variant-numeric:tabular-nums;
+}
+#count b{font-size:19px;color:var(--teal);font-weight:650}
+#count i{width:100%;height:4px;display:block;background:rgba(148,163,184,.16);margin-top:6px;border-radius:99px;overflow:hidden}
+#fill{display:block;background:linear-gradient(90deg,var(--teal),var(--blue));height:100%;border-radius:99px;transition:width .28s ease}
+
+nav#nav{display:grid;grid-template-columns:repeat(9,minmax(0,1fr));gap:6px;margin-bottom:14px}
+nav#nav button{
+  text-align:left;position:relative;
+  background:rgba(15,25,39,.72);
+  border:1px solid var(--line);
+  border-radius:10px;padding:7px 10px;
+  white-space:nowrap;font-size:13.5px;font-weight:520;color:var(--ink);
+  overflow:hidden;
+}
+nav#nav button:hover{background:var(--surface-2);border-color:var(--line-strong);color:#fff}
+nav#nav button b{font:11px var(--mono);color:var(--muted);display:block;padding-bottom:2px;font-variant-numeric:tabular-nums}
+nav#nav button[aria-current=step]{
+  color:#fff;
+  background:linear-gradient(135deg,rgba(45,212,191,.18),rgba(56,189,248,.10));
+  border-color:var(--teal-line);
+  box-shadow:0 4px 16px -6px rgba(45,212,191,.35),inset 0 1px 0 rgba(94,234,212,.25);
+}
+nav#nav button[aria-current=step]::before{
+  content:'';position:absolute;left:0;top:0;right:0;height:2px;
+  background:linear-gradient(90deg,var(--teal),var(--blue));
+}
+nav#nav button[aria-current=step] b{color:var(--teal)}
+nav#nav button.pass:after{
+  content:'✓';color:var(--teal);position:absolute;right:7px;top:6px;
+  font-size:11px;font-weight:700;
+  width:16px;height:16px;border-radius:99px;
+  display:grid;place-items:center;
+  background:rgba(45,212,191,.16);
+}
+
+.bar{margin-bottom:12px;align-items:flex-end}
+#status{display:flex;align-items:center;gap:8px;margin-bottom:4px;letter-spacing:.03em;font-size:12.5px;color:var(--muted)}
+.tag{
+  color:var(--teal);background:var(--teal-dim);border:1px solid rgba(94,234,212,.24);
+  border-radius:99px;font-size:11.5px;font-weight:600;display:inline-block;padding:1px 9px;
+}
+.tag.plan{color:var(--gold);background:var(--gold-dim);border-color:rgba(251,191,36,.28)}
+
+.frame{display:grid;grid-template-columns:minmax(0,1.72fr) minmax(330px,1fr);gap:14px;align-items:stretch}
+.board,.ask,.box,.sheet{
+  min-width:0;
+  background:linear-gradient(180deg,rgba(19,31,46,.92),rgba(13,22,34,.96));
+  border:1px solid var(--line);
+  border-radius:var(--radius-lg);
+  overflow:hidden;
+  box-shadow:var(--shadow-card);
+}
+.board{display:flex;flex-direction:column;background:var(--stage)}
+.boardTop{
+  padding:10px 16px;display:flex;justify-content:space-between;align-items:center;gap:8px;
+  border-bottom:1px solid var(--line);flex-wrap:wrap;font-size:13px;
+  background:rgba(15,25,39,.72);
+}
+#sceneSteps{
+  display:inline-flex;gap:3px;flex-wrap:wrap;padding:3px;border-radius:9px;
+  background:rgba(6,11,18,.75);border:1px solid var(--line);
+}
+#sceneSteps button{
+  font-size:12.5px;padding:4px 10px;border:1px solid transparent;background:transparent;border-radius:6px;color:var(--muted);
+}
+#sceneSteps button:hover{color:#fff;background:rgba(255,255,255,.05)}
+#sceneSteps button[aria-pressed=true]{
+  color:var(--teal);background:rgba(45,212,191,.16);border-color:rgba(94,234,212,.34);font-weight:600;
+}
+#zoom{display:none}
+.graph{
+  background:
+    radial-gradient(ellipse at 50% 48%,rgba(30,64,95,.28),transparent 70%),
+    linear-gradient(180deg,#08111c,#060d16);
+  flex:1;display:flex;align-items:center;
+}
+svg{display:block;width:100%;height:auto;max-height:420px;overflow:visible;font-family:inherit}
+svg text{fill:#ecf6ff;text-anchor:middle}
+svg .legend{font-family:var(--mono);font-size:14px;letter-spacing:.02em}
+svg .glint{stroke-dasharray:6 13;animation:move 1.1s linear 2}
+@keyframes move{to{stroke-dashoffset:-38}}
+@keyframes fadeUp{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
+
+.caption{
+  padding:12px 16px 13px;align-items:flex-start;justify-content:flex-start;
+  border-top:1px solid var(--line);color:#d7e4f0;font-size:14px;min-height:66px;
+  background:rgba(12,20,32,.78);
+}
+.caption b{
+  font:11.5px var(--mono);white-space:nowrap;
+  padding:2px 7px;border-radius:5px;margin-top:2px;
+  color:var(--gold);background:var(--gold-dim);border:1px solid rgba(251,191,36,.24);
+}
+#slider{padding:6px 18px 12px;font-size:13.5px;color:var(--muted);background:rgba(8,15,24,.95);border-top:1px solid var(--line)}
+input[type=range]{width:100%;cursor:pointer;accent-color:var(--teal);margin:6px 0 2px}
+output{font-family:var(--mono);color:var(--teal);font-weight:650}
+
+.ask,.box{padding:18px 20px}
+.ask{display:flex;flex-direction:column}
+.ask h3{margin:10px 0 14px;font-size:17px;color:#f8fafc;line-height:1.48}
+.options{display:grid;gap:9px}
+.opt{
+  display:flex;gap:11px;width:100%;text-align:left;
+  padding:11px 13px;font-size:14px;line-height:1.52;align-items:flex-start;
+  color:var(--ink);background:rgba(10,18,29,.78);border:1px solid var(--line);border-radius:var(--radius-md);
+}
+.opt:hover{background:rgba(20,34,53,.92);border-color:rgba(125,211,252,.35);color:#fff}
+.opt b{
+  font:12px var(--mono);font-weight:700;flex-shrink:0;
+  width:22px;height:22px;border-radius:6px;margin-top:1px;
+  display:grid;place-items:center;
+  color:var(--muted);background:rgba(148,163,184,.10);border:1px solid rgba(148,163,184,.18);
+  transition:background .16s,color .16s,border-color .16s;
+}
+.opt:hover b{color:#fff;border-color:rgba(125,211,252,.4)}
+.opt[aria-pressed=true]{
+  color:#ecfeff;border-color:var(--teal-line);
+  background:linear-gradient(135deg,rgba(45,212,191,.16),rgba(15,25,39,.9));
+}
+.opt[aria-pressed=true] b{color:#052e2b;background:var(--teal);border-color:var(--teal)}
+.opt.miss{
+  color:#ffe4e6;border-color:rgba(251,113,133,.55);
+  background:linear-gradient(135deg,rgba(251,113,133,.16),rgba(25,16,24,.9));
+}
+.opt.miss b{color:#fff;background:var(--rose);border-color:var(--rose)}
+
+.feedback{
+  margin-top:14px;font-size:14px;line-height:1.62;
+  background:rgba(7,14,23,.85);border:1px solid rgba(94,234,212,.25);border-left:3px solid var(--teal);
+  border-radius:10px;padding:12px 14px;color:#d6e4f0;animation:fadeUp .2s ease;
+}
+.feedback b{color:var(--teal);display:block;margin-bottom:3px;font-size:13px;letter-spacing:.03em}
+.feedback.miss{border-color:rgba(251,191,36,.28);border-left-color:var(--gold)}
+.feedback.miss b{color:var(--gold)}
+.dim,.hint{color:var(--muted);font-size:13.5px}
+.hint{margin-top:auto;padding-top:14px}
+
+#why{padding-top:16px}
+.pair{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.box h3{margin-top:6px;margin-bottom:8px;color:#f8fafc}
+.box p{font-size:14.5px;color:var(--ink)}
+.box p+p{margin-top:9px}
+.box b{font-weight:620;color:#fff}
+.box .gold,.gold{color:var(--gold)}
+
+.sheet{margin-top:12px}
+.sheet summary{
+  list-style:none;font-weight:600;font-size:14.5px;padding:13px 18px;
+  display:flex;align-items:center;justify-content:space-between;gap:12px;
+  transition:background .16s,color .16s;
+}
+.sheet summary:hover{background:rgba(255,255,255,.03)}
+summary::-webkit-details-marker{display:none}
+summary:after{
+  content:'＋';color:var(--teal);font-size:13px;
+  width:24px;height:24px;border-radius:7px;display:grid;place-items:center;
+  background:rgba(45,212,191,.10);border:1px solid rgba(94,234,212,.2);
+}
+details[open]>summary{border-bottom:1px solid var(--line)}
+details[open]>summary:after{content:'－'}
+.body{padding:14px 20px 20px;color:var(--ink);font-size:14.5px}
+.body p+p{margin-top:11px}
+.body strong{color:#fff}
+
+.report{display:grid;grid-template-columns:1fr 1fr;gap:20px}
+.report blockquote{
+  margin:0;padding:12px 16px;
+  background:rgba(7,14,23,.65);border-left:3px solid var(--teal);border-radius:0 10px 10px 0;
+  font-size:15px;line-height:1.68;color:#f1f5f9;
+}
+#refs a{
+  font-size:13px;margin:6px 8px 0 0;display:inline-flex;align-items:center;
+  padding:4px 10px;border-radius:7px;text-decoration:none;
+  background:rgba(125,211,252,.08);border:1px solid rgba(125,211,252,.22);color:var(--blue);
+  transition:border-color .15s,background .15s,color .15s;
+}
+#refs a:hover{background:rgba(94,234,212,.14);border-color:var(--teal-line);color:var(--teal)}
+#refs p{font-size:13.5px;margin-top:8px}
+
+table{width:100%;border-collapse:collapse;font-size:14px;line-height:1.58;text-align:left;margin:6px 0 14px;border-radius:10px;overflow:hidden}
+thead tr{background:rgba(6,11,18,.6)}
+th{color:var(--teal);font-size:12.5px;font-weight:650;letter-spacing:.03em}
+td,th{padding:10px 11px;border-bottom:1px solid var(--line);vertical-align:top}
+tbody tr:hover{background:rgba(255,255,255,.02)}
+td:first-child{font-weight:600;color:#f1f5f9;white-space:nowrap}
+tfoot{color:var(--muted)}
+
+button.primary{
+  background:linear-gradient(135deg,var(--teal),#38bdf8);
+  color:#041e22;font-weight:680;border-color:transparent;
+  box-shadow:0 4px 14px -4px rgba(94,234,212,.45);
+}
+button.primary:hover{filter:brightness(1.06);color:#041e22}
+
+.foot{margin-top:22px;padding-top:14px;border-top:1px solid var(--line);font-size:13.5px}
+.foot a{text-decoration:none}
+.foot div{display:flex;gap:8px}
+
+#mock{padding:22px;background:linear-gradient(135deg,rgba(19,31,46,.96),rgba(11,19,31,.98))}
+#mock h2{margin:10px 0}
+textarea{
+  margin:14px 0 10px;display:block;width:100%;resize:vertical;min-height:124px;
+  padding:14px 16px;background:var(--stage);border:1px solid var(--line-strong);
+  border-radius:11px;line-height:1.68;color:var(--paper);
+}
+textarea:focus{outline:none;border-color:var(--teal-line);box-shadow:0 0 0 3px rgba(94,234,212,.12)}
+#mockResult{margin-top:18px;border-top:1px solid var(--line);padding-top:16px}
+#marks{display:grid;gap:8px;grid-template-columns:1fr 1fr;margin:12px 0}
+#marks label{
+  padding:10px 12px;display:flex;gap:9px;align-items:center;
+  background:rgba(7,14,23,.75);border:1px solid var(--line);border-radius:9px;font-size:14px;cursor:pointer;
+}
+#marks label:hover{border-color:var(--line-strong)}
+input[type=checkbox]{accent-color:var(--teal);width:16px;height:16px;flex-shrink:0}
+#speaker{display:flex;align-items:center;flex-wrap:wrap;gap:9px}
+#time{font:21px var(--mono);color:var(--teal);min-width:68px;font-variant-numeric:tabular-nums}
+.split{padding-top:18px;margin-top:18px;border-top:1px solid var(--line)}
+[hidden]{display:none!important}
+
+@media(max-width:1040px){
+  main{padding:0 20px 32px}
+  nav#nav button{font-size:13px;padding:7px 6px}
+  .frame{grid-template-columns:minmax(0,1.45fr) minmax(290px,1fr)}
+  .ask,.box{padding:16px}
+  #count{display:none}
+}
+@media(max-width:830px){
+  .frame,.pair,.report{grid-template-columns:1fr}
+  .bar{align-items:center}
+  nav#nav{grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-bottom:14px}
+  nav#nav button b{display:inline;padding-right:8px}
+  nav#nav button{text-align:center;padding:8px 4px}
+  nav#nav button.pass:after{top:3px;right:3px;width:14px;height:14px;font-size:9px}
+  .intro{margin-bottom:12px}
+  .head{padding:12px 0 8px}
+  .caption{min-height:0}
+}
+@media(max-width:560px){
+  #zoom{display:block;margin:6px auto;font-size:12.5px;padding:4px 9px}
+  .graph{overflow-x:auto}
+  .graph.big svg,#hop svg{min-width:605px}
+  main{padding:0 12px 26px}
+  .head .eyebrow{letter-spacing:0;font-size:11px;gap:6px}
+  .intro p{font-size:13.5px}
+  .bar .actions{display:none}
+  .boardTop{padding:9px 12px}
+  .boardTop>.mono{display:none}
+  #sceneSteps{width:100%}
+  #sceneSteps button{flex:1;padding:6px;font-size:12.5px}
+  .caption{padding:11px 13px;gap:9px}
+  .body{padding:10px 14px 16px}
+  .sheet summary{padding:12px 14px}
+  .foot{flex-wrap:wrap}
+  .foot div{margin-left:auto}
+  td,th{font-size:12.5px;padding:8px 6px}
+  #marks{grid-template-columns:1fr}
+  #mock{padding:16px}
+  #mark{width:20px}
+}
+@media(max-width:380px){.head .eyebrow span{display:none}nav#nav button{font-size:12.5px}nav#nav button b{padding-right:4px}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style>
+</head>
+<body>
+<div class="blog-back-nav" role="navigation" aria-label="返回博客">
+  <a href="/demos/"><span>←</span><span>返回交互图解目录</span></a>
+  <a class="blog-home-link" href="/">远垌的木屋</a>
+</div>
+<main id="top">
+<header class="head">
+<div class="eyebrow"><svg id="mark" viewBox="0 0 28 22" aria-hidden="true"><path d="M1 6L14 1 27 6 14 11Z" fill="#64e0c6"/><path d="M1 11L14 16 27 11 M1 16L14 21 27 16" fill="none" stroke="#64e0c6" stroke-width="2"/></svg>云基础设施<span> / 工程推演</span></div>
+<div class="actions"><button id="guide" aria-pressed="true">分步推演</button><button id="practice" aria-pressed="false">口述复盘</button></div>
+</header>
+<section class="intro">
+<div><h1>从金融云到<span>智算中心</span></h1>
+<p>从金融级私有云的网络交付、故障定界与变更评审出发，将基础设施建设与验收方法论平滑迁移至智算中心与大模型推理集群。</p></div>
+<div id="count" class="small"><b id="done">0</b> / 09 已答对<i><span id="fill"></span></i></div>
+</section>
+<nav id="nav" aria-label="推演章节"></nav>
+<div class="bar" id="start">
+<div><div id="status"></div><h2 id="heading"></h2></div>
+<div class="actions"><button id="prev" aria-label="上一题">←</button><button id="next">下一题 →</button></div>
+</div>
+<section id="learn">
+<div class="frame">
+<figure class="board">
+<div class="boardTop"><div class="mono" id="sceneName"></div><div id="sceneSteps" role="group" aria-label="切换图中条件"></div></div>
+<div id="picture" class="graph"></div><button id="zoom" aria-pressed="false">放大图，左右滑动</button>
+<div id="slider" hidden><label class="row" for="dial"><span id="dialText"></span><output id="value" for="dial"></output></label><input type="range" id="dial" min="1" max="25" step="1"></div>
+<figcaption class="caption"><b id="phase"></b><div id="caption" aria-live="polite"></div></figcaption>
+</figure>
+<aside class="ask">
+<div class="row"><span class="eyebrow">先判断</span><span id="qno" class="small"></span></div>
+<h3 id="question"></h3><div id="options" class="options"></div>
+<div id="comment" role="status"></div>
+</aside>
+</div>
+<details id="network" class="sheet" hidden><summary>再拆一层 · 云管显示成功，包为什么可能没到？</summary><div class="body"><div class="row" id="switches"><button id="remote" aria-pressed="true">两端路由已核对</button><button id="permit" aria-pressed="true">两侧策略已核对</button></div><div id="hop" class="graph" style="margin:14px 0;border-radius:10px"></div><p id="trace" role="status"></p><div class="split"><p><strong>先把配置怎么下去和请求怎么走分开。</strong> 你在云管里提交网关和接口。控制器把规则下发到宿主机及云边界网关。按当时的设计，跨网络的部分路由还需要数通人员配合。创建对象成功，只说明那次操作完成。</p><p><strong>再跟着第一笔连接走。</strong> Virtual Private Cloud（VPC）为一组云资源划出独立的虚拟网络。图中是当时两个不同安全区的 VPC 互访。请求从源虚机经宿主机进入物理网络，在边界网关按独立路由表决定下一跳。源端出去、目的端进来，各有一次策略判断。这里说的两次发生在同一方向。</p><p><strong>回包另验。</strong> 返回路径要能到达发起方。若防火墙按已建立的连接识别回包，还要确认它能看到对应的会话状态。若入口做了代理，入口到后端另有一条连接，分开查。</p><p class="dim">图为原项目中一种跨区调用的逻辑检查点，省略中间设备。按钮只改变练习条件。证据见全景 §5、网络精读第 2–3 步和变更手册 1202。</p></div></div></details>
+<section id="sizing" class="box" style="margin-top:16px" hidden>
+<div class="row"><h3>现场签收题 · 如果少一柜</h3><span class="tag plan">假设数据</span></div>
+<p>假定每个推理副本在约定响应时间内每秒稳定完成 6 个请求。每台服务器只跑一个副本，两柜各放 4 台。故障后也要承接完整峰值。</p>
+<div style="margin:15px 0"><label class="row" for="demand">业务峰值 <output id="rate" for="demand"></output></label><input id="demand" type="range" min="12" max="60" value="36" step="3"></div>
+<div id="racks" class="graph" style="border-radius:10px;margin-bottom:13px"></div>
+<div class="row" style="margin-bottom:15px"><button id="loss" aria-pressed="false">模拟甲柜离线</button><button id="rebalance" aria-pressed="false">改成 3 柜各 3 台</button></div>
+<div id="verdict" aria-live="polite"></div>
+<details class="sheet"><summary>为什么多买一台，却能多保住两个副本？</summary><div class="body"><p>两柜各 4 台，共 8 台，失去最大一柜后只剩 4 台。三柜各 3 台，共 9 台，失去一柜后还有 6 台。按默认峰值每秒 36 个请求，后者刚好达到算术下限。</p><p>这取决于机柜故障彼此独立。若共用上联或供电，可能同时失去多柜。多一柜也会增加机位和布线成本。签收前要让机房方确认故障边界，再在相同负载下核对输出正确性、首字等待、连续输出和剩余容量。</p><p class="dim">这里只做线性估算，忽略共享存储、网络争用和请求波动。每个副本可独立服务。若一份模型必须跨多台机器运行，需要按完整副本重新计算。</p></div></details>
+</section>
+<div id="why" class="pair">
+<div class="box"><div class="eyebrow">回到当时</div><h3 id="pastTitle"></h3><div id="past"></div></div>
+<div class="box"><div class="eyebrow gold">换成智算中心 · 设计题</div><h3 id="futureTitle"></h3><div id="future"></div></div>
+</div>
+<details class="sheet" id="deep"><summary id="deepTitle"></summary><div id="more" class="body"></div></details>
+<details class="sheet" id="reply"><summary>深入追问与复盘参考</summary><div id="talk" class="body report"></div></details>
+</section>
+<section id="mock" class="sheet" hidden>
+<div class="eyebrow">现场口述 · 不看图回答</div>
+<h2 id="prompt"></h2>
+<p class="dim">先说一遍，可以只写关键词。计时供自己参考，切题保留本页草稿，刷新后清空。</p>
+<textarea id="draft" aria-label="本题口述提纲" placeholder="当时有什么约束？我具体做了什么？用什么判断？哪里不能下结论？"></textarea>
+<div id="speaker"><span id="time">00:00</span><button id="clock">开始计时</button><button id="reset">归零</button><button id="reveal" class="primary">看追问和自查点</button></div>
+<div id="mockResult" hidden><div id="marks"></div><div class="report" id="sample"></div><div class="split" id="rubric"></div></div>
+</section>
+<details class="sheet" id="source"><summary>依据与个人分工</summary><div id="refs" class="body"></div></details>
+<details class="sheet" id="index"><summary>配套交互图解导航：如何串联全栈知识？</summary><div class="body" id="works"></div></details>
+<footer class="foot"><span class="dim">方向键换题 · 图上按钮切换条件 · 单文件离线可用</span><div><button id="back">← 上一题</button><button class="primary" id="advance">下一题 →</button></div></footer>
+</main>
+<script>
+"use strict";
+
+const $=id=>document.getElementById(id);
+const sources={
+  a:["专栏 · 金融私有云自上而下","/posts/cloud-infra-01-hcs-overview/"],
+  b:["专栏 · 存算分离与网关重构","/posts/cloud-infra-02-platform-ha-gateway/"],
+  c:["专栏 · 架构演进与智算同构","/posts/cloud-infra-03-evolution-to-ai-infra/"],
+  d:["专栏 · 存算分离与多租户治理","/posts/cloud-infra-02-platform-ha-gateway/"],
+  e:["专栏 · 信创改造上云全流程","/posts/cloud-infra-04-xinchuang-cloud-migration/"],
+  f:["专栏 · 分布式核心切换与迁移","/posts/cloud-infra-05-core-banking-migration/"],
+  g:["专栏 · 架构演进复盘","/posts/cloud-infra-03-evolution-to-ai-infra/"],
+  h:["专栏 · 双卡 1P1D 分离与修复","/posts/llm-inference-09-parallelism-pd/"],
+  i:["图解 · 双卡 1P1D 3b1b 动画","/demos/nanovllm-pd-disagg-3b1b.html"],
+  j:["专栏 · 性能测量与瓶颈定位","/posts/llm-inference-08-profiling-roofline/"],
+  k:["HTTP/1.1 持久连接 · RFC 9112 §9.3","https://www.rfc-editor.org/rfc/rfc9112.html#section-9.3"],
+  l:["NVIDIA · 集群网络设计示例","https://docs.nvidia.com/dgx-superpod/reference-architecture/scalable-infrastructure-b300-xdr/latest/network-fabrics.html"],
+  m:["NVIDIA · 通信路径排查","https://docs.nvidia.com/deeplearning/nccl/user-guide/docs/troubleshooting/networking_troubleshooting.html"],
+  n:["NVIDIA · 集合通信带宽口径","https://github.com/NVIDIA/nccl-tests/blob/master/doc/PERFORMANCE.md"],
+  o:["图解 · 金融云 2.5D 分镜","/demos/hcs-cloud-architecture-3d.html"],
+  p:["图解 · 双卡 1P1D 分离","/demos/nanovllm-pd-disagg-3b1b.html"],
+  q:["图解 · Qwen3→V4.1 模型剖面","/demos/model-arch-qwen3-vs-v41.html"],
+  r:["图解 · DFlash/DSpark 投机解码","/demos/nanovllm-speculative-decoding-3b1b.html"],
+  s:["博客 · 全部交互图解目录","/demos/"],
+  t:["图解 · HBM 与全栈推理架构","/demos/hbm-fullstack-inference.html"]
+};
+const lessons=[
+{
+ short:"服务边界",title:"省里建一朵云，谁实际拿到了资源？",type:"银行复盘",
+ view:"业务与资源", steps:["谁在用","谁领资源","谁能改"],
+ notes:[
+ "假设两家成员行都用省级报送服务。两家业务使用方可以只调用同一套应用，图中示例不代表某家成员行实际部署。",
+ "你经手的申请以系统为单位。先定业务域，再明确企业项目、运行环境、主机池和互访需求。共享系统也可以有多个环境。",
+ "开发负责人能看本系统的生产虚机，发版通过应用平台。平台岗按审批变更网络。资源归属、发版权和改网权限各管一件事。"],
+ ask:"两家成员行使用同一个报送系统，能据此推断什么？",
+ options:["两行各有独立的云网络。","系统可以共享，租户关系要查授权和资源清单。","只要平台统一，业务数据就天然隔离。"],correct:1,
+ reasons:["使用者不一定直接申请了云资源。要看系统经营主体、项目和授权。","从使用方追到申请单，再看谁能修改资源。数据权限还得单独验。","业务数据访问需要应用授权和审计来证明。平台账号只解释资源层的边界。"],
+ past:["你接到的是一个系统的上云需求","新核心要适配新的软硬件，存量系统又要继续跑。新云、老云和传统机房并存，业务上云后仍然会访问云外依赖。","你在系统维护团队做云网络，承接企业项目和负载均衡申请，参与账号隔离。负载均衡把请求分给可用的后端，减少单台机器过载或故障的影响。应用团队提供依赖，网络和安全团队一起审查跨区访问。"],
+ future:["同一批算力，谁能用、能用多少？","设两个部门共用推理服务。先问它们只调用服务，还是可以自己提交计算任务。前者查接口权限和限流，后者多查卡数配额、数据范围和作业隔离。","用两个测试身份交叉验证。甲只能访问授权资源。让乙占满自己的配额，再看甲的服务能否继续达到承诺。"],
+ detail:"拿到应用清单，怎样变成能交付的资源？",
+ rows:[["业务负责人","确认业务用途、峰值、允许中断多久、依赖哪些系统。","定业务等级、容量和责任人。"],["云平台岗","核对企业项目、环境、虚机和负载均衡申请。","把资源放到合适的主机池。"],["网络与安全岗","核准谁向谁发起、用什么协议、何时失效。","确保必要的访问能通，越权访问被拒。"],["应用负责人","发布版本，检查真实交易与返回结果。","确认接口和数据都符合预期。"]],
+ caveat:"银行里的业务系统主要跑在虚机上。虚机带自己的操作系统，容器通常共享所在主机的内核。平台能代发版本，并不能证明你的业务跑在容器上。判断时看发布目标到底是虚机还是容器实例。",
+ prompt:"金融集团建一朵私有云，到底给谁用？你在里面负责什么？",
+ say:"我会把省级平台、业务使用方和云资源申请人分开说。以我经手的部分为例，资源申请围绕业务系统和环境组织。我承接企业项目和负载均衡交付，按审批落实网络变更，和网络、安全、厂商一起联调。",
+ follow:"那你能证明每家行的数据都隔离了吗？",answer:"我能举证的是账号和资源权限。要下业务数据隔离的结论，还得查应用的机构授权和跨机构访问测试。",
+ checks:["区分服务用户与资源申请人","说明新老系统共存的约束","说清自己承接的申请","给出跨机构权限验证方法"],
+ refs:"adego",evidence:"全景笔记 §1、§6、§7，应用指南与资源表见对应工程归档。季度工程复盘 记录了应用账号隔离。成员行用报送服务是示意，不能据此估算各行上云数量。"
+},
+{
+ short:"外联换段",title:"明天要联调，今天外联区突然换网段",type:"银行复盘",
+ view:"一次访问",steps:["原来能通","只改本端","联动复验"],
+ notes:[
+ "示意一条经过云内调用方和外联应用的访问。蓝色是请求，绿色是返回。先列出每一段由谁管理，再核对两端实际看到的地址。",
+ "假设只更新了外联子网，调用方仍引用旧目的网段。包在到达新入口前已失配。图中断点是假设，用来练定位，不指认当晚根因。",
+ "把调用方的远端网段、两侧访问策略、入口后端、对端许可和回程一起复核。回包可能走不同设备，需确认能匹配本次连接。"],
+ ask:"网络团队说专线正常，厂商说后端健康。接下来哪一步最能缩小范围？",
+ options:["让双方分别再发一次健康截图。","把不通直接归因为对端没有回程。","约同一笔测试，按时间和地址对照相邻两段的收发记录。"],correct:2,
+ reasons:["探测源、端口、时间都可能不同。一次健康检查覆盖不了整条调用。","没有看到回包，还要区分请求未到、服务未回、回包途中被丢弃。","同一次请求在前一段有、下一段没有，才能缩小排查范围。地址经过转换时还要对上转换前后的记录。"],
+ past:["你做过两件容易讲混的事","联调前，你和组长一起重划外联子网、命名和云防火墙规则。上线时，税务系统的负载均衡访问云外不通。你和网络团队、华为一起把问题定位到云内防火墙。","档案没有指出具体规则和方向。图里练的是复盘方法。不能把改网段直接写成故障原因。"],
+ future:["集群接到现网，验收谁的哪段？","机房里新服务器能互通，作业还得能取模型、写结果、上报监控。每条流量都要点名发起进程、身份、目的服务、返回路径和负责人。","假设大文件读不动。先把同一作业的读请求、服务端响应和网络计数对齐。若服务端一直在等磁盘，就先看存储侧的排队。"],
+ detail:"如果你负责今晚的变更评审，会把什么写进变更单？",
+ rows:[["改之前","冻结旧配置和依赖清单，确认对端也有窗口。","双方留一笔成功的基准交易。"],["谁负责","云侧改子网、网关关联和入口。网络组核对云外路由。应用组确认依赖。","把源、目标、协议、许可、回程逐项签认。"],["上线判断","从真实调用端测业务端口，再用不允许的身份验证拒绝。","核对响应内容及两边时间一致的日志。"],["停止条件","关键调用失败或不该通的路径可达，暂停放量。","回退入口与配套引用，按原基线重测。"]],
+ caveat:"表中是复盘后设计的方案。健康检查通常由负载均衡发向后端。它能成功，也不能代表调用方到入口或后端到外部依赖都通。经代理后，两段连接的源地址还可能不同。",
+ prompt:"外联换网段那晚，除了把人拉到一起，你做了什么具体判断？",
+ say:"我们要同时满足新地址规范和次日联调。我和组长一起重排外联区的子网、命名和防火墙规则。上线夜还有一件事，负载均衡访问云外不通，我们三方最后定位到云内防火墙。复盘后我会把远端引用和回程也列进联调清单。",
+ follow:"你能确定是哪一条规则吗？",answer:"记录只支持定位到组件。若要落到具体规则，我会拿同一笔请求，核对两侧实见地址、命中记录和回包。缺少这一组证据，我就停在组件层。",
+ checks:["把换段和上线排障分开","明确和组长共同规划的内容","解释为什么要查回程","说清证据到哪一层为止"],
+ refs:"abceg",evidence:"阶段复盘记录 记录了连夜重划和上线排障。准生产建设记录 记录了准生产网络建设。图示是依赖关系，未复刻生产路由。"
+},
+{
+ short:"域名解析",title:"收到了回复，云桌面为什么还找不到服务？",type:"银行复盘",
+ view:"问名字，取地址",steps:["收到委派","返回地址","切换试验"],
+ notes:[
+ "域名系统负责把服务名解析成地址。客户端问管理平台在哪，收到的是下一步该问哪台服务器的线索，却没拿到能直接连接的地址。",
+ "这批管理域名改由行内解析服务直接提供地址。把委派和最终地址分开，才能解释为什么有人看见回复，应用却仍报错。",
+ "练习切换。缓存到期只影响后续解析，已建立的连接还能继续使用旧端。要单独记录新解析、新连接和首笔业务成功的时刻。"],
+ ask:"把某条记录的缓存期限设得很短，就能承诺业务在期限内恢复吗？",
+ options:["不能。解析、连接和后端就绪各有自己的时间。","能。客户端到期会主动拆除旧连接。","能。两台解析服务器可以消除所有缓存影响。"],correct:0,
+ reasons:["要选定切换起点并实测业务恢复。客户端缓存和连接池也可能分别改变结果。","已建立的连接通常无须为每次请求重新解析。","多台解析服务器还可能在不同时刻给出不同结果，需固定查询来源做对照。"],
+ past:["这段经历最有价值的是证据顺序","开发测试云交付时，你在云桌面抓包，对照云内解析日志，看见委派信息，却没有拿到所需的地址。后来这批云管域名直接登记在内网解析服务上。","另一次切换试验里，本地缓存状态和两台解析服务先后应答干扰了测量。你能讲清干扰因素，也要保留最终恢复时间没测准这个结果。"],
+ future:["推理服务换入口，怎样防止旧端还有流量？","先让新实例加载模型、完成预热，确认一次真实推理能返回。小比例接入后，分别看新请求落点和旧连接的未完成请求。","长回答可能还在持续输出。给旧端留排空窗口。若出现中断或错误升高，暂停扩大范围，保留旧服务接新请求的能力。"],
+ detail:"如何把一次混在一起的切换拆开测？",
+ rows:[["固定解析源","先对同一台解析服务查询，再换另一台对照。","分别记录答案和剩余缓存期。"],["分开客户端","一组重新解析建连，一组保留此前的连接。","核对请求最终由哪个后端处理。"],["观察业务","记下切换开始、首次成功、持续稳定和旧端排空。","区分第一笔恢复和全量恢复。"]],
+ caveat:"Domain Name System（DNS）把域名解析为可用的服务地址。Name Server（NS）记录说明由谁负责回答某个域，Address（A）记录给出具体的 IPv4 地址。判断委派还要看回复中答案区、权威区和返回状态。仅看到一条 NS 记录，不能锁定哪个设备配置错。",
+ prompt:"排障双方都说配置正确，你用什么证据让大家继续往下查？",
+ say:"我在客户端抓包，再按查询名和时间核对云侧解析日志。客户端收到的是委派线索，没有得到它需要的最终地址。这批云管域名后来改成直接登记。切换时间我另外测过，发现缓存和多个应答源干扰结果，没把缓存期限当成业务恢复承诺。",
+ follow:"如果只能让你再测一次呢？",answer:"固定解析端和查询名。让新建连接组和复用连接组同时发请求，记录解析结果、实际落点和业务成功时间，这样能把缓存滞后与旧连接驻留分开。",
+ checks:["讲出两侧观察点","解释委派和地址的差别","交代最终登记方式","承认切换计时未得结论"],
+ refs:"abg",evidence:"抓包排查、切换试验与域名登记记录，结合全景笔记 §5、§7 与实践复盘。只讨论当时这批云管域名，其他服务可能采用不同解析方式。"
+},
+
+{
+ short:"节点下电",title:"一台下电，一通一断，算不算成功？",type:"银行复盘",
+ view:"同一入口 · 两个来源",steps:["正常状态","模拟下电","恢复后"],
+ notes:[
+ "两个来源访问同一个税务系统入口。演练前甲能通，乙不通。先固定这组基线，否则故障后单看某一台，无法判断变化。",
+ "报告记录了引流节点异常、集群正常、告警出现。甲仍通、乙仍不通。图只还原可观察的结果，内部转发方式是示意。",
+ "节点恢复后检查网元状态、告警和两条探测。若今天重做，再增加持续连接、新建请求和业务结果三类观察。"],
+ ask:"复盘这次节点掉电是否实现业务零中断，哪一句结论最严谨？",
+ options:["报告写了正常，所以存量会话都保持住了。","两条探测符合基线，真实会话与业务连续性还需另测。","只要能访问入口，另一个来源不通可以忽略。"],correct:1,
+ reasons:["简单探测不携带应用的会话状态。报告没有逐笔业务记录。","正反两组保留了原来的差异。再看会话重置、首笔新请求和真实业务结果，结论才可以往上走。","故障切换后，如果原本不允许的访问成功，也要暂停验收。还要确认预期拒绝确实发生在指定策略上。"],
+ past:["你能把通过的范围说清楚","你参与制定和实施了网络与安全服务的高可用演练。测试报告在同一入口记录了两条持续探测。故障发生时，一条持续能通，另一条始终不通。","注意表格里的两栏。预期栏写的句子不能替代实测记录。结果栏可支持连通状态与告警恢复，不足以给出每笔交易的损失或精确丢包数。"],
+ future:["从能连通追到能完成一次作业","把本来允许和本来拒绝的两组作业固定下来。假设批准在测试环境撤下一台推理节点，再分别观察新请求、正在输出的回答、越权请求和剩余节点负载。","若作业卡死、返回内容缺失或权限放宽，先停止扩大测试。恢复容量、核对未完成请求，再做相同对照。"],
+ detail:"演练方案升级后，哪种证据能支持哪句话？",
+ rows:[["基础探测","从两个来源持续探测，记录响应与策略命中。","在采样时间内，预期访问关系是否保持。"],["已有连接","用带序号的连续请求，记录重置、缺失和重连。","已有会话能否延续。"],["新业务","在演练前后持续发可核对的请求。","新请求的失败比例、最慢一批的耗时。"],["恢复","节点回归，确认告警消除、流量恢复分担。","能否承受下一次故障。"]],
+ caveat:"同样是不通，可能是策略生效，也可能是路由坏了。真正要证明访问控制有效，还要让许可组走可比路径，核对拒绝侧的策略命中。表中后续补测是改进建议。",
+ prompt:"既然你做过生产高可用演练，请说清楚测试对象、对照组和结论上限。",
+ say:"我参与制定并实施了云防火墙等服务的高可用演练。我们用两个来源持续探测同一入口，一条原来通，一条原来不通。节点下电时两条结果都保持原样，告警也出现了。这个测试能说明探测结果稳定。今天重做我会加上长连接和真实请求，量出用户能感知的中断。",
+ follow:"如果两台都通了，算恢复得更好吗？",answer:"要先确认乙原本就该被拒。如果确实如此，两台都通就是隔离失效。需要暂停验收，核查访问策略和实际路径。",
+ checks:["解释为什么选两条探测","说清单节点与集群的不同状态","不承诺业务零中断","说出存量和新建业务如何分别测"],
+ refs:"abc",evidence:"高可用演练方案与测试报告 的防火墙引流节点用例。方案与实施有本人记录，厂商报告只作团队结果。图中甲乙为匿名代称。"
+},
+{
+ short:"双中心",title:"两个机房都部署了应用，为什么还切不过去？",type:"银行复盘",
+ view:"故障影响范围",steps:["部署两份","甲站不可用","补齐依赖"],
+ notes:[
+ "假设两个站点都有应用，乙站仍调用甲站的共享服务。虚线是跨站依赖。这个反例用于判断故障范围，和任何一家具体应用无关。",
+ "甲站不可用时，乙站的计算资源还在，但调用链缺了一段。一个组件显示正常，不能代表整笔请求能完成。",
+ "给乙站补齐可用依赖后，仍要做数据一致性、入口切换和单站容量测试。图中的绿色只表示路径已具备，尚未通过业务验收。"],
+ ask:"两边都能登录控制台，也能看到应用实例。接下来先取什么证据？",
+ options:["两边机器数量相同的截图。","控制台的主备切换时间。","从乙站发起一笔请求，核对每个下游落点及可承载的负载。"],correct:2,
+ reasons:["实例对称和依赖闭合是两回事。","能管理资源与应用能否完成交易分属不同路径。","检查请求能否在剩余站点独立完成，尤其是数据、入口、共享服务和容量余量。"],
+ past:["你遇到过第二个站点带来的规则冲突","在这套云里，一个生产区域落在一座机房。机房内再按用途分资源池。管理服务、对象存储、业务应用各有自己的主备或并行运行方式，不能统一称作全量双活。","第二个区域投产后，历史互通规则出现冲突。你的年度汇报记录了相关虚拟网关的重建。你还用抓包和策略命中计数收紧宽泛规则。"],
+ future:["给推理副本找出共同故障点","把副本落点画到宿主机、机柜、上联、模型存储和服务入口。两个副本共用同一处关键依赖，那里一旦不可用就会一起受影响。","保留一个可接管的副本，分别验证已经加载模型时能否接流量，以及从空机重启时能否拿到模型。后一项会暴露存储和加载时间问题。"],
+ detail:"双中心评审要把哪些问题拆开？",
+ rows:[["应用入口","谁把新请求送往乙站，旧连接如何收尾？","看实际后端落点与失败请求。"],["数据副本","乙站最后一笔可读数据有多新，谁有写权限？","查复制积压、业务对账和写入控制。"],["剩余容量","乙站平时只扛部分流量，接管后会怎样？","按接管负载测排队、失败和响应时间。"],["权限边界","同类业务跨站互通，跨区调用仍按审批处理。","分别做允许与拒绝对照。"]],
+ caveat:"Region 表示云上的区域，Availability Zone（AZ）是区域内用于划分资源和故障范围的部署单元。这里的物理对应关系来自你的项目。其他平台要重新核对供电和网络依赖。恢复服务花多久、切换时最多丢多少数据，需要两组证据。对象存储的预防性改造有方案，现有资料不能证明已经实施。",
+ prompt:"第二个区域上线后为什么会冲突？如果今天重新规划，你先画什么？",
+ say:"第一期只面对一个区域。第二个区域上线后，同类业务跨站和不同安全区互访需要分别管理，原先的一部分宽规则很难表达这个差异。我参与重建了相关虚拟网关，也用实际流量和命中计数做策略收敛。重做时我会先画两个站点的访问矩阵和失去一个站点后的依赖图。",
+ follow:"没命中的规则可以直接删吗？",answer:"先查观察窗口是否覆盖月末、批处理和容灾演练。找业务负责人确认，在有恢复方案的窗口分批收紧，再核对业务和命中情况。",
+ checks:["限定区域和机房关系仅适用于该项目","区分跨站与跨安全区","说出自己的变更和依据","说明未命中也要覆盖低频任务"],
+ refs:"abcd",evidence:"全景 §1、§3、§5，平台补完 §4。季度与年度工程复盘 支持本人变更与策略收敛。网关具体演进是规划版本对读所得。图为依赖反例。"
+},
+{
+ short:"容量评审",title:"每秒交易数，怎样换成入口连接数？",type:"原件复核",
+ view:"连接复用试算",steps:["原表假设","改变复用","改变请求数"],
+ notes:[
+ "原表按每秒 7,500 笔交易乘以 5 估算新建连接。图中补出能使结果成立的一组假设。每笔耗时 0.2 秒，单凭这一条推不出每笔要开几条连接。",
+ "保持交易速率和每笔请求数不变，只改变连接复用。一条连接承担的请求越多，同一请求量下新建连接越少。",
+ "每条连接平均承载 5 个请求是练习假设。调整每笔交易经过该入口的请求数，观察请求和连接两种速率如何变化。"],
+ ask:"供应商拿一条“单笔耗时 0.2 秒”的记录，能证明一笔交易要新建 5 条连接吗？",
+ options:["不能。还缺每笔请求数、连接复用和实际计数位置。","能。用 1 除以 0.2 就得到了每笔连接数。","把交易量乘以耗时就得到每秒新建连接数。"],correct:0,
+ reasons:["先查每笔有多少请求经过这一层，再查一条连接承载多少请求。两边的连接池还可能各自复用。","倒数只说明理想串行、无空隙条件下每秒完成几笔。单位依旧带着时间。","速率乘平均停留时长，在稳定条件下估算的是平均在途数量。它和新建速率的单位不同。"],
+ past:["规格表、压测报告、你的工作是三件事","规格表列了不同协议下的单套能力。测试团队另外在特定协议和复用设置下测交易速率。你的汇报明确记了根据压测补充租户侧和底层集群的连接、请求、带宽监控。","最有把握的讲法是解释如何用这些指标核对容量假设。单套规格、集群交易量和线上实测新建速率，不能互相替代。"],
+ future:["推理服务要买几台机器？先定合格产能","先固定模型版本、输入输出长度分布、请求到达方式和延迟目标。用代表性流量找到单个副本持续达标的请求速率，再估算副本数。","容量初算用峰值需求除以单副本合格速率并向上取整。接着模拟少一个故障域，复测共享网络与存储，确认剩余副本仍达标。"],
+ detail:"对着原始文件，重做一次容量评审",
+ heads:["证据","文件中有什么","能作何用"],
+ rows:[["规格表 859","按 7,500 笔/秒、系数 5，估算 37,500 条新连接/秒。","把系数列作待验证假设。"],["测试报告 894","特定 HTTP 模型下平均 16,398 笔/秒。文中同时提到短连接和复用。","回查压测脚本与实际连接计数，不能反推新建连接量。"],["本人汇报 1031、1554","补充连接数、请求量和带宽监控。","若要复核新建速率，还要专门取新建连接增量。"]],
+ caveat:"每秒新建连接 ≈ 每秒交易 × 每笔经过该入口的请求数 ÷ 每条连接平均承载的请求数。只估稳态、同一侧、同一观察窗口，忽略空建连、失败重试和连接池预热。计算框里的复用数与每笔请求数是练习输入。负载均衡面向客户端和面向后端的两段应分开量。",
+ prompt:"面对这样一张容量估算表，判断是否必须扩容前应先确认什么？",
+ say:"我会先确认规格表和压测有没有测同一件事。单笔耗时不能直接推出每笔新建几条连接。要在同一侧对齐交易速率、请求速率和新建连接，按真实复用比例压测。我们当时根据测试补了监控。我会再看一套节点退出时是否还能满足业务目标，才提出扩容意见。",
+ follow:"为什么看到连接总数还不够？",answer:"它描述此刻还有多少连接。新建速率要求在同一时间段内统计新建立的数量。如果一边建一边关，连接总数可能保持不变。",
+ checks:["区分每秒交易与每秒请求","说出连接复用这个变量","区分单套规格和集群压测","给出同一位置的验证指标"],
+ refs:"fk",evidence:"核对对应工程评估文档、894《新核心核心ELB TPS测试》、季度与年度运维复盘。早期估算口径 把原表系数解释为每笔请求数，这个解释仍需业务调用记录支持。"
+},
+
+{
+ short:"迁移验收",title:"空文件进来后，为什么不能只看报错？",type:"银行复盘",
+ view:"在线迁移 · 用例 23",steps:["提交名单","导入空文件","再看状态"],
+ notes:[
+ "这次把视角从网络切到业务。迁移批次已经创建，状态是待导入。你要验证无效输入是否会误推进它。",
+ "输入空文件，页面应提示没有有效数据。此时只知道前端显示了什么，还不能知道批次能否安全重试。",
+ "再查批次状态，预期仍为待导入。用例到这里有了两个判断点。进一步检查重复提交和资源释放，是今天追加的练习。"],
+ ask:"任务提交失败，页面报错正确。还要补验什么，才能交给下一班？",
+ options:["同一个报错再截一张图。","让用户换一批数据再试。","批次没有误推进，相关资源无残留，再验证可安全重试。"],correct:2,
+ reasons:["重复截图仍然只覆盖界面。","换输入可以验证另一个场景，解释不了失败批次的现场。","先核对失败后的持久状态，再测能否重试。后两项是举一反三，别都算到原用例里。"],
+ past:["用自己实际执行过的用例说话","在线迁移验收表中，你署名执行的用例包括白名单创建、名单维护、在线执行和失败原因查询。空文件这个例子能讲清验收到底在测什么。","对应的标准是用户收到正确反馈，系统也留在可以继续处理的状态。功能验收、批量演练、生产实际迁移分别有自己的记录。"],
+ future:["算力平台的失败任务也可能占资源","提交一项无效作业，确认系统拒绝它，队列和配额都没有异常占用。再模拟已经分配设备后的启动失败，核查设备、临时文件和任务状态能否正确恢复。","让下一项合法作业取得刚才的资源，确认有用的算力确实回来了。两种失败时机要分开测。"],
+ detail:"挑三个真实用例，怎么把它们变成验收思路？",
+ heads:["本人执行","原用例预期","迁移到算力平台的练习"],
+ rows:[["第 23 条","空文件提示无有效数据，保持待导入。","非法任务不能消耗队列配额。"],["第 48 条","最终步骤完成后，批次状态为已完成并关闭执行界面。","作业结束要能取到有效输出，核对设备释放。"],["第 53 条","按迁移批次号查到符合条件的失败数据。","按作业编号查清失败阶段和恢复方式。"]],
+ caveat:"工程文档 的执行人和结果列可核对本人 56 条通过。工程文档 统计团队共 68 条通过。大批量演练与生产白名单另见全景 §8，不能把规模合并到这次功能验收里。",
+ prompt:"从你实际做过的验收里挑一条失败用例。通过标准是谁定的，你怎么判断？",
+ say:"在线迁移有现成的验收案例表。我执行过空文件导入，当时要同时确认提示无有效数据和批次保持待导入。只看页面提示会漏掉后台状态错误。要验收算力平台，我还会专门测作业失败后配额能否释放。",
+ follow:"你是迁移系统的架构设计者吗？",answer:"我参与功能验收和切换相关工作。我会区分自己执行的用例、团队整体结果，以及从方案中理解到的迁移机制。",
+ checks:["给出自己执行的具体输入","说出界面和状态两个判断点","分清个人与团队范围","给出失败后重试或回收验证"],
+ refs:"af",evidence:"直接核对对应工程评估文档主表和 1718《在线迁移系统验收测试报告》。用例序号取自主表。算力平台的设计题为复盘练习。"
+},
+{
+ short:"双卡证据",title:"解码停顿缩短，能说带宽变大了吗？",type:"个人项目",
+ view:"同机双卡 · 普通解码",steps:["改之前","改之后","看代价"],
+ notes:[
+ "一张卡处理输入，另一张卡继续生成。旧实现中，生成线程还要调用前一张卡，可能被那里的长操作挡住。图为依赖示意，不按时间比例。",
+ "把打包和传输交给处理输入的一侧。生成线程只查本卡的完成信号，数据就绪后才解包，交接不再强迫它同步等待另一张卡。",
+ "保持 64 条请求在途时，对单卡默认调度，双卡总吞吐为 1.52 倍，平均到每卡为 0.76 倍。此处比较硬件投入，和前两步的双卡改前改后是两组对照。"],
+ ask:"如果评审方只让你用一组数字证明修复，你会选哪组？",
+ options:["对比双卡与单卡总吞吐，宣布硬件带宽提高。","固定双卡和负载，对比解码轮间最长停顿，并核对输出。","用跨机网络历史数据证明双卡交接更快。"],correct:1,
+ reasons:["卡数和调度方式同时改变，解释不了是哪次代码修改起作用。","这个指标对应你要消除的等待。再对照一轮本身的耗时和输出一致性，能排除一部分其他解释。","跨机传输有另一组设备和数据路径，不能代替同机实验。"],
+ past:["把上次面试卡住的验证问题答完整","在 nano-vLLM 项目中，两张卡分别处理输入和生成，交接的是前面文本已经算出的中间结果。修复的目标是减少等待，尤其是被另一张卡拖住的长间隔。","修复前后保留相同硬件和负载，检查交接间隔、解码轮间最大停顿与输出。多个改动一起落地，整组对照只证明组合效果。"],
+ future:["显存、机内交接、跨机网络分开验","若声称减少显存读写，要核对同任务实际读写字节和有效输出。若声称提高传输效率，要固定数据量和路径，分开量等待与复制。","采购评审再看每单位成本的有效产能。总吞吐增加但每卡产出下降时，只有响应要求的改善值得额外投入，才有理由选双卡方案。"],
+ detail:"把两个对照分开，再回答评审方的验证问题",
+ heads:["同机两卡 · 并发 64","修复前","修复后"],
+ rows:[["最长轮间停顿，毫秒","891 / 959 / 1,035","25 / 25 / 25"],["单轮执行耗时的第 99 百分位，毫秒","23.5","23.2"],["起步时等完首批输入","三次都出现","三次均未出现"]],
+ caveat:"同一主机的两张 RTX PRO 6000，普通解码，三组相同随机种子。修复前 ed1f665，修复后 ae3c96e。来源为双卡结果 §5。最长轮间停顿和请求端首字时间、逐字间隔不同。总吞吐与每卡吞吐来自同报告 §2 的另一组对照。这里引用已有实验，没重新跑。",
+ prompt:"上次你说优化了带宽。我追问一句，你具体改了什么，怎么验证？",
+ say:"我改的是交接方式。以前生成线程也会去操作处理输入的那张卡，可能被卡住。后来把打包和传输交回输入侧。固定双卡和负载后，最长轮间停顿明显缩短，单轮本身耗时接近，输出也做了核对。这支持等待减少，硬件峰值带宽没有由这个实验测出来。",
+ follow:"既然双卡快，建设时就应该多上卡吗？",answer:"先问有没有严格的连续输出要求。按每张卡算，这组实验的吞吐反而下降。应在相同延迟约束下比较能持续服务的请求数、设备成本和耗电。",
+ checks:["说清哪个线程在等谁","固定硬件与工作负载","用轮间停顿对照单轮耗时","分开总产能和单卡产出"],
+ refs:"hgp",evidence:"本人面试 Q7、Q8。双卡结果见 §1、§2 和 §5，原始作业 1733571、1734168。分镜页作机制提示，数据口径以结果文档为准。"
+},
+{
+ short:"智算验收",title:"两台新服务器到了，什么情况下你会签收？",type:"假设场景",
+ view:"双节点推理服务",steps:["先定需求","确认路径","整体验收"],
+ notes:[
+ "假设服务面向内部问答，有持续输出要求。先给出请求到达方式、输入与输出长度分布、并发、错误和延迟预算。若服务单机足够，要能解释为何还选跨机。",
+ "两端落到不同物理主机。分步确认主机内存传输、显存缓冲传输、真实进程选用的通道。图展示应核实的路径，不声称已测通。",
+ "联合重放请求、模型加载和监控。主动加入一个受控的退化场景，再恢复路径。达标要看响应、内容正确性、资源释放和回退能力。"],
+ ask:"供应商展示了高速网卡和单次带宽成绩，业务却间歇性卡住。你会签哪一项？",
+ options:["只记录已复现的部件结果，保留整体验收，分段复测。","机器型号符合清单就签服务验收。","直接把原因定为交换机拥塞并要求扩容。"],correct:0,
+ reasons:["先在同负载、同路径和同时间窗口定位差异。保留通过的部件项，未满足的业务项列明复测条件。","到货核对、设备测试和业务验收回答不同问题。","尾部变慢也可能发生在排队、模型加载或线程同步。指认设备需要该时段的端口和队列证据。"],
+ past:["你已有的经验怎么组合","银行经历可以证明你做过多团队网络交付、故障定界、演练和验收。双卡项目可以证明你知道一次等待为什么拖慢服务，以及如何设计改前改后的对照。","把二者连起来的能力，是沿着一笔请求找责任边界，再让部件测试和业务测试互相印证。银行项目与学校实验要分开陈述。"],
+ future:["今天负责建设，我会先写一张验收表","平台方给任务和性能目标，机房方确认机柜供电、散热和冗余，网络方交付端口及链路清单，存储方给模型冷加载测试。再拉供应商一起跑代表性作业。","缺少约定阈值就先补齐验收条款。未过项写清基准、实测差异、负责人、复测条件与回退选择，达标后再放量。"],
+ detail:"现场白板题 · 从采购评审到交付签字",
+ heads:["评审环节","具体怎么查","留下什么证据"],
+ rows:[["需求与选型","问是交互推理还是训练。前者重等待和连续输出，后者重每一步耗时及多机扩展。","代表负载、允许失败和延迟目标，单机基线、扩容理由。"],["机房与上架","核对整柜预算、散热、冗余供电下可用功率、布线和端口对应。","设备清单、机柜图和批准负载下的运行记录。"],["资源与隔离","核对设备与网卡位置，跑一个合法任务和一个越权任务，检查失败后配额。","调度落点、拒绝原因、设备回收及租户隔离结果。"],["存储与网络","区分管理、数据读写、卡间通信。先分开测，再同时加载模型和跑业务。","记录冷启动、读取速度、实际收发通道及重复测量分布。"],["作业与恢复","固定输入、模型、并发。对照正常、退化、恢复三段，比较正确性及最慢一批请求。","确认首字等待、输出间隔、合格吞吐和故障后的剩余容量。"]],
+ caveat:"Remote Direct Memory Access（RDMA）让网卡直接访问已登记的内存，减少处理器搬运。用显存做缓冲区还需单独验证。NVIDIA Collective Communications Library（NCCL）是为多张计算卡选择通信通道的库。看到它识别网卡只能证明发现了设备，实际路径要看对应作业的通道日志。集合通信测试的折算带宽不能直接当作某个端口的实测值。",
+ prompt:"给你一个内部推理服务，从需求评审到上线，你会怎么建、怎么验、什么情况不同意放量？",
+ say:"我先把业务负载和验收指标定下来，看单机是否已经达标。需要跨机时，先核机柜和设备落点，再把计算通信、存储和管理流量分别测清。最后用同一批请求做正常、退化、恢复对照。只要隔离失效、结果不正确或剩余容量不达标，我就暂停放量，保留旧服务，明确复测条件。",
+ follow:"这套验收你已经在生产做过了吗？",answer:"我在银行做过网络侧交付、高可用和功能验收。在学校做过同机双卡实验。这里给的是新中心建设方案。既往跨机探测和新环境的整体验收分开记录。",
+ checks:["先定负载和业务门槛","覆盖机房、计算、网络、存储","分清发现设备和真正使用","列出暂缓、回退和复测条件"],
+ refs:"gijhlmn",evidence:"这是一道推演题。早期设计文档记录过跨机探测。另一份双节点验收方案拟重放不同大小的数据，状态为🔬 待实测。两者都不能替新机房签字。网络分类参考 NVIDIA 的一种设计，逻辑分流不强制要求每类独占物理设备。"
+}];
+
+const mint="#64e0c6", blue="#86bbff", amber="#f1c37b", red="#ff958c", pale="#e4edf7", gray="#8298ae", dim="#52687d";
+const palette=[mint,blue,amber,red,gray,dim];
+const defs='<defs><pattern width="42" height="24" patternUnits="userSpaceOnUse" id="grid"><path d="M0 12L21 0L42 12L21 24Z" fill="none" stroke="#94a3b8" stroke-opacity=".09"/></pattern>'+palette.map((c,i)=>'<marker id="m'+i+'" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto" markerUnits="userSpaceOnUse"><path d="M0 0L7 3L0 6Z" fill="'+c+'"/></marker>').join("")+'</defs>';
+function label(x,y,word,color=pale,size=18,weight=530,anchor="middle"){
+ return '<text x="'+x+'" y="'+y+'" style="fill:'+color+';text-anchor:'+anchor+';font-size:'+size+'px;font-weight:'+weight+'">'+word+'</text>';
+}
+function path(d,c,width=2,dash="",fill="none"){
+ return '<path d="'+d+'" fill="'+fill+'" stroke="'+c+'" stroke-width="'+width+'" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="'+dash+'"/>';
+}
+function link(d,c=blue,style="flow"){
+ const dash=style==="dashed"?"7 7":"";
+ return '<path d="'+d+'" fill="none" stroke="'+c+'" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#m'+palette.indexOf(c)+')" stroke-dasharray="'+dash+'"/>'+(style==="flow"?'<path d="'+d+'" fill="none" stroke="#eafaff" stroke-width="2.7" stroke-linecap="round" class="glint" opacity=".62"/>':"");
+}
+function box(x,y,w,h,c,fill="#101e2c",r=10){
+ return '<rect x="'+x+'" y="'+y+'" width="'+w+'" height="'+h+'" rx="'+r+'" stroke="'+c+'" fill="'+fill+'" stroke-width="1.4"/>';
+}
+function dot(x,y,c,r=4){return '<circle cx="'+x+'" cy="'+y+'" fill="'+c+'" r="'+r+'"/>'}
+function stop(x,y){
+ return dot(x,y,"#44262c",15)+path("M"+(x-6)+" "+(y-6)+"l12 12m-12 0l12 -12",red,3);
+}
+function node(x,y,w,title,sub,c=blue){
+ const a=x-w/2, b=y-30;
+ const cap='M'+a+' '+(b+6)+'l13 -11h'+(w-6)+'l-13 11Z';
+ const side='M'+(a+w-6)+' '+(b+6)+'l13 -11v51l-13 11Z';
+ return path(cap,c+"a0",1,"",c+"25")+path(side,c+"88",1,"",c+"16")+box(a,b+6,w-6,51,c+"cb","#102232",6)+box(a,b+6,w-6,51,"transparent",c+"0c",6)+dot(a+10,y-13,c,2.7)+label(x-2,y-2,title,c,20,620)+label(x-2,y+18,sub,"#c0d0df",15,450);
+}
+function zone(x,y,w,h,title,c){
+ return box(x,y,w,h,c+"60",c+"07",13)+label(x+15,y+26,title,c,16,600,"start");
+}
+function rack(x,y,c){
+ let s=path("M"+x+" "+y+"l18 -13h50l-18 13Z",c,1,"",c+"25")+path("M"+(x+50)+" "+y+"l18 -13v76l-18 13Z",c,1,"",c+"18")+box(x,y,50,76,c,"#112131",3);
+ for(let j=0;j<5;j++)s+=box(x+5,y+j*13+6,40,10,c+"60",c+"12",1)+dot(x+12,y+j*13+11,c,1.9)+path('M'+(x+22)+' '+(y+j*13+11)+'h16',c+"90",1.6);
+ return s;
+}
+function service(i){
+ if(i===0)return zone(25,28,182,282,"成员行 · 示例",blue)+node(116,115,130,"甲行","使用服务")+node(116,232,130,"乙行","使用服务")+link("M188 113H251V156H310")+link("M188 230H251V190H310")+node(395,173,157,"报送应用","统一提供",mint)+link("M481 173H525",mint)+node(598,173,135,"云资源","按系统申请",amber)+label(449,73,"业务使用方 ≠ 云账号",pale,22,600)+label(446,266,"另查机构权限与数据范围",amber,18);
+ if(i===1)return zone(172,35,481,262,"企业项目   /   资源归属",mint)+node(93,164,128,"业务系统","资源清单")+link("M162 162H215")+node(292,164,135,"环境","区分生产与测试",mint)+link("M365 154H422V107H465",mint)+link("M365 174H422V230H465",mint)+node(548,108,148,"主机池","应用跑在哪",blue)+node(548,231,148,"网络分区","允许访问谁",amber)+label(353,327,"看清单，不能由机构数量反推资源数量",gray,17);
+ return zone(20,27,652,135,"应用负责人",blue)+zone(20,181,652,134,"云网络岗",mint)+node(124,103,147,"发版申请","授权与版本")+link("M206 103H270")+node(350,103,139,"应用平台","发布与记录")+link("M427 103H490")+node(569,103,136,"生产虚机","开发只读")+node(124,257,147,"变更申请","谁访谁",mint)+link("M206 257H270",mint)+node(350,257,139,"云网络","核准范围",mint)+link("M427 257H490",mint)+node(569,257,136,"业务入口","复验留痕",mint);
+}
+function exnet(i){
+ const fail=i===1,c=fail?red:mint;
+ let s=zone(24,24,649,272,"调用关系示意   /   不复原生产地址",gray);
+ s+=node(113,160,134,"调用端",i===0?"原网段引用":fail?"旧引用":"新引用",fail?amber:blue);
+ s+=node(344,160,151,"外联入口",i===0?"原地址":"新地址",c);
+ s+=node(575,160,140,"外部依赖","对端许可",fail?gray:blue);
+ s+=link("M114 122V94H319V121",fail?red:blue,fail?"dashed":"flow")+link("M367 122V94H575V121",fail?dim:blue,fail?"dashed":"flow");
+ s+=label(227,70,fail?"旧引用失配":"访问入口",fail?red:blue,17)+label(470,80,"下游调用",fail?gray:blue,17);
+ if(fail)s+=stop(235,94);
+ s+=link("M575 201V230H367V201",fail?dim:mint,fail?"dashed":"flow")+link("M319 201V230H114V201",fail?dim:mint,fail?"dashed":"flow");
+ s+=label(235,258,fail?"没有完整响应":"入口返回",fail?gray:mint,17)+label(468,258,"下游响应",fail?gray:mint,17);
+ return s+label(350,326,["把请求和回程画在一起","教学假设 · 先找收发不一致的边界","重新验证两个方向及拒绝用例"][i],fail?red:mint,18);
+}
+function dns(i){
+ if(i===2)return zone(19,24,656,137,"新建连接",mint)+zone(19,184,656,137,"已建立的连接",amber)+node(113,101,132,"新请求","重新解析",mint)+link("M186 101H278",mint)+node(350,101,131,"新地址","刷新完成",mint)+link("M422 101H508",mint)+node(582,101,134,"新服务","检查就绪",mint)+node(113,257,132,"旧请求","沿用连接",amber)+link("M186 257H508",amber)+label(346,239,"可能不再查询域名",amber,18)+node(582,257,134,"旧服务","仍有流量",amber);
+ let ok=i===1;
+ return node(117,166,157,"云桌面","等待地址",blue)+node(349,166,155,"行内解析",ok?"直接登记":"返回委派",ok?mint:amber)+node(580,166,143,"管理平台",ok?"检查响应":"尚未连接",ok?mint:gray)+link("M119 129V78H349V129",blue)+label(235,64,"查询服务名",blue,18)+link("M349 203V252H119V203",ok?mint:amber)+label(234,280,ok?"给出最终地址":"只有下一站线索",ok?mint:amber,18)+link("M78 127V40H580V124",ok?mint:dim,ok?"flow":"dashed")+(ok?"":stop(458,40))+label(505,79,ok?"客户端建连":"缺地址",ok?mint:red,17)+label(351,321,ok?"接着核对实际访问是否成功":"收到解析回复  ≠  得到目标地址",pale,19,600);
+}
+function outage(i){
+ const off=i===1;
+ let s=node(106,87,147,"来源甲","基线 · 可达",mint)+node(106,248,147,"来源乙","基线 · 不通",amber);
+ s+=zone(229,27,241,278,"防火墙引流服务",gray)+node(348,111,143,"节点甲",off?"下电告警":"正常",off?red:mint)+node(348,226,143,"节点乙","正常",mint);
+ s+=node(587,168,146,"税务入口","同一目标",blue);
+ s+=link("M186 86H208V"+(off?209:104)+"H266",mint)+link(off?"M428 210H488V153H505":"M428 104H488V153H505",mint);
+ s+=link("M186 247H266",amber,"dashed")+link("M430 245H490V192H511",dim,"dashed")+stop(489,244);
+ if(off)s+=stop(417,87);
+ return s+label(109,147,"甲 · 保持可达",mint,18)+label(108,309,"乙 · 仍不通",amber,18)+label(578,80,["两条基线","出现告警","告警消除"][i],off?red:mint,19,620)+label(355,332,"只跟踪探测结果，不推断实际分流位置",gray,16);
+}
+function regions(i){
+ const down=i>0,ready=i===2,a=down?dim:blue,b=ready?mint:amber;
+ let s=zone(24,22,302,275,"机房甲  /  生产区域甲",a)+zone(366,22,302,275,"机房乙  /  生产区域乙",mint);
+ s+=rack(54,101,a)+rack(399,101,mint)+node(218,121,143,"应用甲",down?"不可用":"运行中",a)+node(564,121,143,"应用乙","运行中",mint);
+ s+=node(180,241,176,"下游服务甲",down?"不可达":"服务可用",a)+node(522,241,176,"下游服务乙",ready?"独立可用":"本地未就绪",ready?mint:dim);
+ if(!down)s+=link("M218 159V181H180V202",blue);
+ if(!ready)s+=link("M566 160V183H348V241H279",down?red:amber,"dashed")+label(348,157,"跨站调用",down?red:amber,17);
+ else s+=link("M566 160V181H522V202",mint);
+ if(down)s+=stop(262,65);
+ if(i===1)s+=stop(347,218);
+ return s+label(346,328,["有两份应用，仍共用一处依赖","乙的进程还活着，业务却走不完","依赖闭合后，再压测单站承载能力"][i],i===1?red:b,19,600);
+}
+
+function capacity(i,v){
+ const per=i===2?v:5,reuse=[1,v,5][i],rate=7500*per,newCon=rate/reuse;
+ const fmt=n=>n.toLocaleString("en-US",{maximumFractionDigits:1});
+ let s=zone(21,20,648,287,"稳态试算   /   只看入口的一侧",gray);
+ const bands=[[7500,"交易 / 秒",blue],[rate,"请求 / 秒",amber],[newCon,"新建连接 / 秒",mint]];
+ bands.forEach(([val,name,c],j)=>{
+  const x=138+206*j;
+  s+=label(x,105,fmt(val),c,29,680)+label(x,135,name,pale,18);
+  s+=box(x-80,164,160,17,"#213949","#1c3243",4)+box(x-80,164,160*val/rate,17,c,c,3);
+ });
+ s+=label(240,90,"× "+per,gray,17)+label(446,90,"÷ "+reuse,gray,17);
+ return s+label(345,230,"每笔 "+per+" 个请求　·　每条连接平均 "+reuse+" 个请求",pale,20,580)+label(344,269,i===0?"原表系数 5 的一种解释，未获真实调用记录验证":"只改变一个条件，其他量保持不变",i===0?amber:mint,17)+label(346,329,"条形按各自事件数 / 秒绘制，三类事件不可混加",gray,16);
+}
+function migration(i){
+ const color=i===0?blue:i===1?amber:mint;
+ let s=zone(18,21,653,280,"名单导入   /   先查界面，再查批次",gray);
+ s+=node(119,155,145,"创建批次","待导入",blue)+link("M199 154H267",blue)+node(350,155,148,i>0?"空文件":"选择文件",i>0?"无有效数据":"等待输入",color);
+ s+=link("M431 139H465V101H506",i?amber:dim,i?"flow":"dashed")+node(580,101,135,"界面提示",i?"输入无效":"未提交",i?amber:dim);
+ s+=link("M431 172H465V229H506",i===2?mint:dim,i===2?"flow":"dashed")+node(580,229,135,"批次状态",i===2?"仍待导入":"待核实",i===2?mint:dim);
+ if(i===2)s+=link("M503 240H119V193",mint)+label(307,268,"保留可继续处理的状态",mint,18);
+ else s+=label(291,241,i?"已有提示，状态未知":"成功路径之外还要测错误输入",color,17);
+ return s+label(346,330,["提交前状态是对照基线","不能只凭界面签字","提示和状态都要符合预期"][i],color,18,600);
+}
+function gpu(i){
+ if(i===2){
+  let s=zone(23,22,645,286,"对照单卡默认调度   /   稳态吞吐",gray);
+  [["单卡基线",1,blue],["双卡总量",1.52,mint],["双卡每卡",.76,amber]].forEach(([title,v,c],j)=>{
+   const y=99+j*66;
+   s+=label(98,y+6,title,pale,18)+box(181,y-12,v*238,24,c,c+"70",5)+label(199+v*238,y+7,v.toFixed(2)+"×",c,22,650,"start");
+  });
+  return s+path("M419 78V258",pale+"80",1.6,"4 6")+label(346,286,"相同并发，硬件投入不同",gray,17)+label(346,332,"每卡产出 = 双卡总产出 ÷ 2",amber,19);
+ }
+ let s=zone(22,25,650,116,"输入卡   /   先处理提示词",blue)+zone(22,193,650,118,"生成卡   /   连续向用户输出",mint);
+ s+=box(56,78,210,37,blue,blue+"25")+label(161,103,"输入计算",blue,19);
+ s+=box(56,250,94,34,mint,mint+"20")+label(103,273,"生成",mint,18);
+ if(i===0){
+  s+=link("M208 247V175H244V121",red,"dashed")+label(349,166,"跨卡调用被阻塞",red,18)+stop(227,175);
+  s+=box(168,250,294,34,red,red+"16")+label(315,273,"等待另一张卡",red,18)+box(486,250,150,34,mint,mint+"20")+label(561,273,"恢复生成",mint,18);
+ }else{
+  s+=link("M276 96H310",blue)+box(321,78,169,37,blue,blue+"25")+label(405,103,"打包并发起传输",blue,17)+link("M507 98H571V242",blue)+label(430,173,"就绪信号",blue,18);
+  for(let j=0;j<3;j++)s+=box(166+j*104,250,90,34,mint,mint+"20")+label(211+j*104,273,"生成",mint,18);
+  s+=box(497,250,140,34,blue,blue+"20")+label(567,273,"接收并解包",blue,17);
+ }
+ return s+label(346,336,"同机两卡 · 横向表示先后关系，非实测时间轴",gray,16);
+}
+function cluster(i){
+ let s=zone(22,18,650,296,"设计推演  /  双节点服务",gray);
+ s+=node(139,102,163,"业务入口","用户响应",blue)+node(549,102,162,"模型存储","首次加载",amber);
+ s+=rack(92,208,blue)+rack(536,208,mint);
+ s+=label(124,303,"主机甲",blue,17)+label(567,303,"主机乙",mint,17);
+ s+=link("M139 139V165H119V189",blue)+link("M549 139V166H570V189",amber)+link("M467 101H387V165H170V192",amber,"dashed");
+ s+=label(340,87,i===0?"先定负载":"观测业务",pale,18);
+ const c=[dim,mint,amber][i];
+ s+=link("M175 213H518",c,i===0?"dashed":"flow")+link("M518 246H175",c,i===0?"dashed":"flow")+label(345,199,["是否需要跨机？","卡间通信","同时施加业务和存储负载"][i],c,18);
+ s+=path("M174 282H514",gray,2,"5 6")+label(345,266,"管理与监控",gray,16);
+ return s+label(345,337,["先做单机基线，再决定是否跨机","先分项，再看实际作业路径","重放同一负载 · 正常 → 退化 → 恢复"][i],i===0?amber:mint,18,550);
+}
+const draw=[service,exnet,dns,outage,regions,capacity,migration,gpu,cluster];
+const letters="ABC";
+const state=lessons.map(()=>({phase:0,pick:-1,passed:false,notes:"",self:[false,false,false,false],values:[1,5,3]}));
+let pos=0, oral=false, elapsed=0, timer=null, started=0;
+const number=n=>String(n).padStart(2,"0");
+const paragraphs=parts=>parts.map(v=>"<p>"+v+"</p>").join("");
+function anchor(k,txt){
+ const [title,url]=sources[k];
+ const ext=url.startsWith("http");
+ return '<a href="'+url+'"'+(ext?' target="_blank" rel="noopener noreferrer"':'')+'>'+(txt||title)+'</a>';
+}
+function table(headers,rows){
+ const top=headers.map(s=>"<th>"+s+"</th>").join("");
+ const cells=rows.map(r=>"<tr>"+r.map(v=>"<td>"+v+"</td>").join("")+"</tr>").join("");
+ return "<table><thead><tr>"+top+"</tr></thead><tbody>"+cells+"</tbody></table>";
+}
+function progress(){
+ const done=state.filter(s=>s.passed).length;
+ $("done").textContent=done;
+ $("fill").style.width=100*done/lessons.length+"%";
+ [...$("nav").children].forEach((el,i)=>{
+  el.classList.toggle("pass",state[i].passed);
+  if(pos===i)el.setAttribute("aria-current","step");
+  else el.removeAttribute("aria-current");
+ });
+}
+function scene(){
+ const d=lessons[pos],s=state[pos],i=s.phase;
+ $("sceneSteps").innerHTML=d.steps.map((name,j)=>'<button data-step="'+j+'" aria-pressed="'+(i===j)+'">'+name+'</button>').join("");
+ $("sceneName").textContent=d.view;
+ $("phase").textContent=number(i+1)+" / 03";
+ $("caption").textContent=d.notes[i];
+ $("slider").hidden=pos!==5||i===0;
+ if(pos===5){
+  $("dialText").textContent=i===1?"每条连接平均承载的请求数":"每笔交易发出的请求数";
+  $("dial").max=i===1?25:10;
+  $("dial").value=s.values[i];
+ }
+ paint();
+}
+function paint(){
+ const s=state[pos],i=s.phase;
+ const v=s.values[i];
+ $("value").textContent=v+" 个";
+ $("picture").innerHTML='<svg xmlns="http://www.w3.org/2000/svg" role="img" aria-label="'+lessons[pos].view+' · '+lessons[pos].steps[i]+'" viewBox="0 0 692 352">'+defs+'<rect width="692" height="352" fill="url(#grid)"/>'+draw[pos](i,v)+'</svg>';
+}
+function answer(){
+ const d=lessons[pos],s=state[pos],chosen=s.pick,ok=chosen===d.correct;
+ $("options").innerHTML=d.options.map((o,j)=>'<button aria-pressed="'+(chosen===j)+'" class="opt '+(chosen===j&&!ok?"miss":"")+'" data-choice="'+j+'"><b>'+letters[j]+'</b><span>'+o+'</span></button>').join("");
+ if(chosen<0){
+  $("comment").innerHTML='<div class="hint">选一个答案，再切换图上的条件。每个选项都有解释。</div>';
+  return;
+ }
+ if(ok)s.passed=true;
+ $("comment").innerHTML='<div class="feedback '+(ok?"":"miss")+'"><b>'+(ok?"判断成立":"还差一步")+'</b><p>'+d.reasons[chosen]+'</p></div>';
+ progress();
+}
+function talk(d){
+ return '<blockquote>'+d.say+'</blockquote><div><h3>'+d.follow+'</h3><p style="margin-top:8px">'+d.answer+'</p></div>';
+}
+function initOral(){
+ stopTime();
+ $("draft").value=state[pos].notes;
+ $("mockResult").hidden=true;
+ $("reveal").textContent="看追问和自查点";
+ $("marks").innerHTML=lessons[pos].checks.map((v,j)=>'<label><input type="checkbox" data-check="'+j+'" '+(state[pos].self[j]?"checked":"")+'>'+v+'</label>').join("");
+ $("sample").innerHTML=talk(lessons[pos]);
+ $("rubric").innerHTML='<div class="eyebrow">换一个条件再说一次</div><p>'+lessons[pos].future[2]+'</p>';
+}
+function render(){
+ const d=lessons[pos];
+ progress();
+ $("learn").hidden=oral;
+ $("mock").hidden=!oral;
+ $("guide").setAttribute("aria-pressed",String(!oral));
+ $("practice").setAttribute("aria-pressed",String(oral));
+ $("prev").disabled=$("back").disabled=pos===0;
+ $("advance").textContent=$("next").textContent=pos===lessons.length-1?"回到首题 ↻":"下一题 →";
+ $("status").innerHTML='<span class="tag '+(pos>6?"plan":"")+'">'+d.type+'</span> 第 '+number(pos+1)+' 题　/　'+d.short;
+ $("heading").textContent=oral?"口述复盘":d.title;
+ $("prompt").textContent=d.prompt;
+ $("qno").textContent=number(pos+1)+" / 09";
+ $("question").textContent=d.ask;
+ $("pastTitle").textContent=d.past[0];
+ $("futureTitle").textContent=d.future[0];
+ $("past").innerHTML=paragraphs(d.past.slice(1));
+ $("future").innerHTML=paragraphs(d.future.slice(1));
+ $("deepTitle").textContent=d.detail;
+ $("more").innerHTML=table(d.heads||["环节","要做什么","怎样判断"],d.rows)+'<p>'+d.caveat+'</p>';
+ $("talk").innerHTML=talk(d);
+ $("refs").innerHTML='<p>'+d.evidence+'</p>'+[...new Map([...d.refs].map(k=>[sources[k][1],anchor(k)])).values()].join("")+'<p class="dim">所有图解与交互推演均可离线使用；上方链接已关联至博客专栏文章、交互图解与公开技术标准。</p>';
+ $("sizing").hidden=pos!==8;
+ if(pos===8)sizeDemo();
+ $("network").hidden=pos!==1;
+ if(pos===1)routeDemo();
+ ["reply","source","deep","index","network"].forEach(k=>$(k).open=false);
+ initOral();
+ if(!oral){scene();answer()}
+}
+
+function sizeDemo(){
+ const demand=Number($("demand").value),down=$("loss").getAttribute("aria-pressed")==="true";
+ const more=$("rebalance").getAttribute("aria-pressed")==="true";
+ const count=more?3:2,units=more?3:4;
+ const left=(count-Number(down))*units,cap=6*left;
+ const need=Math.ceil(demand/6),delta=cap-demand;
+ const color=delta<0?red:delta===0?amber:mint;
+ $("rate").textContent=demand+" 个请求 / 秒";
+ $("loss").textContent=down?"恢复甲柜":"模拟甲柜离线";
+ $("rebalance").textContent=more?"改回 2 柜各 4 台":"改成 3 柜各 3 台";
+ let output="";
+ for(let j=0;j<count;j++){
+  const x=24+j*140+(3-count)*70,failed=j===0&&down,c=failed?red:mint;
+  output+=box(x,24,122,161,c+"99",c+"09",8)+label(x+61,50,["甲柜","乙柜","丙柜"][j],c,19);
+  for(let t=0;t<units;t++){
+   const y=63+(3-t)*28;
+   output+=box(x+12,y,98,22,c+"95",c+"1d",4)+dot(x+25,y+11,c,3)+label(x+64,y+16,failed?"离线":"6 / 秒",c,15);
+  }
+ }
+ output+=label(550,58,"剩余合格产能",gray,17)+label(549,109,cap+" / 秒",color,31,650)+label(550,149,delta>=0?"余量 "+delta+" / 秒":"缺口 "+(-delta)+" / 秒",color,19);
+ $("racks").innerHTML='<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 692 206" style="max-width:760px;margin:auto" role="img" aria-label="机柜和剩余产能示意">'+output+"</svg>";
+ let result="正常状态初算够用。现在撤下一柜，再看剩下的产能。";
+ if(delta<0)result="当前容量不达标。至少还缺 "+(need-left)+" 个可用副本。先保留原有服务，调整部署再测。";
+ else if(down&&delta===0)result="刚好压线，尚无余量。遇到长请求或流量波动就可能排队，先做故障态压测。";
+ else if(down)result="通过单柜故障下的容量初算。还要实测接管期间的响应时间、错误和恢复。";
+ $("verdict").innerHTML='<p><b>需要 '+need+' 个副本，现有 '+left+' 个可用。</b> '+result+'</p>';
+}
+$("demand").oninput=sizeDemo;
+for(const id of ["loss","rebalance"]){
+ $(id).onclick=()=>{
+  $(id).setAttribute("aria-pressed",String($(id).getAttribute("aria-pressed")!=="true"));
+  sizeDemo();
+ };
+}
+function routeDemo(){
+ const r=$("remote").getAttribute("aria-pressed")==="true",p=$("permit").getAttribute("aria-pressed")==="true";
+ const success=r&&p;
+ $("remote").textContent=r?"路由配套 ✓":"远端路由缺失 ×";
+ $("permit").textContent=p?"两侧策略齐全 ✓":"目的侧策略缺失 ×";
+ let diagram=zone(17,17,654,190,"教学推演 · 单向首包的逻辑检查",gray);
+ const names=[["源网络","宿主机发出"],["源侧策略","检查出口"],["路由衔接",r?"可到对端":"未匹配"],["目的策略",p?"允许进入":"未许可"]];
+ names.forEach(([title,sub],j)=>{
+   const x=110+j*157;
+   let c=mint;
+   if(j===2&&!r)c=red;
+   if(j===3)c=r?(p?mint:red):dim;
+   if(j>0)diagram+=link("M"+(x-88)+" 103h21",c===dim?dim:blue,"still");
+   diagram+=node(x,103,125,title,sub,c);
+ });
+ diagram+=label(346,182,!r?"先定位路由，再重测下一段":!p?"请求已到达目的边界，尚未通过检查":"首包具备通过条件，继续验证回程和业务响应",success?mint:amber,18);
+ $("hop").innerHTML='<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 692 224" style="max-width:850px;margin:auto" role="img" aria-label="跨区请求经过两侧策略与路由">'+defs.replaceAll('id="m','id="hm').replace('id="grid"','id="hgrid"')+diagram.replaceAll("url(#m","url(#hm")+"</svg>";
+ $("trace").textContent=!r?"模拟现象是发起侧有请求记录，目的侧没有。先对齐网关的转发表与远端网段。目的侧没有记录，不能单凭这一点判断它的策略是否配置正确。":!p?"模拟现象是请求到达目的边界，出现与测试时间匹配的拒绝记录。先回查通信申请是否批准了这条访问，再由对应责任人处理和复测。":"点上面任一条件，观察同样是访问超时，最先缺失的证据为什么不同。两个条件恢复后，还要看真实返回值。";
+}
+$("switches").onclick=e=>{
+ const btn=e.target.closest("button");
+ if(!btn)return;
+ btn.setAttribute("aria-pressed",String(btn.getAttribute("aria-pressed")!=="true"));
+ routeDemo();
+};
+$("zoom").onclick=()=>{
+ const on=$("picture").classList.toggle("big");
+ $("zoom").textContent=on?"还原全图":"放大图，左右滑动";
+ $("zoom").setAttribute("aria-pressed",String(on));
+};
+function go(j){
+ pos=j;
+ render();
+ if($("nav").getBoundingClientRect().top<0)$("nav").scrollIntoView({block:"start"});
+}
+function clockTick(){
+ const secs=Math.floor((elapsed+(timer!==null?Date.now()-started:0))/1000);
+ $("time").textContent=number(Math.floor(secs/60))+":"+number(secs%60);
+}
+function stopTime(){
+ clearInterval(timer);
+ timer=null;
+ elapsed=0;
+ $("clock").textContent="开始计时";
+ clockTick();
+}
+function toggleTime(){
+ if(timer===null){
+  started=Date.now();
+  timer=setInterval(clockTick,300);
+  $("clock").textContent="暂停";
+ }else{
+  elapsed+=Date.now()-started;
+  clearInterval(timer);
+  timer=null;
+  $("clock").textContent="继续";
+ }
+ clockTick();
+}
+function workIndex(){
+ const rows=[
+  [anchor("o","金融云分镜"),"先认图层，再沿一条请求找依赖。","第 1–5 题，练谁负责和哪里会断。"],
+  [anchor("q","模型结构剖面"),"看权重和历史信息分别占多少显存。","第 9 题，先问模型、上下文和并发。"],
+  [anchor("r","投机解码"),"对照相同输入和输出约束，改变并发。","第 8 题，避免把算法收益说成物理带宽增长。"],
+  [anchor("p","双卡分离"),"跟踪数据由谁打包、谁等谁。","第 8 题，分开改前改后与单卡双卡两组比较。"],
+  ["盘中看板","区分在线状态和离线快照。","演练报告也要分开预期、观测与推断。"],
+  [anchor("s","交互图解目录"),"第六个书签指向目录，还可看"+anchor("t","显存与集群图解")+"。","把服务目标、存储和通信串到第 9 题。"]];
+ $("works").innerHTML=table(["原作品","值得沿用的办法","在这里怎么练"],rows)+'<p>建议先体验外联换段、节点下电、容量评审三节，再切到「口述复盘」完整串联智算中心验收；银行实践、个人实验与假设推演彼此区分证据边界。</p>';
+}
+$("nav").innerHTML=lessons.map((d,j)=>'<button data-lesson="'+j+'"><b>'+number(j+1)+'</b>'+d.short+'</button>').join("");
+$("nav").onclick=e=>{const b=e.target.closest("[data-lesson]");if(b)go(Number(b.dataset.lesson))};
+$("sceneSteps").onclick=e=>{
+ const btn=e.target.closest("[data-step]");
+ if(!btn)return;
+ const j=Number(btn.dataset.step);
+ state[pos].phase=j;
+ scene();
+ $("sceneSteps").children[j].focus({preventScroll:true});
+};
+$("options").onclick=e=>{
+ const btn=e.target.closest("[data-choice]");
+ if(!btn)return;
+ const j=Number(btn.dataset.choice);
+ state[pos].pick=j;
+ answer();
+ $("options").children[j].focus({preventScroll:true});
+};
+$("dial").oninput=e=>{const s=state[pos];s.values[s.phase]=Number(e.target.value);paint()};
+$("next").onclick=$("advance").onclick=()=>go((pos+1)%lessons.length);
+$("prev").onclick=$("back").onclick=()=>go(Math.max(0,pos-1));
+$("guide").onclick=()=>{oral=false;render()};
+$("practice").onclick=()=>{oral=true;render()};
+$("draft").oninput=e=>state[pos].notes=e.target.value;
+$("marks").onchange=e=>state[pos].self[Number(e.target.dataset.check)]=e.target.checked;
+$("clock").onclick=toggleTime;
+$("reset").onclick=stopTime;
+$("reveal").onclick=()=>{
+ const hidden=$("mockResult").hidden;
+ if(hidden&&timer!==null)toggleTime();
+ $("mockResult").hidden=!hidden;
+ $("reveal").textContent=hidden?"收起参考":"看追问和自查点";
+};
+document.addEventListener("keydown",e=>{
+ if(e.altKey||e.metaKey||e.ctrlKey||e.shiftKey||/INPUT|TEXTAREA/.test(e.target.tagName))return;
+ if(e.key==="ArrowRight")$("next").click();
+ if(e.key==="ArrowLeft")$("prev").click();
+});
+workIndex();
+render();
+</script></body></html>
