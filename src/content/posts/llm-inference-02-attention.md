@@ -1,17 +1,17 @@
 ---
-title: 02 · 注意力计算：Online Softmax、FlashAttention 演进与 GQA 切分盲区
+title: 注意力计算，能不能边读边算？
 published: 2026-11-20
-description: 拆解 Online Softmax、FA1–FA4 演进、GQA 在 Decode 阶段的 SM 利用率盲区与 FlashInfer pack_gqa 提速机制。
+description: 读完整段上下文，显存里一定要留一张完整的注意力分数表吗？
 tags: [LLM 推理, FlashAttention, GQA]
 category: 大模型推理
 draft: false
 ---
 
-**前置概念**：`GQA`、`KV cache`、`memory-bound`、`compute-bound`、`online softmax`、`varlen attention`、`seqlenq_ngroups_swapped`
+把输入长度翻一倍，直接算出的注意力分数表就会变成原来的四倍。可模型最后要用的是加权后的结果。能不能读一块、算一块，再把这张表省下来？
 
-按“**基础注意力与 KV 演进 $\to$ FlashAttention 分块与 Online Softmax $\to$ 投机验证（$q\_len \gt 1$）下的 GQA 硬件盲区与破局**”的递进顺序，整理注意力计算的核心机制与我们在 M5/M6 实测中抓到的底层灵光。
+带着这个问题读 FlashAttention，先看分块时最容易算错的那一步。
 
----
+> 动手试试　[两张卡一起跑，为什么还有一张在等？](/demos/nanovllm-pd-disagg-3b1b.html)
 
 ## 一、从标准 Attention 到 FlashAttention 与 GQA 的演进逻辑
 
@@ -37,7 +37,7 @@ Decode / 投机 Verify 阶段的新矛盾 (Memory-bound):
 
 ---
 
-## 二、核心工程灵光：投机解码 Verify Attention 为何比普通 Decode 慢 74%？
+## 二、为什么一次验证会比只生成一步更慢？
 
 ### 1. 反直觉的实测现象（G4 SOL 微基准）
 在 `C=64`、上下文 `L=1300` 下，64 条序列的历史 KV Cache 总量为 `64 × 1300 × 144 KiB ≈ 11.4 GiB`。
@@ -69,7 +69,7 @@ const bool seqlenq_ngroups_swapped =
 
 ---
 
-## 三、深度阅读与手撕练习
+## 三、延伸阅读和练习
 
 1. **实测报告与复盘**：
    - M6 ② · SOL 微基准与 FlashInfer GQA 打包实测

@@ -1,14 +1,46 @@
 ---
-import ArchivePanel from "@components/ArchivePanel.svelte";
-import I18nKey from "@i18n/i18nKey";
-import { i18n } from "@i18n/translation";
 import MainGridLayout from "@layouts/MainGridLayout.astro";
-import { getSortedPostsList } from "../utils/content-utils";
-
-const sortedPostsList = await getSortedPostsList();
+import PostList from "@components/PostList.astro";
+import { getSortedPostsList } from "@utils/content-utils";
+import { getCategoryUrl } from "@utils/url-utils";
+const posts = await getSortedPostsList();
+const categories = [...new Set(posts.map(post=>post.data.category).filter(Boolean))];
 ---
-
-<MainGridLayout title={i18n(I18nKey.archive)}>
-    <ArchivePanel sortedPosts={sortedPostsList} client:only="svelte"></ArchivePanel>
+<MainGridLayout title="归档" description="按专栏、标签和时间查找木屋里的文章。">
+	<section class="list-page archive">
+		<header class="intro"><h1>文章归档</h1></header>
+		<nav class="categories" aria-label="按分类查找">
+			<a data-filter="" href="/archive/">全部</a>
+			{categories.map(category=><a data-filter={category} href={getCategoryUrl(category!)}>{category}</a>)}
+		</nav>
+		<div class="rowName"><h2 id="selection">按时间</h2><span id="count">{posts.length} 篇</span></div>
+		<PostList posts={posts} />
+		<p id="no-posts" hidden>这里还没有文章。<a href="/archive/">返回全部文章 →</a></p>
+	</section>
 </MainGridLayout>
-
+<script>
+	const params = new URLSearchParams(location.search);
+	const tags = params.getAll("tag");
+	const categories = params.getAll("category");
+	if(params.get("uncategorized")) categories.push("");
+	const category = categories.length ? categories.join("、") || "未分类" : "";
+	for (const link of document.querySelectorAll<HTMLAnchorElement>("[data-filter]")) {
+		if (!tags.length && link.dataset.filter === category) link.setAttribute("aria-current","page");
+	}
+	const rows = [...document.querySelectorAll<HTMLAnchorElement>(".post-list a")];
+	const shown = rows.filter(row => {
+		const rowTags = JSON.parse(row.dataset.tags!) as string[];
+		row.hidden = !!((tags.length && !tags.some(t=>rowTags.includes(t))) ||
+			(categories.length && !categories.includes(row.dataset.category!)));
+		return !row.hidden;
+	});
+	const series = ["云基础设施","大模型推理"].includes(category);
+	if(series) {
+		shown.sort((a,b)=>a.href.localeCompare(b.href));
+		document.querySelector(".post-list")!.append(...shown);
+	}
+	document.querySelector("#selection")!.textContent =
+		[category,...tags.map(tag => "#" + tag)].filter(Boolean).join(" · ") || "按时间";
+	document.querySelector("#count")!.textContent = shown.length + " 篇";
+	document.querySelector<HTMLElement>("#no-posts")!.hidden = !!shown.length;
+</script>

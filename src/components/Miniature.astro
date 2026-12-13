@@ -1,0 +1,70 @@
+---
+interface Props { kind: string }
+const { kind } = Astro.props;
+const pine = "#20776d", brass = "#c37b3b";
+const machines = kind === "rack" || kind === "cluster";
+---
+<svg viewBox="0 0 224 144" aria-hidden="true" class="miniature">
+	<ellipse cx="111" cy="117" rx="82" ry="12" fill="#385a52" opacity=".09" />
+	{machines && (kind==="rack" ? [40,108] : [17,82,147]).map((x,i) => (
+		<g transform={`translate(${x} ${kind==="rack" ? 19+i*11 : 21+Math.abs(i-1)*11}) scale(${kind==="rack"?1:.9})`}>
+			<path d="M0 9 21 0 69 6 49 17Z" fill="#f8f9ee" stroke="#9db4b4" />
+			<path d="M49 17 69 6V95L49 107Z" fill="#91aeb0"/>
+			<path d="M52 22 66 14V91L52 100Z" fill="#65888a"/>
+			<g transform="matrix(1 .15 0 1 0 9)">
+				<rect width="49" height="91" rx="2" fill="#c9d9d5" stroke="#91a5a7"/>
+				<rect x="3" y="4" width="43" height="82" rx="2" fill="#294855" />
+				{Array.from({length:8},(_,j) => <g transform={`translate(5 ${6+j*10})`}>
+					<rect width="39" height="8" rx="1" fill={j===0 ? pine : "#567484"} />
+					<path d="M2 4H26" stroke="#b4c7c6" stroke-dasharray="1 2" stroke-width="4"/>
+					<circle cx="34" cy="4" r="1.5" fill={j%3 ? "#92ecc3":"#ffd68d"} />
+				</g>)}
+			</g>
+		</g>
+	))}
+	{["chip","pair","memory","model"].includes(kind) && <>
+		{kind==="pair" && <path d="M38 71V44Q38 9 105 27T176 52V73" fill="none" stroke={brass} stroke-width="6"/>}
+		{(kind==="pair"?[10,113]:[42]).map((x,i) => (
+			<g transform={`translate(${x} ${kind==="pair"?37:17}) scale(${kind==="pair" ? .72 : 1})`}>
+				{Array.from({length:6},(_,j)=><path d={`M${12+j*10} ${65+j*5}l-7 4v7 M${128-j*10} ${65+j*5}l7 4v7`} fill="none" stroke={brass} stroke-width="3"/>)}
+				<path d="M0 53 69 19 140 53V66L69 103 0 66Z" fill={brass}/>
+				<path d="M0 53 69 19 140 53 69 90Z" fill="#f5c880"/>
+				{Array.from({length:kind==="memory"||kind==="model"?4:1},(_,j) => (
+					<g transform={`translate(0 ${-j*10})`}>
+						<path d="M23 47 70 25 117 47V56L70 81 23 56Z" fill={i?"#99542e":"#2b5c59"}/>
+						<path d="M23 47 70 23 117 47 70 72Z" fill={i?"#efad69":"#7bb2a6"} stroke="#326a66"/>
+						<path d="M43 47 70 33 97 47 70 61Z" fill={kind==="model"&&j%2?"#f3c784":"#e6f4d9"}/>
+					</g>
+				))}
+			</g>
+		))}
+	</>}
+	{["speed","trace","source"].includes(kind) && (
+		<g transform="matrix(1 .065 0 1 22 4)">
+			<path d="M73 90H103L108 114H129V120H52V114H68Z" fill="#779692"/>
+			<rect x="0" y="6" rx="7" width="178" height="98" fill="#34515a"/>
+			<rect x="6" y="12" rx="3" width="166" height="85" fill="#f9fcf4"/>
+			<path d="M6 18H172" stroke={pine} stroke-width="12"/>
+			<path d="M12 18H30" stroke="#f4ce8e" stroke-width="4" stroke-dasharray="4 3"/>
+			{kind==="speed" ? <>
+				<path d="M22 31V85H160" stroke="#668483" stroke-width="2" fill="none"/>
+				<path d="M23 84 72 36H155" stroke={brass} stroke-dasharray="4 3" fill="none" stroke-width="3"/>
+				<path d="M24 84Q60 57 90 54T155 43" stroke={pine} stroke-width="4" fill="none"/>
+				<circle cx="93" cy="54" r="5" fill={brass}/>
+			</> : Array.from({length:5},(_,j) => (
+				<g transform={`translate(${15+(kind==="trace" ? j*16 : (j%3)*9)} ${32+j*12})`}>
+					<rect width={kind==="trace"?32:22} height="7" fill={j%2?"#80aba1":pine} rx="2"/>
+					<rect x={kind==="trace"?43:28} width={kind==="trace"?21:32+j*9} height="7" fill={j%2?"#df9655":"#9ab1b8"} rx="2"/>
+				</g>
+			))}
+		</g>
+	)}
+	{kind==="draft" && <>
+		{[0,1,2,3].map((i)=><g transform={`translate(${16+i*48} ${28+i*6})`}>
+			<path d="M0 6 8 0 44 5 36 11Z" fill="#ffedcd"/>
+			<path d="M36 11 44 5V63L36 70Z" fill={i<2?pine:brass}/>
+			<path d="M0 6 36 11V70L0 65Z" fill={i<2?"#7cb7a3":"#f1c689"}/>
+			<path d={i<2?"M8 36 16 46 29 27":"M10 29 26 48M26 29 10 48"} stroke="#fffdf6" stroke-width="4" fill="none"/>
+		</g>)}
+	</>}
+</svg>

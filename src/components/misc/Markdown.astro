@@ -1,43 +1,67 @@
 ---
 import "@fontsource-variable/jetbrains-mono";
-import "@fontsource-variable/jetbrains-mono/wght-italic.css";
-
-interface Props {
-	class: string;
-}
-const className = Astro.props.class;
+import "../../styles/reading.css";
+interface Props { class: string }
 ---
-<div data-pagefind-body class={`prose dark:prose-invert prose-base !max-w-none custom-md ${className}`}>
-    <!--<div class="prose dark:prose-invert max-w-none custom-md">-->
-    <!--<div class="max-w-none custom-md">-->
-    <slot/>
-</div>
-
+<div data-pagefind-body class:list={["custom-md",Astro.props.class]}><slot /></div>
 <script>
-document.addEventListener("click", function (e: MouseEvent) {
-    const target = e.target as Element | null;
-    if (target && target.classList.contains("copy-btn")) {
-        const preEle = target.closest("pre");
-        const codeEle = preEle?.querySelector("code");
-        const code = Array.from(codeEle?.querySelectorAll(".code:not(summary *)") ?? [])
-            .map(el => el.textContent)
-            .map(t => t === "\n" ? "" : t)
-            .join("\n");
-        navigator.clipboard.writeText(code);
+	import PhotoSwipeLightbox from "photoswipe/lightbox";
+	import "photoswipe/style.css";
 
-        const timeoutId = target.getAttribute("data-timeout-id");
-        if (timeoutId) {
-            clearTimeout(parseInt(timeoutId));
-        }
+	for(const pre of document.querySelectorAll("pre")) {
+		const copy = pre.querySelector<HTMLButtonElement>(".copy-btn");
+		if (!copy) continue;
+		copy.setAttribute("aria-label","复制代码");
+		copy.onclick = async () => {
+			const lines = [...pre.querySelectorAll("code .code:not(summary *)")];
+			await navigator.clipboard.writeText(lines.map(el=>el.textContent==="\n"?"":el.textContent).join("\n"));
+			copy.classList.add("success");
+			setTimeout(()=>copy.classList.remove("success"),1200);
+		};
+	}
+	for (const el of document.querySelectorAll<HTMLElement>("spoiler")) {
+		el.tabIndex = 0;
+		el.setAttribute("role","button");
+		el.setAttribute("aria-expanded","false");
+		el.onclick = () => el.setAttribute("aria-expanded",String(el.getAttribute("aria-expanded")!=="true"));
+		el.onkeydown = event => {
+			if(event.key==="Enter" || event.key===" "){ event.preventDefault(); el.click(); }
+		};
+	}
+	const lightbox = new PhotoSwipeLightbox({
+		gallery:".custom-md img, #post-cover img", pswpModule:()=>import("photoswipe"),
+		wheelToZoom:true, imageClickAction:"close", tapAction:"close"
+	});
+	lightbox.addFilter("domItemData",(item,el)=>{
+		if(el instanceof HTMLImageElement) {
+			item.src=el.currentSrc || el.src;
+			item.w=el.naturalWidth;
+			item.h=el.naturalHeight;
+		}
+		return item;
+	});
+	lightbox.init();
 
-        target.classList.add("success");
-
-        // 设置新的timeout并保存ID到按钮的自定义属性中
-        const newTimeoutId = setTimeout(() => {
-            target.classList.remove("success");
-        }, 1000);
-
-        target.setAttribute("data-timeout-id", newTimeoutId.toString());
-    }
-});
+	let seq=0;
+	async function drawDiagrams(){
+		const diagrams=document.querySelectorAll<HTMLElement>("[data-mermaid]");
+		if (!diagrams.length) return;
+		const {default: mermaid}=await import("mermaid");
+		const dark = document.documentElement.classList.contains("dark");
+		mermaid.initialize({
+			startOnLoad:false,securityLevel:"strict",theme:dark?"dark":"base",
+			themeVariables:dark?{}:{
+				fontFamily:"system-ui, sans-serif",primaryColor:"#f8fbef",primaryTextColor:"#24453d",
+				primaryBorderColor:"#548e84",lineColor:"#498175",secondaryColor:"#f9e9cc",tertiaryColor:"#eeede1"
+			},
+			flowchart:{useMaxWidth:false,htmlLabels:true,wrappingWidth:310}
+		});
+		for (const diagram of diagrams) {
+			const {svg}=await mermaid.render("diagram-"+ ++seq,decodeURIComponent(diagram.dataset.mermaid!));
+			diagram.innerHTML=svg;
+			diagram.tabIndex=0;
+		}
+	}
+	drawDiagrams();
+	document.addEventListener("reading-mode",drawDiagrams);
 </script>

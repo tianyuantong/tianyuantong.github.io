@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>从单个 Token 到智算中心：HBM 原理与大模型推理全栈架构交互图解</title>
+  <title>显存装得下，为什么还会慢？ · 高带宽内存 HBM · 远垌的木屋</title>
   <style>
     :root {
       --bg: #0f172a;
@@ -228,69 +228,24 @@
     }
   </style>
 
-  <style id="blog-back-nav-style">
-    .blog-back-nav {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      padding: 8px 16px;
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-      font-size: 12px;
-      background: rgba(15, 23, 42, 0.92);
-      color: #cbd5e1;
-      border-bottom: 1px solid rgba(148, 163, 184, 0.18);
-      position: sticky;
-      top: 0;
-      z-index: 9999;
-      backdrop-filter: blur(8px);
-    }
-    .blog-back-nav a {
-      color: #e2e8f0;
-      text-decoration: none;
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-      padding: 4px 10px;
-      border-radius: 6px;
-      border: 1px solid rgba(148, 163, 184, 0.25);
-      transition: border-color 0.15s, color 0.15s;
-    }
-    .blog-back-nav a:hover {
-      border-color: #38bdf8;
-      color: #38bdf8;
-    }
-    .blog-back-nav .blog-home-link {
-      border: none;
-      color: #94a3b8;
-      padding: 4px 6px;
-    }
-  </style>
+<meta name="description" content="从一颗显存芯片出发，看看数据要搬多远。">
+<link rel="icon" href="/cabin.svg">
+<link rel="stylesheet" href="./cabin.css">
 </head>
-<body>
-<nav class="blog-back-nav" aria-label="返回博客">
-  <a href="/demos/"><span>←</span><span>返回交互图解目录</span></a>
-  <a class="blog-home-link" href="/">远垌的木屋</a>
-</nav>
+<body class="cabin-page">
+<nav class="cabin-nav" aria-label="站内导航"><a href="/"><img src="/cabin.svg" width="40" height="40" alt="">远垌的木屋</a><a href="/demos/">所有图解 →</a></nav>
 
 <div class="container">
-  <div class="tldr">
-    <strong>三句核心结论（先抓主干）</strong>
-    <ol>
-      <li><strong>为什么 HBM 是推理的命门</strong>：Decode 每蹦出 1 个 token 都必须把整座模型权重（如 Qwen3-8B 的 15.1 GB）+ KV Cache 从显存完整搬进计算核一次；<strong>HBM 把显存总线从平面的 512-bit 换成 3D 堆叠的 6144-bit“垂直电梯”</strong>，直接决定了单卡每秒能吐多少 token。</li>
-      <li><strong>为什么算法能“虚拟扩容” HBM</strong>：你在 <code>nano-vllm</code> 做的 <strong>DSpark 投机解码</strong>（读 1 次权重验 8 个位置、平均出 ~3 个 token），本质上就是<strong>在不换硬件的前提下把有效 HBM 带宽放大了 ~2.5 倍</strong>。</li>
-      <li><strong>智算中心为什么长这样</strong>：从芯片内 <code>SRAM (20 TB/s)</code> → 封装内 <code>HBM (3.35~8 TB/s)</code> → 机柜内 <code>Scale-Up NVLink (450 GB/s)</code> → 机房级 <code>Scale-Out RoCE 叶脊网 (12.5~50 GB/s)</code>，<strong>每一层并行技术（算子融合 → 单卡投机 → TP/EP/同机PD → 跨机PD/DP）都是为了不让数据掉进下一层更慢的管道里</strong>。</li>
-    </ol>
-  </div>
-
   <div class="header">
     <div>
-      <h1>从单个 Token 到智算中心：HBM × 并行架构 × 网络拓扑全栈交互看板</h1>
-      <p>结合 nano-vLLM 实测数据（Colab G4 单卡 & NTU 集群双卡/跨节点探针）与金融云 Spine-Leaf / RoCE 背景对照</p>
+      <div class="cabin-kicker" data-pagefind-body>高带宽内存 HBM</div>
+      <h1 data-pagefind-body data-pagefind-meta="title">显存装得下，为什么还会慢？</h1>
+      <p>从一颗显存芯片出发，看看数据要搬多远。</p>
     </div>
     <div class="tabs">
-      <button class="tab-btn active" onclick="switchTab(0)">1. 单 Token 七层闯关动画</button>
-      <button class="tab-btn" onclick="switchTab(1)">2. HBM vs GDDR7 物理对比与计算器</button>
-      <button class="tab-btn" onclick="switchTab(2)">3. 芯片到智算中心全景映射表</button>
+      <button class="tab-btn active" onclick="switchTab(0)">逐层看数据</button>
+      <button class="tab-btn" onclick="switchTab(1)">显存计算器</button>
+      <button class="tab-btn" onclick="switchTab(2)">全景对照</button>
     </div>
   </div>
 

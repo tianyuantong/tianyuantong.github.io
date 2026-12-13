@@ -4,7 +4,10 @@
 
 ## 核心文件清单
 
-- `src/config.ts`：站点标题、主题色（`hue`）、横幅开关、导航栏与左侧个人卡片配置。
+- `src/config.ts` 保存博客名称、作者信息和页脚链接。
+- `src/styles/cabin.css` 控制站点配色和布局，`src/styles/reading.css` 控制文章排版。
+- `src/pages/demos.astro` 管理图解目录。断电演练在 `src/pages/demos/failover.astro`。
+- `public/demos/` 保留原有图解链接。分步讲解共用 `guide.js`，页面样式共用 `cabin.css`。
 - `astro.config.mjs`：站点根域名（`site`）、子路径（`base`）与 Markdown / 代码高亮插件配置。
 - `src/assets/images/`：首页顶部横幅（`banner.jpg`）与个人头像（`avatar.jpg`）。
 - `src/content/posts/`：全部博客文章（Markdown 格式，支持在 Obsidian 中直接编辑）。

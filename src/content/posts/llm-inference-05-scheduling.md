@@ -1,17 +1,17 @@
 ---
-title: 05 · 调度与批处理：预算驱动 Chunked Prefill、死锁预防与热块路由
+title: 一篇长文插进来，谁得等？
 published: 2026-11-23
-description: 拆解连续批处理调度器、预算驱动 Chunked Prefill、KV 块死锁预防（can_reserve）及多实例 Prefix 亲和路由策略。
+description: 新请求要读完输入，老请求还在逐字生成。调度器该怎样分配下一轮计算？
 tags: [LLM 推理, 调度器, Chunked Prefill]
 category: 大模型推理
 draft: false
 ---
 
-**前置概念**：`continuous batching`、`chunked prefill`、`preemption`、`ITL`、`TTFT`、`prefix cache`、`GPUDirect RDMA`
+模型正在给你写答案，另一个人突然上传了一整篇报告。让模型一口气读完报告，你这边就可能停在半句话上。
 
-按“**单实例批处理调度（Continuous Batching & 多位置块预留） $\to$ Prefill 与 Decode 的冲突治理（Chunked Prefill & 轮流调度） $\to$ 集群级 Prefix Cache 过热节点分流路由**”的层次递进整理。
+可以把报告切开，每轮只读一部分。问题随之变成了，每轮切多大，还得给正在生成的请求留多少显存？
 
----
+> 动手试试　[发给模型的第一句话，先到了哪儿？](/demos/nanovllm-source-learning.html)
 
 ## 一、单机调度状态机与块预留契约
 
@@ -34,7 +34,7 @@ draft: false
 
 ---
 
-## 二、集群级灵光：过热的 Prefix Cache 节点怎么解决？路由怎么设计？
+## 二、一批请求都想复用同一台机器的缓存
 
 > 出处：结合 036 · 快手 AI Infra 一面 Q8、`nano-vllm` M6 ① 实测账本与 `DeepInfer` 精读 03/04。
 
@@ -72,7 +72,7 @@ draft: false
 
 ---
 
-## 三、深度阅读与源码材料
+## 三、延伸阅读和源码材料
 
 1. **框架精读与项目实测**：
    - DeepInfer 精读 03 · 负载均衡、并行与伸缩（含 Pull-based 分桶与 DualPath）

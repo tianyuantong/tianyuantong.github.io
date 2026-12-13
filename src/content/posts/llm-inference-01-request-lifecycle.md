@@ -1,21 +1,27 @@
 ---
-title: 01 · 一次请求如何执行：队列流转、Prefill/Decode 分野与异步流水
+title: 从按下回车到第一个字出现
 published: 2026-11-19
-description: 沿一条请求从 generate 到吐出最后一个 token 的时序，梳理调度队列、Prefill 与 Decode 的物理分野及引擎工程契约。
+description: 你发给模型的一句话，先在哪儿排队，又在什么时候变成了屏幕上的第一个字？
 tags: [LLM 推理, Continuous Batching, Chunked Prefill]
 category: 大模型推理
 draft: false
 ---
 
-> 配套交互图解：[nano-vLLM 交互源码学习页](/demos/nanovllm-source-learning.html)
+把一个短问题和一篇长文一起交给模型。短问题先答完，程序怎么知道哪个答案该还给谁？如果第三个人这时也发来一篇长文，前两个人会跟着等吗？
 
-**前置概念**：`prefill`、`decode`、`continuous batching`、`chunked prefill`、`hidden state`、`KV cache`
+我们从 `generate` 开始，跟着一次请求走过 nano-vLLM。
 
-沿一条请求从调用 `generate` 到吐出最后一个 token 的时序，梳理引擎的队列流转、Prefill 与 Decode 的物理分野，以及我们在 `nano-vllm` 与 `DeepInfer` 中沉淀的核心工程契约。
+> 动手试试　[发给模型的第一句话，先到了哪儿？](/demos/nanovllm-source-learning.html)
 
----
+## 一、从排队到拿到答案
 
-## 一、单请求与批处理主循环时序
+1. **入队。** 引擎检查输入长度，给每个请求编个号。
+2. **读输入。** 模型先处理提示词，这一步叫预填充（Prefill）。
+3. **接着写。** 模型一次往下生成一个词元（Token），这一步叫解码（Decode）。调度器每轮决定哪些请求一起跑。
+4. **交卷。** 谁先写完谁先退出。等这一批都完成，引擎按最初的编号把答案排好。
+
+<details>
+<summary>对照代码里的函数和队列</summary>
 
 ```
 prompts ──► add_request (校验 prompt + max_tokens + k <= max_model_len，分配递增 seq_id)
@@ -32,9 +38,11 @@ prompts ──► add_request (校验 prompt + max_tokens + k <= max_model_len�
          本步结束的序列放入 finished 字典 ──► 全部完成后按 seq_id 排序返回（保证输出顺序与输入一致）
 ```
 
+</details>
+
 ---
 
-## 二、核心机制与工程灵光（合并去重）
+## 二、排队、返回顺序和中途插进来的长请求
 
 ### 1. 请求入队、保序返回与边界陷阱
 - **准入预算必须算上投机步长 $k$**：判断请求能否装进显存上下文的公式是 `len(prompt) + max_tokens + k <= max_model_len`（`llm_engine.py:90-92`），因为最后一轮投机验证最多会额外往序列末尾探出 $k$ 个候选槽位。
@@ -60,7 +68,7 @@ prompts ──► add_request (校验 prompt + max_tokens + k <= max_model_len�
 
 ---
 
-## 三、深度阅读与源码材料（按由浅入深排序）
+## 三、延伸阅读和源码材料
 
 1. **本项目源码带学**：01 · 一次 generate 的全过程（题目） · 答案要点与行号证明
 2. **项目全史复盘**：nano-vllm 投机解码演进全史（阶段零～阶段二） · 从单 Token 到智算中心交互图解

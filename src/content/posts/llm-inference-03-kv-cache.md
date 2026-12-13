@@ -1,19 +1,17 @@
 ---
-title: 03 · KV Cache 管理：PagedAttention、Prefix Cache 惰性回滚与 L2 驻留
+title: KV Cache 怎么记住上一轮对话？
 published: 2026-11-21
-description: 梳理 Paged KV Cache 块表管理、Prefix Cache 哈希复用与惰性回滚、共享 block_table 及 L2 Cache 驻留破带宽墙。
+description: 模型接着往下写，哪些计算可以复用？看缓存怎么分块、共享和回退。
 tags: [LLM 推理, KV Cache, PagedAttention, Prefix Cache]
 category: 大模型推理
 draft: false
 ---
 
-> 配套交互图解：[HBM 与全栈推理架构图解](/demos/hbm-fullstack-inference.html)
+模型每多写一个字，都要回头看前面的内容。重新算一遍太贵，推理引擎就把已经算过的键和值留在显存里。这份缓存叫 KV Cache。
 
-**前置概念**：`KV cache`、`paged attention`、`prefix cache`、`KV rollback`、`SWA`、`GPUDirect RDMA`
+如果两个请求的开头一模一样，能不能共用这块显存？其中一个改了主意，又该退到哪里？
 
-按“**单机分页管理（PagedAttention） $\to$ 投机解码下的双池共享与惰性回滚 $\to$ Prefix Cache 与投机解码的源码级排雷及双重效应 $\to$ 集群级分层存储与有界重放**”的逻辑演进整理。
-
----
+> 动手试试　[每一层都要记住整段对话吗？](/demos/model-arch-qwen3-vs-v41.html)
 
 ## 一、从连续显存到分页块表与链式前缀缓存
 
@@ -31,15 +29,15 @@ Prefix Cache (链式内容哈希复用):
 
 ---
 
-## 二、核心机制与工程灵光（合并去重）
+## 二、共享一份缓存后，谁负责回退？
 
 ### 1. 投机解码的 KV 账本：零擦除惰性回滚与单块表 1:1 共享
 在投机解码中，一轮 Verify 会把 `[anchor, d_1, ..., d_k]` 共 `1+k` 个位置写进 KV Cache，而拒绝采样通常只接受前 $m \in [1, k+1]$ 个词。**被拒绝位置的脏 KV 怎么处理？Target 和 Draft 两套 KV 怎么同步？**
 
-- **灵光 ①：轮入口不变量 `num_cached_tokens == len(seq) - 1` 与“只拨指针、不擦显存”的惰性回滚**
+- **轮入口不变量 `num_cached_tokens == len(seq) - 1` 与“只拨指针、不擦显存”的惰性回滚**
   1. **为什么永远留最后 1 个 token 不算进 `num_cached_tokens`？** 因为每轮新提交的末尾词（无论是残差重采出的恢复词，还是全接受送的 bonus 词）只是从上一位置的 logits 抽出来的，**它本身还没作为输入进过模型前向，还没有对应的 K/V**。把它留在 `num_cached_tokens` 之外，正好作为下一轮验证输入 `[anchor, d_1..d_k]` 的第 0 位 `anchor` 补算 K/V！
   2. **零开销回滚（`scheduler.py:102-115`）**：当本轮只接受了 $m$ 个词（序列新长 $L+m$），被拒绝槽位 `L+m-1 .. L+k-1` 里虽然写进了废草稿的 K/V，但**完全不需要调任何清零 Kernel，也不释放刚分配的物理块**，只需将游标拨到 `num_cached_tokens = (L + m) - 1`。因为后续步的 Attention 靠 `cu_seqlens_k / context_lens` 严格限制可见范围，绝不会读到游标右侧的旧值；而下一轮 Verify 开头就会从新的 `L+m-1` 槽位开始执行 `store_kvcache` 将其原地覆写！
-- **灵光 ②：DFlash / DSpark 与 Target 1:1 共用 `block_table`，整块覆写消灭 `catch_up`**
+- **DFlash / DSpark 与 Target 1:1 共用 `block_table`，整块覆写消灭 `catch_up`**
   1. **告别双 `BlockManager`**：在早期 `0.6B` 独立草稿模型中，草稿全接受时会比 Target 少 1 格 KV，必须在下一轮开头额外跑一步 `catch_up`（耗时 `1.8–2.3 ms`）。迁到 DFlash / DSpark 后，草稿缓存第 $t$ 格存的就是序列第 $t$ 个位置的跨层上下文 K/V（仅 5 层、无需存 Q，体积占 Target 的 **13.9%**），槽位与 Target **1:1 严格对齐**。因此草稿直接复用 Target 的 `block_tables`、`slot_mapping` 和末尾全零哑块 `pad_block_id`（`speculative.py:88-95`）。
   2. **借鉴 DeepInfer 的 Verify 后整块覆写（`speculative.py:327-338`）**：草稿在 `propose` 时往槽位 `L-1 .. L+5` 写的是含 `[MASK]` 占位符的临时自注意力 K/V；紧接着 Target 完成 8 位置 Verify（`L-1 .. L+6`）导出真实特征 `aux_out` 后，立即调用 `store_context_kv` 把这 8 个位置的真实上下文 K/V **原地覆写进草稿缓存 `L-1 .. L+6`**，一步把临时 `[MASK]` K/V 全部洗掉，哪怕 7 个草稿全接受（$m=8$）也丝毫不缺上下文 KV！
 
@@ -71,7 +69,7 @@ Prefix Cache (链式内容哈希复用):
 
 ---
 
-## 三、深度阅读与源码材料
+## 三、延伸阅读和源码材料
 
 1. **本项目实测与源码排查**：
    - D006 · 推理引擎 Python GC 停顿与 Prefix Cache × 投机解码源码机制

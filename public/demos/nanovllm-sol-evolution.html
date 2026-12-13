@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>nano-vLLM 架构演进看板：SOL 建模 × 工程深挖 × 架构决策</title>
+  <title>离硬件能跑到的上限还有多远？ · nano-vLLM 性能上限 · 远垌的木屋</title>
   <style>
     :root {
       --bg: #0f172a;
@@ -184,61 +184,25 @@
     .hidden { display: none; }
   </style>
 
-  <style id="blog-back-nav-style">
-    .blog-back-nav {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      padding: 8px 16px;
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-      font-size: 12px;
-      background: rgba(15, 23, 42, 0.92);
-      color: #cbd5e1;
-      border-bottom: 1px solid rgba(148, 163, 184, 0.18);
-      position: sticky;
-      top: 0;
-      z-index: 9999;
-      backdrop-filter: blur(8px);
-    }
-    .blog-back-nav a {
-      color: #e2e8f0;
-      text-decoration: none;
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-      padding: 4px 10px;
-      border-radius: 6px;
-      border: 1px solid rgba(148, 163, 184, 0.25);
-      transition: border-color 0.15s, color 0.15s;
-    }
-    .blog-back-nav a:hover {
-      border-color: #38bdf8;
-      color: #38bdf8;
-    }
-    .blog-back-nav .blog-home-link {
-      border: none;
-      color: #94a3b8;
-      padding: 4px 6px;
-    }
-  </style>
+<meta name="description" content="给计算和访存各算一笔账，再决定先优化哪一段。">
+<link rel="icon" href="/cabin.svg">
+<link rel="stylesheet" href="./cabin.css">
 </head>
-<body>
-<nav class="blog-back-nav" aria-label="返回博客">
-  <a href="/demos/"><span>←</span><span>返回交互图解目录</span></a>
-  <a class="blog-home-link" href="/">远垌的木屋</a>
-</nav>
+<body class="cabin-page">
+<nav class="cabin-nav" aria-label="站内导航"><a href="/"><img src="/cabin.svg" width="40" height="40" alt="">远垌的木屋</a><a href="/demos/">所有图解 →</a></nav>
 
   <div class="container">
     <div class="header">
       <div>
-        <h1>nano-vLLM 面试攻坚看板：G4 实测 SOL × M4–M6 破局 × 非共识决策 × 驯服 Agent</h1>
-        <p>数据钉死 Colab G4（RTX PRO 6000 600W，可达峰值 403 TFLOPS / 可达带宽 1.52 TB/s，拐点 265 FLOP/B）与 main @5357ee8 同口径 K128b</p>
+        <div class="cabin-kicker" data-pagefind-body>nano-vLLM 性能上限</div>
+      <h1 data-pagefind-body data-pagefind-meta="title">离硬件能跑到的上限还有多远？</h1>
+        <p>给计算和访存各算一笔账，再决定先优化哪一段。 这里用的是 Colab G4 上的实测值，峰值算力 403 TFLOPS，带宽 1.52 TB/s。</p>
       </div>
       <div class="tabs">
-        <button onclick="switchTab('sol')" id="tab-sol" class="tab-btn active">1. SOL 演进 (M1→M4)</button>
-        <button onclick="switchTab('deep')" id="tab-deep" class="tab-btn">2. M5/M6 四大破局点</button>
-        <button onclick="switchTab('arch')" id="tab-arch" class="tab-btn">3. 非共识决策 (4)</button>
-        <button onclick="switchTab('agent')" id="tab-agent" class="tab-btn">4. 驯服 Agent (4)</button>
+        <button onclick="switchTab('sol')" id="tab-sol" class="tab-btn active">看上限</button>
+        <button onclick="switchTab('deep')" id="tab-deep" class="tab-btn">性能瓶颈</button>
+        <button onclick="switchTab('arch')" id="tab-arch" class="tab-btn">架构取舍</button>
+        <button onclick="switchTab('agent')" id="tab-agent" class="tab-btn">实验复盘</button>
       </div>
     </div>
 
@@ -352,12 +316,12 @@
       <div id="arch-card" class="panel grid-12"></div>
     </div>
 
-    <!-- TAB 4: Taming the Agent -->
+    <!-- TAB 4: Experiment notes -->
     <div id="view-agent" class="hidden">
       <div class="toolbar">
         <div class="btn-group">
           <button onclick="selectAgent(0)" id="btn-agent-0" class="c-btn active">事故 1：1.17× 虚高与重做协议</button>
-          <button onclick="selectAgent(1)" id="btn-agent-1" class="c-btn">事故 2：冷编译缓存打挂闸门</button>
+          <button onclick="selectAgent(1)" id="btn-agent-1" class="c-btn">事故 2：编译缓存改变了结果</button>
           <button onclick="selectAgent(2)" id="btn-agent-2" class="c-btn">事故 3：诊断变量污染编译</button>
           <button onclick="selectAgent(3)" id="btn-agent-3" class="c-btn">事故 4：Python 全量 GC 199ms 慢轮</button>
         </div>
@@ -470,27 +434,27 @@
 
     const agentData = [
       {
-        symptom: "Agent 表现：9 月初版 Agent 跑出 B=8 加速 1.17× 就写进 README 报喜。",
-        detect: "我怎么发现并质疑：换卡用 3 个 seed 重跑只有 1.09–1.15×；深挖代码发现它是 4 次测量挑最高值、TPOT 把排队算了进去、分布检验只测了 k=1。",
-        fix: "怎么解决（立规矩）：推翻旧基准，设计 bench-v2 协议——只取满批稳态窗口 Q_steady，上卡前先测重复计时噪声 N_t（M4 为 0.14%），判快要求 3 个 seed 同号且中位数 > 2·N_t，确认集 K128b 每个引擎版本只准跑一次。",
+        symptom: "初版只测到 B=8 下的 1.17×，就把它当成了稳定的加速比。",
+        detect: "换卡用 3 个 seed 重跑只有 1.09–1.15×；深挖代码发现它是 4 次测量挑最高值、TPOT 把排队算了进去、分布检验只测了 k=1。",
+        fix: "推翻旧基准，设计 bench-v2 协议——只取满批稳态窗口 Q_steady，上卡前先测重复计时噪声 N_t（M4 为 0.14%），判快要求 3 个 seed 同号且中位数 > 2·N_t，确认集 K128b 每个引擎版本只准跑一次。",
         file: "证据：docs/audit/2026-10-16-口径审计.md"
       },
       {
-        symptom: "Agent 表现：M4 上 Colab G4 时，GPT 建议固定编译缓存，Claude 凭单台 VM 经验驳回了该建议，结果 Job B 的等价闸门 4 次运行全挂（输出与集群复现不一致）。",
-        detect: "我怎么发现并定位：G1-wide、G2 全过唯独逐 token 等价不过，锁定是冷缓存下 Inductor 编译出的 kernel 归约顺序与集群不同。",
-        fix: "怎么解决（立规矩）：① m4-prep.sh 强制恢复并校验 compile-caches.tar.gz，Job D 前跑 preflight 比对；② 写进工作流铁律：要驳回审计员的 P0/P1 意见，不准靠嘴论证，必须上卡跑对照实验。",
+        symptom: "在 Colab G4 上复测时，没有固定编译缓存。Job B 的四次输出都跟集群里的结果对不上。",
+        detect: "G1-wide、G2 全过唯独逐 token 等价不过，锁定是冷缓存下 Inductor 编译出的 kernel 归约顺序与集群不同。",
+        fix: "① m4-prep.sh 强制恢复并校验 compile-caches.tar.gz，Job D 前跑 preflight 比对；② 如果对结果有分歧，固定条件重跑对照实验。",
         file: "证据：docs/design/2026-11-04-自动化工作流.zh-CN.md §审计意见怎么裁决"
       },
       {
-        symptom: "Agent 表现：M4 Job A 的 seed 17011 出现一轮 301 ms 作废，Agent 在第二台 VM 补跑时顺手加了 TORCH_LOGS=recompiles 想看有没有重编译。",
-        detect: "我怎么发现并拦截：核对发现加了这个诊断环境变量后，编译结果和生成输出直接变了（第六台 VM 复现证实）。",
-        fix: "怎么解决（立规矩）：当场判第二台 VM 的补跑无效，在第五台干净环境重跑（输出与原记录逐 token 相同，SHA256 完全一致）；铁律写死“正式作业环境严禁挂任何诊断环境变量”。",
+        symptom: "M4 Job A 的 seed 17011 出现一轮 301 ms 作废，在第二台虚拟机上补跑时，加了 TORCH_LOGS=recompiles 想看有没有重编译。",
+        detect: "核对发现加了这个诊断环境变量后，编译结果和生成输出直接变了（第六台 VM 复现证实）。",
+        fix: "当场判第二台 VM 的补跑无效，在第五台干净环境重跑（输出与原记录逐 token 相同，SHA256 完全一致）；正式测量和诊断分开跑。",
         file: "证据：docs/results/2026-11-04-M4-G4-JobA结果.md"
       },
       {
-        symptom: "Agent 表现：M2/M3 确认集第一次跑 DFlash C=1 时，分别在第 3549 轮（M2，K128）和第 3544 轮（M3，K128b），约 57.3 秒处，出现一轮 177–199 ms 尖峰（正常 15.7 ms），多出的时间全记在 ctx_store（正常 0.26 ms）头上。",
-        detect: "我怎么发现并深挖：同 seed 背靠背重跑输出逐 token 相同，尖峰却消失，说明与输入数据无关；加探针证实是每轮主机建列表与 cuda.Event 累积 68 万个长寿对象，触发 CPython Gen2 全量垃圾回收（相邻停顿步数比恰好 = 1.252×）！",
-        fix: "怎么解决（立规矩）：闭环主线保持不改测量代码（撞上按预注册规则整组补跑），开环压测在预热后 gc.collect() 并抬高 Gen2 阈值，实测 0 次全量回收。",
+        symptom: "M2/M3 确认集第一次跑 DFlash C=1 时，分别在第 3549 轮（M2，K128）和第 3544 轮（M3，K128b），约 57.3 秒处，出现一轮 177–199 ms 尖峰（正常 15.7 ms），多出的时间全记在 ctx_store（正常 0.26 ms）头上。",
+        detect: "同 seed 背靠背重跑输出逐 token 相同，尖峰却消失，说明与输入数据无关；加探针证实是每轮主机建列表与 cuda.Event 累积 68 万个长寿对象，触发 CPython Gen2 全量垃圾回收（相邻停顿步数比恰好 = 1.252×）！",
+        fix: "闭环主线保持不改测量代码（撞上按预注册规则整组补跑），开环压测在预热后 gc.collect() 并抬高 Gen2 阈值，实测 0 次全量回收。",
         file: "证据：docs/audit/2026-10-31-ctx_store慢轮诊断.md"
       }
     ];
@@ -588,17 +552,17 @@
       document.getElementById('agent-card').innerHTML = `
         <div class="col-6">
           <div class="box">
-            <div class="box-title" style="color:var(--rose);">🚨 Agent 翻车现场</div>
+            <div class="box-title" style="color:var(--rose);">当时看到了什么</div>
             <div>${item.symptom}</div>
           </div>
           <div class="box" style="margin-bottom:0;">
-            <div class="box-title" style="color:var(--amber);">🔍 我怎么起疑并揪出根因</div>
+            <div class="box-title" style="color:var(--amber);">怎么查的</div>
             <div>${item.detect}</div>
           </div>
         </div>
         <div class="col-6">
           <div class="box">
-            <div class="box-title" style="color:var(--emerald);">🛠️ 沉淀进 Harness 的硬规则</div>
+            <div class="box-title" style="color:var(--emerald);">后来怎么改</div>
             <div>${item.fix}</div>
           </div>
           <div class="box mono" style="margin-bottom:0;color:var(--muted);">

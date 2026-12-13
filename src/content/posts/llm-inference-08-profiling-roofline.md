@@ -1,19 +1,17 @@
 ---
-title: 08 · 性能测量与瓶颈定位：Roofline 实测、Python GC 停顿与跨进程漂移
+title: 推理突然慢了一轮，该从哪儿查？
 published: 2026-11-26
-description: 从 RTX PRO 6000 实测 Roofline 拐点出发，拆解 CPython Gen2 GC 停顿归因、跨进程基准漂移与 SOL 性能账本方法论。
+description: 顺着性能时间线，把等待、计算和搬数据的时间分开，再和硬件上限对照。
 tags: [LLM 推理, Roofline, 性能调优, Profiler]
 category: 大模型推理
 draft: false
 ---
 
-> 配套交互图解：[PyTorch Profiler 与 Nsight 性能调优实战看板](/demos/pytorch-profiler-nsight.html)
+同一批请求，前后几轮的耗时都差不多，中间却突然慢了一大截。光看平均数，很容易把这一轮漏掉。
 
-**前置概念**：`roofline`、`SOL`、`MBU`、`MFU`、`launch-bound`、`GC pause`、`closed-loop benchmark`、`steady-state throughput`、`run-to-run noise`、`verifier`
+我会先在时间线上找空白，再看那段时间里，处理器、显卡和内存各自在做什么。
 
-按“**硬件光速上限（SOL）与 Roofline 建模 $\to$ 系统级幽灵抖动排查（CPython Gen2 GC `183 ms` 停顿与 300 W 功耗墙） $\to$ 评测口径与预注册防自欺纪律（`bench-v2`、vLLM 换进程非确定性、Apple Verifier 反作弊三原则）**”整理。
-
----
+> 动手试试　[时间线里空着的那段，谁在等谁？](/demos/pytorch-profiler-nsight.html)
 
 ## 一、Roofline 与 SOL（硬件光速上限）实测建模
 
@@ -40,7 +38,7 @@ draft: false
 
 ---
 
-## 二、系统级幽灵慢轮与环境陷阱破案实录
+## 二、顺着时间线找那次停顿
 
 ### 1. 为什么单并发跑到第 3,544 轮（57.3 秒）会突然蹦出 `183 ms` 的 `ctx_store` 尖峰？
 > 详见 D006 专篇 与 `2026-10-31-ctx_store慢轮诊断.md`。
@@ -62,7 +60,7 @@ draft: false
 
 ---
 
-## 三、防自欺的评测纪律与跨引擎对照灵光
+## 三、怎样公平地比较两次测试
 
 ### 1. 从 9 月翻车到 `bench-v2` 预注册评测体系
 1. **闭环稳态窗口 `Q_steady` vs 全程吞吐 `Q_full`**：
@@ -82,7 +80,7 @@ draft: false
 
 ---
 
-## 四、深度阅读与实测报告
+## 四、延伸阅读和实测报告
 
 1. **本项目诊断与复盘**：
    - nano-vllm SOL 建模与 M4–M6 深度复盘 · SOL 交互看板（HTML）

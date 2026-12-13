@@ -1,0 +1,17 @@
+---
+import type { PostForList } from "@utils/content-utils";
+import { formatDateToYYYYMMDD } from "@utils/date-utils";
+import { getPostUrlBySlug } from "@utils/url-utils";
+interface Props { posts: PostForList[] }
+const { posts } = Astro.props;
+---
+<div class="post-list">
+	{posts.map(({data,slug}) => (
+		<a class="linkline" href={getPostUrlBySlug(slug)} data-category={data.category || ""} data-tags={JSON.stringify(data.tags)}>
+			<span>{data.category || "随笔"}</span>
+			<b>{data.title}</b>
+			<time datetime={formatDateToYYYYMMDD(data.published)}>{formatDateToYYYYMMDD(data.published)}</time>
+			<i aria-hidden="true">↗</i>
+		</a>
+	))}
+</div>

@@ -1,26 +1,17 @@
 <!DOCTYPE html>
-<html lang="zh-CN">
+<html lang="zh-CN" class="light">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Qwen3-8B → DeepSeek-V4.1-Flash · 3b1b 风格 2.5D 模型架构演进剖面图</title>
-  <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
-    <script>
-    (function () {
-      var t = localStorage.getItem('theme');
-      if (t === 'dark' || ((!t || t === 'auto') && window.matchMedia('(prefers-color-scheme: dark)').matches)) {
-        document.documentElement.classList.add('dark');
-      }
-    })();
-  </script>
+  <title>每一层都要记住整段对话吗？ · 模型架构　/　Qwen3-8B 与 DeepSeek-V4.1-Flash · 远垌的木屋</title>
   <style>
     :root {
-      --background: #f8fafc;
+      --background: #FBFAF2;
       --foreground: #0f172a;
       --card: #ffffff;
       --border: #e2e8f0;
       --muted-foreground: #475569;
-      --primary: #0284c7;
+      --primary: #147368;
       --primary-foreground: #ffffff;
     }
     html.dark {
@@ -69,20 +60,30 @@
       font-variant-numeric: tabular-nums;
     }
   </style>
+<meta name="description" content="对照 Qwen3 和 DeepSeek 的计算与缓存布局。">
+<link rel="icon" href="/cabin.svg">
+<link rel="stylesheet" href="./cabin.css">
 </head>
-<body class="bg-[var(--background)] text-[var(--foreground)] antialiased m-0 p-0">
-  <nav aria-label="返回博客" class="max-w-[1480px] mx-auto px-4 pt-3 flex items-center justify-between text-xs text-[var(--muted-foreground)]">
-    <a href="/demos/" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border border-[var(--border)] bg-[var(--card)] text-[var(--foreground)] no-underline hover:border-[var(--primary)] transition-colors">
-      <span>←</span><span>返回交互图解目录</span>
-    </a>
-    <a href="/" class="text-[var(--muted-foreground)] hover:text-[var(--primary)] no-underline transition-colors">远垌的木屋</a>
-  </nav>
-  <div class="max-w-[1480px] mx-auto px-4 py-3.5 space-y-3">
-    <!-- Executive 3-Takeaway Header -->
+<body class="cabin-page" data-guide="model">
+<nav class="cabin-nav" aria-label="站内导航"><a href="/"><img src="/cabin.svg" width="40" height="40" alt="">远垌的木屋</a><a href="/demos/">所有图解 →</a></nav>
+<main class="cabin-story">
+  <div class="cabin-kicker" data-pagefind-body>模型架构　/　Qwen3-8B 与 DeepSeek-V4.1-Flash</div>
+  <h1 data-pagefind-body data-pagefind-meta="title">每一层都要记住整段对话吗？</h1>
+  <section class="cabin-guide">
+    <svg class="guide-visual" viewBox="0 0 720 430" role="img" aria-label="对照 Qwen3 和 DeepSeek 的计算与缓存布局。"></svg>
+    <div>
+      <div class="guide-copy" aria-live="polite"><h2>模型架构</h2><p>对照 Qwen3 和 DeepSeek 的计算与缓存布局。</p></div>
+      <div class="cabin-controls"><button class="guide-next">下一步 →</button><button class="guide-back" hidden>上一步</button></div>
+    </div>
+  </section>
+  <p class="cabin-tip">图里只画出几层，方便比较两种记法。具体层数和参数在下方的完整图里。</p>
+  <details class="canvas-detail">
+    <summary>展开完整模型图与参数</summary>
+    <p class="cabin-tip">完整图可以左右滑动，点图里的部件看细节。</p>
     <header class="bg-[var(--card)] border border-[var(--border)] rounded-xl px-4 py-3 space-y-2.5">
       <div class="flex flex-wrap items-center justify-between gap-2">
         <div class="flex flex-wrap items-center gap-2.5">
-          <h1 class="text-base font-semibold tracking-tight m-0">模型架构跃迁：Qwen3-8B → DeepSeek-V4.1-Flash（3b1b 风格 2.5D 分镜）</h1>
+          <strong>模型架构　/　Qwen3-8B 与 DeepSeek-V4.1-Flash</strong>
           <span class="text-xs px-2.5 py-0.5 rounded-full border border-[var(--border)] bg-[var(--background)] text-[var(--muted-foreground)] mono-num">
             全局 KV：144 KiB/tok → ~890 B/tok（压缩 166×）
           </span>
@@ -106,7 +107,7 @@
       </ul>
     </header>
 
-    <main class="space-y-3">
+    <div class="space-y-3">
       <!-- Story Mode Scrubber + Lenses -->
       <section aria-label="3b1b 分镜剧本与视角控制" class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-3 space-y-2.5">
         <div class="flex flex-wrap items-center justify-between gap-2">
@@ -257,9 +258,10 @@
           </table>
         </div>
       </details>
-    </main>
-  </div>
-
+    </div>
+  </details>
+</main>
+<script type="module" src="./guide.js"></script>
   <script>
     (() => {
       'use strict';
@@ -321,7 +323,7 @@
           specs: [
             '注意力子层：qkv_proj 拆出 32 个 Q 头和 8 个 KV 头（4:1 GQA），先对 Q、K 分别过头维 RMSNorm（QK-Norm，去掉 QKV bias），再加 RoPE（base=1e6）进 FlashAttention。',
             '前馈子层：gate_up_proj（4096 → 2×12288）→ SiluAndMul → down_proj（12288 → 4096），每个 token 100% 触发全部权重（6.95B 非嵌入 + 词表 ≈ 8.2B）。',
-            '单路残差流：每层严格执行 Pre-RMSNorm + 残差相加，你的 nano-vLLM 还额外在指定 5 层截取 aux_out 喂给 DFlash/DSpark 草稿头。'
+            '单路残差流：每层严格执行 Pre-RMSNorm + 残差相加，这个版本的 nano-vLLM 还额外在指定 5 层截取 aux_out 喂给 DFlash/DSpark 草稿头。'
           ],
           why: '结构极简、对 CUDA Graph 与通用推理框架极其友好，QK-Norm 有效防深层训练 logits 爆炸。',
           formula: 'BF16 权重 ≈ 8.2B × 2 B ≈ 16.4 GB；每层全算无稀疏路由',
@@ -513,19 +515,19 @@
           return {
             light: true,
             bgTop: '#F7FAFE',
-            bgBottom: '#EDF3FA',
+            bgBottom: '#E5F0E9',
             gridDot: 'rgba(15, 23, 42, 0.10)',
             divider: 'rgba(15, 23, 42, 0.16)',
             ink: '#0F172A',
             muted: '#475569',
             tagBg: 'rgba(255, 255, 255, 0.94)',
             tagBorder: 'rgba(15, 23, 42, 0.16)',
-            teal: '#0284C7',
+            teal: '#147368',
             green: '#15803D',
             gold: '#B45309',
             coral: '#DC2626',
             lavender: '#7C3AED',
-            tealSlab: { top: 'rgba(14,165,233,0.16)', left: 'rgba(2,132,199,0.22)', right: 'rgba(3,105,161,0.28)', stroke: '#0284C7' },
+            tealSlab: { top: 'rgba(14,165,233,0.16)', left: 'rgba(2,132,199,0.22)', right: 'rgba(3,105,161,0.28)', stroke: '#147368' },
             greenSlab: { top: 'rgba(22,163,74,0.16)', left: 'rgba(21,128,61,0.22)', right: 'rgba(22,101,52,0.28)', stroke: '#15803D' },
             goldSlab: { top: 'rgba(245,158,11,0.24)', left: 'rgba(217,119,6,0.30)', right: 'rgba(180,83,9,0.36)', stroke: '#B45309' },
             coralSlab: { top: 'rgba(239,68,68,0.18)', left: 'rgba(220,38,38,0.24)', right: 'rgba(185,28,28,0.30)', stroke: '#DC2626' },
@@ -1677,7 +1679,7 @@
 
       let lastTs = 0;
       function tick(ts) {
-        if (!state.animating) return;
+        if (!state.animating || !detail.open) return;
         if (!lastTs) lastTs = ts;
         const dt = Math.min(0.05, (ts - lastTs) / 1000);
         lastTs = ts;
@@ -1710,10 +1712,18 @@
         requestAnimationFrame(tick);
       }
 
-      initControls();
-      setAct(6, true);
-      resizeCanvas();
-      if (state.animating) requestAnimationFrame(tick);
+      const detail = document.querySelector(".canvas-detail");
+      let initialized = false;
+      detail.addEventListener("toggle", () => {
+        if (!detail.open) return;
+        if (!initialized) {
+          initControls();
+          setAct(6, true);
+          initialized = true;
+        }
+        resizeCanvas();
+        if (state.animating) requestAnimationFrame(tick);
+      });
     })();
   </script>
 </body>

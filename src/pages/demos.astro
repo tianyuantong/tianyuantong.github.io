@@ -1,146 +1,38 @@
 ---
-import { Icon } from "astro-icon/components";
-import MainGridLayout from "../layouts/MainGridLayout.astro";
-import { url } from "../utils/url-utils";
+import MainGridLayout from "@layouts/MainGridLayout.astro";
+import MachineRoom from "@components/MachineRoom.svelte";
+import Miniature from "@components/Miniature.astro";
 
-interface DemoItem {
-	title: string;
-	subtitle: string;
-	category: string;
-	href: string;
-	summary: string;
-	tags: string[];
-}
-
-const demos: DemoItem[] = [
-	{
-		title: "从金融云到智算中心 · 基础设施建设与验收交互推演（9 讲）",
-		subtitle: "分步图解 + 故障模拟器 + 口述复盘",
-		category: "云基础设施 × AI Infra",
-		href: "/demos/cloud-to-ai-infra-drill.html",
-		summary:
-			"覆盖服务边界、外联换段、DNS 解析、节点下电、双中心依赖、容量连接复用试算、迁移验收、双卡 PD 分离与智算中心签收 9 大场景，支持交互切换条件与现场口述计时复盘。",
-		tags: ["金融私有云", "智算中心", "高可用验收", "交互推演"],
-	},
-	{
-		title: "Qwen3-8B → DeepSeek-V4.1-Flash · 模型架构演进剖面图",
-		subtitle: "3b1b 风格 2.5D 交互分镜",
-		category: "大模型架构",
-		href: "/demos/model-arch-qwen3-vs-v41.html",
-		summary:
-			"对比对称稠密 36 层与非对称 CED（20 Encoder + 20 Decoder）、MoE + Engram 存算解耦，以及 4 层锚点全局 KV 压缩（144 KiB/tok → ~890 B/tok）。",
-		tags: ["Qwen3-8B", "DeepSeek-V4.1", "KV Cache", "MoE"],
-	},
-	{
-		title: "nano-vLLM 投机解码 · DSpark 变长验证与 KV 回滚",
-		subtitle: "3b1b 风格六步分镜动画",
-		category: "推理引擎",
-		href: "/demos/nanovllm-speculative-decoding-3b1b.html",
-		summary:
-			"演示一轮六步闭环与不变量 I1、置信度变长不预见裁剪（C=64 提速 1.25×），以及零擦除 KV 账本回滚机制。",
-		tags: ["nano-vLLM", "Speculative Decoding", "DFlash", "DSpark"],
-	},
-	{
-		title: "nano-vLLM 双卡 1P1D 分离与 P2P 停顿根因修复",
-		subtitle: "3b1b 风格修复前后对照动画",
-		category: "分布式推理",
-		href: "/demos/nanovllm-pd-disagg-3b1b.html",
-		summary:
-			"拆解双卡 PD 分离下 891–1,035 ms 长尾停顿的三级根因，以及推式连续 DMA + 96 格环形缓冲 + 四个 CUDA Event 的隔离方案。",
-		tags: ["nano-vLLM", "PD Disaggregation", "CUDA Event", "P2P DMA"],
-	},
-	{
-		title: "从单个 Token 到智算中心：HBM 原理与全栈推理架构图解",
-		subtitle: "硬件到集群交互图解",
-		category: "AI 基础设施",
-		href: "/demos/hbm-fullstack-inference.html",
-		summary:
-			"串联 HBM 显存带宽墙、Roofline 拐点、PagedAttention 块表与多机智算集群通信路径，一页看清全栈推理瓶颈。",
-		tags: ["HBM", "Roofline", "KV Cache", "智算中心"],
-	},
-	{
-		title: "PyTorch Profiler 与 Nsight 性能调优实战看板",
-		subtitle: "nano-vLLM 一手案例剖析",
-		category: "性能调优",
-		href: "/demos/pytorch-profiler-nsight.html",
-		summary:
-			"基于真实 Trace 与 Kernel 剖析案例，拆解 CPU Launch Bound、CUDA Graph 捕获边界、算子融合与 HBM 带宽利用率定位方法。",
-		tags: ["PyTorch Profiler", "Nsight", "CUDA Graph", "性能分析"],
-	},
-	{
-		title: "nano-vLLM 架构演进与 SOL 建模看板",
-		subtitle: "Speed-of-Light 量化看板",
-		category: "推理引擎",
-		href: "/demos/nanovllm-sol-evolution.html",
-		summary:
-			"以硬件 Speed-of-Light（SOL）为标尺，梳理 nano-vLLM 从基础循环到投机解码、Prefix Cache 与多卡分离的关键工程取舍。",
-		tags: ["nano-vLLM", "SOL 建模", "架构演进"],
-	},
-	{
-		title: "nano-vLLM 交互源码学习页：控制流、请求状态与 KV 数据流",
-		subtitle: "离线带学 / 速查双模式",
-		category: "源码精读",
-		href: "/demos/nanovllm-source-learning.html",
-		summary:
-			"基于真实源码构建的交互式学习工作台，支持逐步追踪 Scheduler、BlockManager 与 ModelRunner 的状态流转与实现边界。",
-		tags: ["nano-vLLM", "源码精读", "Scheduler", "KV Cache"],
-	},
-	{
-		title: "金融私有云（华为云 Stack 8.5）· 低倾角立体架构分镜",
-		subtitle: "3b1b 风格 2.5D 六层架构图",
-		category: "云基础设施",
-		href: "/demos/hcs-cloud-architecture-3d.html",
-		summary:
-			"从物理机房、存算分离、Region/AZ 故障域、7 VPC 过墙拓扑到云管/ROMA 与多租户逻辑的六层立体交互拆解。",
-		tags: ["HCS 8.5", "私有云", "VPC", "双活架构"],
-	},
+const demos = [
+	["hcs-cloud-architecture-3d","rack","金融云","一台云主机，究竟在哪座机房？","从机柜往上看，沿着网络一直找到租户和业务系统。"],
+	["cloud-to-ai-infra-drill","cluster","智算中心","少了一柜服务器，业务还跑得动吗？","从银行的演练走到算力集群，试着改一次部署方案。"],
+	["nanovllm-source-learning","source","源码精读","发给模型的第一句话，先到了哪儿？","把请求送进 nano-vLLM，看调度器什么时候让它上卡。"],
+	["nanovllm-speculative-decoding-3b1b","draft","投机解码","小模型猜错了，后面的字怎么办？","跟一轮草稿，看看大模型如何验证、保留和回退。"],
+	["nanovllm-pd-disagg-3b1b","pair","双卡推理","两张卡一起跑，为什么还有一张在等？","跟着一批缓存跨过两张卡，对照修复前后的停顿。"],
+	["model-arch-qwen3-vs-v41","model","模型架构","每一层都要记住整段对话吗？","对照 Qwen3 和 DeepSeek 的计算与缓存布局。"],
+	["hbm-fullstack-inference","memory","硬件","显存装得下，为什么还会慢？","从一颗显存芯片出发，看看数据要搬多远。"],
+	["pytorch-profiler-nsight","trace","性能分析","时间线里空着的那段，谁在等谁？","从一段推理记录里，分清发起任务和执行任务各花了多久。"],
+	["nanovllm-sol-evolution","speed","推理引擎","离硬件能跑到的上限还有多远？","给计算和访存各算一笔账，再决定先优化哪一段。"]
 ];
 ---
-
-<MainGridLayout title="交互图解" description="3b1b 风格大模型推理、性能调优、源码精读与云基础设施交互学习页面">
-    <div class="flex w-full rounded-[var(--radius-large)] overflow-hidden relative min-h-32">
-        <div class="card-base z-10 px-6 md:px-9 py-6 relative w-full">
-            <div class="mb-6">
-                <h1 class="text-2xl font-bold text-black/90 dark:text-white/90 mb-2">
-                    交互图解
-                </h1>
-                <p class="text-sm text-black/60 dark:text-white/60">
-                    收录用于辅助学习的 3b1b 风格 2.5D 架构剖面、性能剖析看板与源码交互工作台，点击卡片即可全屏体验。
-                </p>
-            </div>
-
-            <div class="grid grid-cols-1 gap-4">
-                {demos.map((demo) => (
-                    <a
-                        href={url(demo.href)}
-                        data-no-swup
-                        class="group block rounded-xl border border-black/10 dark:border-white/10 bg-black/[0.02] dark:bg-white/[0.02] hover:border-[var(--primary)] hover:bg-[var(--btn-plain-bg-hover)] p-5 transition-all"
-                    >
-                        <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
-                            <span class="text-xs font-semibold px-2.5 py-0.5 rounded-md bg-[var(--btn-regular-bg)] text-[var(--btn-content)]">
-                                {demo.category}
-                            </span>
-                            <span class="text-xs text-black/50 dark:text-white/50 flex items-center gap-1 group-hover:text-[var(--primary)] transition-colors">
-                                {demo.subtitle}
-                                <Icon name="fa6-solid:arrow-up-right-from-square" class="text-[0.7rem] ml-0.5" />
-                            </span>
-                        </div>
-                        <h2 class="text-lg font-bold text-black/90 dark:text-white/90 group-hover:text-[var(--primary)] transition-colors mb-2">
-                            {demo.title}
-                        </h2>
-                        <p class="text-sm text-black/65 dark:text-white/65 leading-relaxed mb-3">
-                            {demo.summary}
-                        </p>
-                        <div class="flex flex-wrap gap-1.5">
-                            {demo.tags.map((tag) => (
-                                <span class="text-xs px-2 py-0.5 rounded bg-black/[0.05] dark:bg-white/[0.08] text-black/60 dark:text-white/60">
-                                    #{tag}
-                                </span>
-                            ))}
-                        </div>
-                    </a>
-                ))}
-            </div>
-        </div>
-    </div>
+<MainGridLayout title="交互图解" description="在银行机房里试一次断电，或者追踪一个字怎样从推理引擎里生成。">
+	<div class="intro"><h1>交互图解</h1></div>
+	<a class="featured" href="/demos/failover/">
+		<MachineRoom compact />
+		<div>
+			<span class="eyebrow">金融云　/　断电演练</span>
+			<h2>为什么故意留一台不通？</h2>
+			<p>关掉一台设备，看看谁接手，再回工位核对结果。</p>
+			<span class="more">去机房看看 →</span>
+		</div>
+	</a>
+	<div class="gallery">
+		{demos.map(([slug,kind,label,title,description]) => (
+			<a href={`/demos/${slug}.html`}>
+				<div class="drawing"><Miniature kind={kind} /></div>
+				<div><span class="eyebrow">{label}</span>
+				<h2>{title}</h2><p>{description}</p></div>
+			</a>
+		))}
+	</div>
 </MainGridLayout>

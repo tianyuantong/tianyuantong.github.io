@@ -1,23 +1,64 @@
 ---
 import type { GetStaticPaths } from "astro";
-import Pagination from "../components/control/Pagination.astro";
-import PostPage from "../components/PostPage.astro";
+import { getImage } from "astro:assets";
+import MainGridLayout from "@layouts/MainGridLayout.astro";
+import MachineRoom from "@components/MachineRoom.svelte";
+import Miniature from "@components/Miniature.astro";
+import PostList from "@components/PostList.astro";
 import { PAGE_SIZE } from "../constants/constants";
-import MainGridLayout from "../layouts/MainGridLayout.astro";
 import { getSortedPosts } from "../utils/content-utils";
+import banner from "../assets/images/banner.jpg";
 
 export const getStaticPaths = (async ({ paginate }) => {
-	const allBlogPosts = await getSortedPosts();
-	return paginate(allBlogPosts, { pageSize: PAGE_SIZE });
+	return paginate(await getSortedPosts(), { pageSize: PAGE_SIZE });
 }) satisfies GetStaticPaths;
-// https://github.com/withastro/astro/issues/6507#issuecomment-1489916992
-
 const { page } = Astro.props;
-
-const len = page.data.length;
+const first = page.currentPage === 1;
+const roof = await getImage({src:banner, width:1680, format:"webp"});
 ---
-
-<MainGridLayout>
-    <PostPage page={page}></PostPage>
-    <Pagination class="mx-auto onload-animation" page={page} style={`animation-delay: calc(var(--content-delay) + ${(len)*50}ms)`}></Pagination>
+<MainGridLayout title={first ? undefined : `文章 · 第 ${page.currentPage} 页`}>
+	{first && <>
+		<section class="memory" style={{backgroundImage:`url(${roof.src})`}}>
+			<div><b>你好，我是远垌。</b><p>我以前在银行做云网络。最近在读推理引擎的源码，想弄懂模型是怎么吐出第一个字的。</p></div>
+		</section>
+		<section class="home-lead">
+			<div>
+				<div class="eyebrow">本期图解　/　金融云</div>
+				<h1>机房里一台设备断了电，<br/>谁来接手？</h1>
+				<p>那天在银行做演练，两台虚拟机，一台能通，一台不通。要是断电后两台都通了，我反倒要担心。</p>
+				<a href="/demos/failover/" class="primary">去机房看看 <span class="arrow">→</span></a>
+			</div>
+			<MachineRoom compact />
+		</section>
+		<section class="topics">
+			<article>
+				<div>
+					<div class="eyebrow">从头读　/　云基础设施</div>
+					<h2><a href="/posts/cloud-infra-01-hcs-overview/">跟着一次请求走进银行机房</a></h2>
+					<p>一台虚拟机发出的请求，为什么要经过两次安全检查？</p>
+				</div>
+				<Miniature kind="rack" />
+			</article>
+			<article>
+				<div>
+					<div class="eyebrow">从头读　/　大模型推理</div>
+					<h2><a href="/posts/llm-inference-01-request-lifecycle/">从按下回车到第一个字出现</a></h2>
+					<p>一句话发出去，模型要忙些什么，你才看得见第一个字？</p>
+				</div>
+				<Miniature kind="chip" />
+			</article>
+		</section>
+	</>}
+	<section class="list-page">
+		<div class="rowName">
+			{first ? <h2>最近写的</h2> : <h1>文章 · 第 {page.currentPage} 页</h1>}
+			<a href="/archive/">全部文章 →</a>
+		</div>
+		<PostList posts={page.data} />
+		<nav class="bookends" aria-label="分页">
+			<span>{page.url.prev && <a href={page.url.prev}>← 上一页</a>}</span>
+			<span>{page.currentPage} / {page.lastPage}</span>
+			<span>{page.url.next && <a href={page.url.next}>下一页 →</a>}</span>
+		</nav>
+	</section>
 </MainGridLayout>

@@ -1,5 +1,5 @@
 ---
-title: 投机解码为什么在高并发下会掉速？——从单流带宽红利到算力拐点
+title: 人一多，投机解码怎么反而慢了？
 published: 2026-12-01
 description: 从一次单并发到高并发的加速比回落出发，梳理 Draft-Verify 的时序开销、算术强度变化与工程边界。
 tags: [LLM 推理, Speculative Decoding, 系统笔记]
@@ -7,16 +7,18 @@ category: 技术笔记
 draft: false
 ---
 
-单请求跑大模型自回归解码（Decode）时，GPU 算力单元大部分时间都在空等显存带宽把模型权重搬进片上缓存。投机解码（Speculative Decoding）在单流场景下往往能轻松拿到 `2.0×` 左右的端到端提速，但一旦把并发请求数（Batch Size）拉高，加速比就会明显回落，甚至在跨过某个临界点后反输给普通自回归基线。
+有个人在等模型写答案。我先让小模型猜几个字，再让大模型一次看完。猜得准，就能少跑几轮大模型。换成一群人同时等答案，这招还管用吗？
 
-这篇笔记把背后的账算清楚：红利从哪来，又在哪一层被吃掉。
+一条请求单独跑时，显卡经常在等权重从显存里搬出来。把很多条请求凑成一批，同一份权重就能多用几次。这时再塞进一堆等着验证的草稿，显卡就得多做不少计算。
+
+[先走一轮投机解码](/demos/nanovllm-speculative-decoding-3b1b.html)，再看这笔账。
 
 ## 一轮 Draft-Verify 的真实时序
 
 先看一轮标准投机解码在引擎里的控制流。小模型（Draft Model）先连续猜出 $\gamma$ 个候选 token，随后大模型（Target Model）在一次前向传播里并行验证这 $\gamma + 1$ 个位置：
 
 ```mermaid
-flowchart LR
+flowchart TD
     A["输入前缀 KV"] --> B["Draft 连续前向 γ 步"]
     B --> C["Target 单次并行验证 γ+1 位置"]
     C --> D{"逐位拒绝采样"}
@@ -89,4 +91,4 @@ def speculative_verify_step(
 
 在支持 Prefix Cache 与 Paged KV Cache 的引擎中，一旦第 $i$ 步发生拒绝，调度器还必须把预分配给后续候选位置的物理槽位状态回滚干净，避免脏键值污染下一轮解码。完整引擎实现可以翻看下面的仓库：
 
-::github{repo="tianyuantong/nano-vllm-speculative-decoding"}
+[在 GitHub 上看 nano-vLLM 投机解码源码](https://github.com/tianyuantong/nano-vllm-speculative-decoding)

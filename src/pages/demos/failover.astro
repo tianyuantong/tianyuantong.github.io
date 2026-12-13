@@ -1,0 +1,27 @@
+---
+import MainGridLayout from "@layouts/MainGridLayout.astro";
+import FailoverScene from "@components/Failover.svelte";
+const title = "一台设备断电，业务还能用吗？";
+---
+<MainGridLayout title={title} description="两台虚拟机同时访问报送系统。设备断电之后，为什么有一台还得不通？">
+	<article data-pagefind-body>
+		<div class="intro">
+			<div class="eyebrow"><a href="/demos/">交互图解</a>　/　金融云</div>
+			<h1 data-pagefind-meta="title">{title}</h1>
+		</div>
+		<FailoverScene client:load caption="绿线画的是 A 的一条示例路径。两块屏幕分别显示 A 和 B 的测试结果。" />
+		<details class="transcript"><summary>那天到底测了什么？</summary><div class="story">
+ <p>我在银行做云网络时，参加过一次防火墙演练。我们用两台虚拟机，也就是云上的两台电脑，持续给同一个地址发探测包。你在终端里敲过的 <code>ping</code>，干的就是这件事。</p>
+ <p>图里的甲和乙叫引流节点，负责把流量送去做安全检查。关掉其中一台，监控报了警，防火墙集群还在工作。放行的那台依然能通，另一台依然不通。这就是当时记下来的结果。</p>
+ <h3>为什么要测 B？</h3>
+ <p>如果只测 A，哪怕换了条谁都能走的路，我们也会看到一排成功。多测一台 B，就有机会发现这种问题。要弄清 B 究竟在哪里被拦住，我还会去翻防火墙的日志，找那条拒绝记录。</p>
+ <h3>可那笔报送，办成了吗？</h3>
+ <p>设想一下。你刚点了「提交」，进度条转到一半，机房里一台设备掉电了。过了一会儿，页面让你重试。你敢再点一次吗？</p>
+ <p>这时候，知道地址还能通就不够了。再做一次演练，我会先给测试单编个号，在提交时关掉甲。等页面提示重试，再用同一个编号提交一次，最后去后台查。这笔数据到底没收到、收了一次，还是收了两次？</p>
+ </div></details>
+	</article>
+	<div class="end">
+		<a href="/demos/">← 所有图解</a>
+		<a href="/posts/cloud-infra-01-hcs-overview/">继续读　私有云里的网络怎么连 →</a>
+	</div>
+</MainGridLayout>

@@ -3,8 +3,8 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta name="color-scheme" content="light dark">
-  <title>PyTorch Profiler 与 Nsight 性能调优实战看板 | nano-vLLM 一手案例</title>
+  <meta name="color-scheme" content="light">
+  <title>时间线里空着的那段，谁在等谁？ · PyTorch Profiler 与 Nsight · 远垌的木屋</title>
   <style>
     @layer base, theme, layout, components, utilities;
 
@@ -92,28 +92,7 @@
         --scrollbar-thumb: var(--scroll-thumb-light);
         --scrollbar-track: var(--scroll-track-light);
 
-        @media (prefers-color-scheme: dark) {
-          --bg: var(--bg-dark);
-          --surface: var(--surface-dark);
-          --surface-2: var(--surface-2-dark);
-          --surface-3: var(--surface-3-dark);
-          --fg: var(--fg-dark);
-          --muted: var(--muted-dark);
-          --border: var(--border-dark);
-          --border-subtle: var(--border-subtle-dark);
-          --accent: var(--accent-dark);
-          --accent-bg: var(--accent-bg-dark);
-          --gemm: var(--gemm-dark);
-          --gemm-bg: var(--gemm-bg-dark);
-          --attn: var(--attn-dark);
-          --attn-bg: var(--attn-bg-dark);
-          --sample: var(--sample-dark);
-          --sample-bg: var(--sample-bg-dark);
-          --danger: var(--danger-dark);
-          --danger-bg: var(--danger-bg-dark);
-          --scrollbar-thumb: var(--scroll-thumb-dark);
-          --scrollbar-track: var(--scroll-track-dark);
-        }
+
 
         @supports (color: light-dark(white, black)) {
           --bg: light-dark(var(--bg-light), var(--bg-dark));
@@ -159,7 +138,7 @@
           --danger-bg: Canvas;
         }
 
-        color-scheme: light dark;
+        color-scheme: light;
         accent-color: var(--accent);
         scrollbar-width: thin;
         scrollbar-color: var(--scrollbar-thumb) var(--scrollbar-track);
@@ -1210,57 +1189,21 @@
     }
   </style>
 
-  <style id="blog-back-nav-style">
-    .blog-back-nav {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      padding: 8px 16px;
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-      font-size: 12px;
-      background: rgba(15, 23, 42, 0.92);
-      color: #cbd5e1;
-      border-bottom: 1px solid rgba(148, 163, 184, 0.18);
-      position: sticky;
-      top: 0;
-      z-index: 9999;
-      backdrop-filter: blur(8px);
-    }
-    .blog-back-nav a {
-      color: #e2e8f0;
-      text-decoration: none;
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-      padding: 4px 10px;
-      border-radius: 6px;
-      border: 1px solid rgba(148, 163, 184, 0.25);
-      transition: border-color 0.15s, color 0.15s;
-    }
-    .blog-back-nav a:hover {
-      border-color: #38bdf8;
-      color: #38bdf8;
-    }
-    .blog-back-nav .blog-home-link {
-      border: none;
-      color: #94a3b8;
-      padding: 4px 6px;
-    }
-  </style>
+<meta name="description" content="从一段推理记录里，分清发起任务和执行任务各花了多久。">
+<link rel="icon" href="/cabin.svg">
+<link rel="stylesheet" href="./cabin.css">
 </head>
-<body>
-<nav class="blog-back-nav" aria-label="返回博客">
-  <a href="/demos/"><span>←</span><span>返回交互图解目录</span></a>
-  <a class="blog-home-link" href="/">远垌的木屋</a>
-</nav>
+<body class="cabin-page">
+<nav class="cabin-nav" aria-label="站内导航"><a href="/"><img src="/cabin.svg" width="40" height="40" alt="">远垌的木屋</a><a href="/demos/">所有图解 →</a></nav>
 
   <header class="shell">
     <a href="#main-title" class="skip-link visually-hidden">跳至主内容</a>
     <div class="hero-card">
       <div class="hero-top">
         <div>
-          <h1 id="main-title" tabindex="-1">PyTorch Profiler 与 Nsight 性能调优实战看板</h1>
-          <p class="hero-sub">把大厂 JD「性能分析与实际工作负载调优经验」锚定到 <code>nano-vllm</code> 真实抓拍数据（Colab G4 · RTX PRO 6000 Blackwell 600W · Commit <code>72f993c</code>）</p>
+          <div class="cabin-kicker" data-pagefind-body>PyTorch Profiler 与 Nsight</div>
+          <h1 id="main-title" tabindex="-1" data-pagefind-body data-pagefind-meta="title">时间线里空着的那段，谁在等谁？</h1>
+          <p class="hero-sub">从一段推理记录里，分清发起任务和执行任务各花了多久。 记录来自 nano-vLLM 在 Colab G4 上的一次运行（版本 <code>72f993c</code>）。</p>
         </div>
         <div class="hw-pills">
           <span class="pill">可达算力峰值 <code>403 TFLOPS</code></span>
@@ -1270,24 +1213,22 @@
         </div>
       </div>
 
-      <div class="tldr">
-        <strong class="tldr-title">三句核心结论（面试开场 30 秒骨架）</strong>
+      <details class="cabin-fold"><summary>怎么看这份记录？</summary>
         <ol>
-          <li><strong>净耗时与拆占比必须分家</strong>：正式报吞吐和阶段净墙钟只认裸跑 <code>CUDA event</code>；开 <code>PyTorch Profiler</code> 只为拆内部算子占比（<code>C=64</code> 下探针本身会让单步从 <code>51.94 ms</code> 虚胖到 <code>53.41 ms</code>）。</li>
-          <li><strong>开了 CUDA Graph 照样能精准归因</strong>：Python 侧一次 <code>cudaGraphLaunch</code> 异步射出 636 个 GPU 算子，靠 Chrome Trace JSON 里的驱动关联号 <code>correlation</code> 把底层 <code>kernel</code> 100% 归回 <code>propose / verify / ctx_store / accept</code> 四阶段（未归因 <code>0.00 ms</code>）。</li>
-          <li><strong>调优按「宏观气泡 → 启动空隙 → 硬件 SOL」三刀递进</strong>：先看 GPU 轨道有没有大段空转气泡（如 <code>183 ms</code> Python Gen2 GC 停顿），再看微秒级启动碎片（<code>launch-bound</code>），最后拿慢算子对比实测 <code>SOL</code> 下限——只有手写算子查内部停顿原因时才用 <code>ncu -k</code> 单点解剖，绝不对端到端服务裸开 <code>ncu</code>。</li>
-        </ol>
-      </div>
+          <li>先看不开采集时花了多久。同样是 64 条请求，这一轮从 51.94 ms 变成了 53.41 ms，多出的时间里有采集本身的开销。</li>
+          <li>把时间线拉近。用记录里的关联号 <code>correlation</code>，把显卡上的计算和主机发起的调用对起来。</li>
+          <li>先找一整段空闲，再看两次计算之间的小空隙。这次有一段 183 ms 的停顿，最后查到了 Python 的垃圾回收。</li>
+        </ol></details>
     </div>
   </header>
 
   <main class="shell">
     <div class="tabs-wrap">
       <div class="tablist scroller" focusgroup="tablist nomemory" aria-label="性能调优学习模块">
-        <button type="button" id="tab-trace" aria-selected="true" focusgroupstart>1. Perfetto 轨道交互认图</button>
-        <button type="button" id="tab-code">2. sol-profile.py 源码防穿帮</button>
-        <button type="button" id="tab-matrix">3. 三大工具分工与全档 SOL 账本</button>
-        <button type="button" id="tab-qa">4. 大厂真题自检手风琴</button>
+        <button type="button" id="tab-trace" aria-selected="true" focusgroupstart>时间线</button>
+        <button type="button" id="tab-code">读源码</button>
+        <button type="button" id="tab-matrix">测量工具</button>
+        <button type="button" id="tab-qa">自测</button>
       </div>
 
       <div class="panels-stack">
@@ -1310,7 +1251,7 @@
                 <span role="separator" aria-orientation="vertical"></span>
                 <div role="group" aria-label="连线与实操路径">
                   <button type="button" class="tb-btn" id="btn-toggle-corr" aria-pressed="true">Correlation 归因连线</button>
-                  <button type="button" class="tb-btn" id="btn-copy-trace">复制本地 Trace 路径</button>
+                  <button type="button" class="tb-btn" id="btn-copy-trace">复制相对路径</button>
                 </div>
               </div>
               <p role="status" class="live-status" id="toolbar-status"></p>
@@ -1359,7 +1300,7 @@
               </article>
 
               <article class="inspector-card" id="inspector-decision">
-                <h2 class="sec-h2">从现象到工程下刀（面试怎么讲）</h2>
+                <h2 class="sec-h2">找到空档以后，接着查什么？</h2>
                 <p id="insp-mechanism"></p>
                 <div class="callout-box" id="insp-analogy"></div>
                 <div class="callout-box warn" id="insp-action"></div>
@@ -1369,7 +1310,7 @@
             <div class="callout-box">
               <strong>2 分钟把「经验为 0」变成亲手实操：</strong>
               打开 Chrome 访问 <code>https://ui.perfetto.dev</code>，点击左侧 <strong>Open trace file</strong>，把你本机现成的抓拍文件
-              <code>/Users/tianyuantong/agent/workspace/项目/nano-vllm/outputs/sol-g4-72f993c/trace-dspark_k7-C64-L1300.json.gz</code>
+              <code>outputs/sol-g4-72f993c/trace-dspark_k7-C64-L1300.json.gz</code>
               直接拖进去（无需解压）。按 <kbd>W</kbd> 放大一轮，点任意一个 <code>cudaGraphLaunch</code>，你会亲眼看到 Perfetto 画出跟上面一模一样的绿色箭头直指下方 <code>stream 7</code> 的 636 个算子！
             </div>
           </div>
@@ -1378,8 +1319,8 @@
         <div role="tabpanel" aria-labelledby="tab-code" id="panel-code" hidden="until-found">
           <div class="panel-body">
             <div>
-              <h2 class="sec-h2"><code>outputs/colab/sol-profile.py</code> 三处核心防坑机制（面试官一追问就能讲透）</h2>
-              <p class="muted">之前代码是 Agent 写的，你只要掌握以下按真实执行顺序排列的 3 段关键逻辑，面试官问「你们怎么拿 PyTorch Profiler 拆 CUDA Graph 的？」就绝不可能穿帮。</p>
+              <h2 class="sec-h2"><code>outputs/colab/sol-profile.py</code> 怎样记录一轮推理？</h2>
+              <p class="muted">顺着这三段代码，看看怎么把时间线上的一次调用，追到显卡上实际执行的那段计算。</p>
             </div>
 
             <figure class="code-figure">
@@ -1617,7 +1558,7 @@ ranges.phase_of.clear()                                                 <span cl
           <div class="panel-body">
             <div class="accordion-head">
               <div>
-                <h2 class="sec-h2" id="qa-heading">大厂高频面试真题自检（先默想 15 秒，再点开核对话术）</h2>
+                <h2 class="sec-h2" id="qa-heading">合上答案，自己试着说说</h2>
                 <p class="muted">选自本地面经库真实考题，全部用你自己的 <code>nano-vllm</code> 一手实测数字作答，零编造、零心虚。</p>
               </div>
               <button type="button" class="tb-btn" commandfor="interview-accordion" command="--toggle-all" aria-expanded="false">
@@ -1648,15 +1589,15 @@ ranges.phase_of.clear()                                                 <span cl
                 <summary>[001-Q11 寒武纪一面] 什么时候光靠 PyTorch Profiler 不够，必须上 Nsight Systems (nsys) 或 Nsight Compute (ncu)？</summary>
                 <div class="qa-answer">
                   <p><strong>什么时候切 <code>nsys</code>（跨出单进程 Python 视野）：</strong>当系统演进到多卡多进程（比如我们做的双卡 <code>1P1D</code> Prefill-Decode 分离，靠进程间传 KV cache），或者怀疑操作系统线程被抢占、PCIe 异步拷贝和计算流没重叠好时，<code>PyTorch Profiler</code> 看不到进程外和 OS 调度事件，这时候在命令外包一层 <code>nsys profile -t cuda,nvtx,osrt</code> 看全局时间轴。</p>
-                  <p><strong>什么时候切 <code>ncu</code>（单算子内部开胸）：</strong><code>PyTorch Profiler</code> 结合手工算出的字节数/FLOPs 只能算出「这个算子只达到了 61% 的可达带宽」，但看不见它肚子里的硬件计数器。只有当我们自己手写 Triton / CUDA 算子（比如融合残差归一化或稀疏采样算子）跑不到预期 SOL，需要确认到底是<strong>寄存器过多压低了 SM 驻留度（Occupancy）</strong>、<strong>片上 Shared Memory Bank Conflict</strong>，还是<strong>非合并访存导致 L2/HBM 实际读写字节虚高</strong>时，才写一个最小单算子复现脚本，用 <code>ncu --set full -k &lt;kernel名&gt;</code> 看它的 Roofline 和 <code>Warp State Statistics</code>（比如是不是卡在 <code>Stall Long Scoreboard</code> 等显存返回）。绝不能对着完整推理引擎裸跑 <code>ncu</code>。</p>
+                  <p><strong>什么时候切 <code>ncu</code>（查看单个算子）：</strong><code>PyTorch Profiler</code> 结合手工算出的字节数/FLOPs 只能算出「这个算子只达到了 61% 的可达带宽」，但看不见它肚子里的硬件计数器。只有当我们自己手写 Triton / CUDA 算子（比如融合残差归一化或稀疏采样算子）跑不到预期 SOL，需要确认到底是<strong>寄存器过多压低了 SM 驻留度（Occupancy）</strong>、<strong>片上 Shared Memory Bank Conflict</strong>，还是<strong>非合并访存导致 L2/HBM 实际读写字节虚高</strong>时，才写一个最小单算子复现脚本，用 <code>ncu --set full -k &lt;kernel名&gt;</code> 看它的 Roofline 和 <code>Warp State Statistics</code>（比如是不是卡在 <code>Stall Long Scoreboard</code> 等显存返回）。绝不能对着完整推理引擎裸跑 <code>ncu</code>。</p>
                 </div>
               </details>
 
               <details>
-                <summary>[诚实防穿帮题] JD 里写了 Nsight / ROCm / Neuron Profiler，如果面试官直接问「你亲手敲过 ncu 或国产卡 profiler 吗」，怎么答既诚实又加分？</summary>
+                <summary>这次排查用了哪些工具？什么情况下还得用 Nsight Compute？</summary>
                 <div class="qa-answer">
-                  <p><strong>标准高分答法（不装懂 + 亮出已落地的硬核等价物）：</strong></p>
-                  <p>「实话实说，在这个投机解码引擎项目里，我主力深度使用的是 <strong><code>PyTorch Profiler</code>（Kineto Chrome Trace + Perfetto）配合自建的硬件可达 SOL 对照账本</strong>，没有在端到端流程里硬套 <code>ncu</code>——原因很明确：我们引擎底层调的是成熟的 cuBLASLt 和 FlashAttention/FlashInfer，通过 <code>PyTorch Profiler</code> 的 <code>correlation</code> 归因加上双基准实测天花板（<code>403 TFLOPS</code> / <code>1.52 TB/s</code>），已经能把每一毫秒精准拆到『C=64 矩阵乘达 80% SOL 算力墙、注意力因 GQA 未打包卡在 61% 带宽、采样卡在 311 MB FP32 显存搬运、尾延迟毛刺来自 CPython Gen2 GC』，瓶颈全在框架调度与数据契约层，不需要进第三方闭源算子内部数寄存器。如果入职后涉及自研定制算子（CUDA/Triton 或国产芯片算子），我清楚先用系统级 Trace 锁定慢算子、再抽单算子最小脚本用 <code>ncu -k</code>（或 ROCm 的 <code>rocprofv3</code>、昇腾 <code>msprof</code>）查硬件 Roofline 与访存停顿的标准闭环，工具界面换一套快捷键两天就能上手，背后的<strong>硬件天花板建模与剥洋葱定位逻辑</strong>我已经完整跑通了。」</p>
+                  <p>这次我用 PyTorch Profiler 记录调用，在 Perfetto 里把它们和显卡时间线对齐，再拿实测的算力与显存带宽做对照。</p>
+                  <p>如果问题缩小到一个自己写的算子，我会单独跑它，用 Nsight Compute 看访存和计算各花了多少时间。这样就能决定下一步改哪段代码。</p>
                 </div>
               </details>
             </section>
@@ -1667,7 +1608,7 @@ ranges.phase_of.clear()                                                 <span cl
   </main>
 
   <footer class="shell footer-note">
-    <p>单文件离线交互讲义 · 数据全部锚定自 <code>nano-vllm</code> 实测产物（<code>sol-profile.py</code> / <code>profile-dspark_k7-C64-L1300.json</code> / <code>2026-11-08-M5卡点报告.md</code> / <code>2026-10-31-ctx_store慢轮诊断.md</code>）</p>
+    <p>数据来自 <code>nano-vllm</code> 实测产物（<code>sol-profile.py</code> / <code>profile-dspark_k7-C64-L1300.json</code> / <code>2026-11-08-M5卡点报告.md</code> / <code>2026-10-31-ctx_store慢轮诊断.md</code>）</p>
   </footer>
 
   <script>
@@ -1956,7 +1897,7 @@ ranges.phase_of.clear()                                                 <span cl
               ],
               mechanism: "636 个算子如果靠 Python 逐个发射，光 CPU 解释器加驱动队列开销就要多烧掉近 9 ms；放进 CUDA Graph 后，636 个算子的硬件衔接总空隙被压到了 0.79 ms（每次仅 ~1.2 µs）。",
               analogy: "类比（先说断点）：像网络发包开启硬件 TSO/GSO 卸载，内核不再为每个 MTU 分片跑一遍协议栈。但不一样的地方在于：CUDA Graph 要求每次重放的显存地址固定不变，动态 batch 必须靠预分配最大缓冲池并切片重指或分档捕获配合。",
-              action: "面试加分点：当面试官问『怎么看是不是 launch-bound』，回答：直接用阶段墙钟减去流上所有 kernel 耗时之和得到 gap_ms——C=1 草稿 gap 占 16% 是典型启动受限，而 Graph 内的 Verify gap 仅占 2%。"
+              action: "把相邻任务的空隙标出来。这里草稿阶段约有 16% 的时间没在执行计算。下一步查主机有没有及时提交任务，并检查多条流是否重叠。"
             },
             ctx_gpu: {
               title: "ctx_store 阶段 · 图外执行的隐形定时炸弹（0.55 ms）",
@@ -1997,7 +1938,7 @@ ranges.phase_of.clear()                                                 <span cl
 
         layer: {
           bannerTitle: "场景 ②：把 Verify 放大 36 倍看单层 Transformer（总宽 1,060 µs ≈ 1.06 ms）",
-          bannerSub: "这正是你在 Perfetto 里连按 5 次 W 键看到的单层微观结构：一眼认清什么叫算力块、带宽块和微秒级启动缝隙！",
+          bannerSub: "放大单层，看看两段短计算之间隔了多久。",
           unit: "µs",
           total: 1060,
           ticks: [0, 200, 400, 600, 800, 1060],
@@ -2065,7 +2006,7 @@ ranges.phase_of.clear()                                                 <span cl
               ],
               mechanism: "矩阵乘做 2·M·N·K 次乘加，当 M = C×(k+1) = 64×8 = 512 时，每从显存读入 1 字节 BF16 权重就能在片上复用 512 次，远超这张卡 265 FLOP/Byte 的拐点，瓶颈彻底从显存带宽切换到 Tensor Core 数学吞吐。",
               analogy: "类比（先说断点）：像把大块数据读进 CPU L1 Cache 后做 512 轮密集哈希运算，内存总线早就闲下来了，全看 ALU 核心够不够快。但不一样的地方在于：GPU 靠几千个并发线程块在寄存器级直接分摊矩阵分块。",
-              action: "面试考点：如果面试官问『这时候上 FP8 量化有用吗？』，答：非常有用！在 C=64 算力受限区，FP8 Tensor Core 理论算力翻倍，既降带宽又直接把这 23.91 ms 算力墙劈掉近一半！"
+              action: "这 23.91 ms 里有多少能靠降低精度省下来？先用相同输入对照两种精度的耗时，再核对输出质量。"
             },
             l_norm1: {
               title: "单层显微镜 · Triton 融合小算子（RMSNorm / RoPE / SiLU）",
@@ -2152,7 +2093,7 @@ ranges.phase_of.clear()                                                 <span cl
                 "为什么 CUDA event 计时也跟着虚高了 183 ms？因为段尾的 end_event.record() 是由 Python 线程调用的！GPU 早在 0.25 ms 时就跑完了 30 个算子，但 Python 在进入 record() 前触发了 Gen2 GC，等 183 ms 后 CPU 醒来才把结束事件塞进流里！",
                 "为什么间隔步数呈精准 1.252 倍几何级数增长？因为 CPython 3.10+ 的 Gen2 触发公式要求 long_lived_pending / long_lived_total > 25%！"
               ],
-              mechanism: "这是面试里含金量极高的一手排障故事（有疑问、有排除法、有源码与数学实锤）：起初看到 ctx_store 偶发 183 ms 慢轮，第一反应怀疑是不是显存碎片重分配或 torch.compile 重新编译；但核对编译计数为 0，且两次慢轮间隔步数 7552/3206 与 12553/7552 恰好卡在 1.25 倍附近——直接锁定 CPython 分代垃圾回收器的 25% 比例门限！挂上 gc.callbacks 当场抓获 Gen2 回收耗时 247/329/415 ms，与慢轮毫秒级严丝合缝。",
+              mechanism: "起初看到 ctx_store 偶发 183 ms 慢轮，第一反应怀疑是不是显存碎片重分配或 torch.compile 重新编译；但核对编译计数为 0，且两次慢轮间隔步数 7552/3206 与 12553/7552 恰好卡在 1.25 倍附近——直接锁定 CPython 分代垃圾回收器的 25% 比例门限！挂上 gc.callbacks 当场抓获 Gen2 回收耗时 247/329/415 ms，与慢轮毫秒级严丝合缝。",
               analogy: "类比（先说断点）：像 Java 后端服务平时 P50 只要 2 ms，但老年代涨满 25% 触发一次 Stop-The-World Full GC，监控探针把整个 GC 停顿全算进了当前正在处理的那个轻量 Redis 请求头上。但不一样的地方在于：这里连显卡价值几万美元的算力也跟着白白空转了 183 ms。",
               action: "根治方案：推理稳态热路径上冻结长寿对象池、禁用自动分代 GC（改在请求清空的空闲窗口手动或定步轻量回收），彻底消灭百毫秒级 ITL p99 尖峰。"
             },
@@ -2168,9 +2109,9 @@ ranges.phase_of.clear()                                                 <span cl
                 "图外的 ctx_store 每步调 @torch.compile 包装器，每次产生约几十个未及时释放的容器引用升入老年代",
                 "模型加载与编译框架本身已在老年代驻留了约 55 万个对象，一旦触发 Gen2 就要全盘遍历链表判环"
               ],
-              mechanism: "只看平均值或中位数（Q_steady 仅波动不到 0.5%）根本发现不了这个坑，只有严查『单步 > 3 倍中位数作废闸门』和『ITL p99 尾延迟』才能把它揪出来——这也是为什么大厂面试特别爱问 P99 毛刺排查。",
+              mechanism: "只看平均值或中位数（Q_steady 仅波动不到 0.5%）根本发现不了这个坑，只有严查『单步 > 3 倍中位数作废闸门』和『ITL p99 尾延迟』才能把它揪出来。",
               analogy: "类比（先说断点）：像内核路由表每分钟漏几个条目，平时转发速率一点不掉，直到触发全局哈希表重整锁死转发面。但不一样的地方在于：Python GC 只冻住当前解释器线程，硬件流本身没崩，只是断粮了。",
-              action: "面试一句话总结：『平均吞吐看 GPU 满载段（算 SOL），P99 尾延迟毛刺先查 CPU 供粮线程（GC、编译重入、GIL 争抢、日志同步 IO）。』"
+              action: "碰到偶发的长停顿，也要查主机那一侧的垃圾回收、重新编译和同步写日志。"
             },
             ntu_power: {
               title: "横向对比：气泡变慢 vs 功耗墙降频变慢（一眼区分两种慢法）",
@@ -2185,7 +2126,7 @@ ranges.phase_of.clear()                                                 <span cl
                 "GPU 轨特征完全相反：GC 慢轮是『算子宽度不变（0.25 ms），后面拖着 182 ms 大白条』；300W 功耗墙是『完全没有白条，但每个绿色 GEMM 块本身被均匀拉宽了 1.47 倍』！",
                 "集群实战坑：虚拟化或特定驱动下降频原因掩码恒为 0x0，必须直接记录开跑前后的实测 sm_clock_mhz！"
               ],
-              mechanism: "把这两个真实案例放在一起讲，面试官立刻知道你真正在不同机器（600W 直通卡 vs 300W 集群卡）上调过负载：为什么同一个 commit 在 Colab 快 15%，搬上集群反而倒退 8%？因为 C=1 低负载功耗不满 300W 频率高，C=64 投机验证把 Tensor Core 灌满撞上 300W 墙被迫降频到 1610 MHz，偏心惩罚了高算力密度的投机线。",
+              mechanism: "为什么同一个 commit 在 Colab 快 15%，搬上集群反而倒退 8%？因为 C=1 低负载功耗不满 300W 频率高，C=64 投机验证把 Tensor Core 灌满撞上 300W 墙被迫降频到 1610 MHz，偏心惩罚了高算力密度的投机线。",
               analogy: "类比（先说断点）：GC 气泡像工人站在流水线旁等上游送零件（停工待料）；功耗降频像供电局拉闸限电，传送带转速直接被调慢了三分之一（全员慢动作）。",
               action: "实验纪律沉淀：所有 benchmark JSON 强制记录开跑前后 gpu_state（功耗、温度、实测 SM 频率），不同功耗上限的机器绝不混表比较。"
             }
@@ -2468,7 +2409,7 @@ ranges.phase_of.clear()                                                 <span cl
       });
 
       const btnCopy = document.getElementById("btn-copy-trace");
-      const tracePath = "/Users/tianyuantong/agent/workspace/项目/nano-vllm/outputs/sol-g4-72f993c/trace-dspark_k7-C64-L1300.json.gz";
+      const tracePath = "outputs/sol-g4-72f993c/trace-dspark_k7-C64-L1300.json.gz";
       btnCopy.addEventListener("click", async () => {
         try {
           await navigator.clipboard.writeText(tracePath);

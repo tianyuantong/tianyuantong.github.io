@@ -1,17 +1,17 @@
 ---
-title: 10 · GPU 算子与编译执行：显存合并、torch.compile 与 CUDA Graph 边界
+title: GPU 在等谁把下一条指令送来？
 published: 2026-11-28
-description: 梳理 Memory Coalescing / Bank Conflict、torch.compile 编译栈、FULL 与 PIECEWISE CUDA Graph 捕获边界及 pad_block_id 防污染机制。
+description: 从编译、算子融合到计算图重放，看看哪些重复工作能提前做。
 tags: [LLM 推理, CUDA Graph, torch.compile, GPU 算子]
 category: 大模型推理
 draft: false
 ---
 
-**前置概念**：`CUDA graph`、`piecewise CUDA graph`、`TorchDynamo / graph break`、`TorchInductor`、`operator fusion`、`launch-bound`、`epilogue fusion`
+如果模型每生成一步，程序都要按同样顺序给显卡派一遍活，能不能把这一串操作先录下来，下次直接重放？
 
-按“**编译优化执行链路（`torch.compile`：Dynamo $\to$ Inductor $\to$ Triton） $\to$ 计算图捕获策略（`FULL` vs `PIECEWISE` CUDA Graph） $\to$ 静态图分桶与哑元硬件级隔离 $\to$ 自定义算子融合 ROI 评估与实战避坑**”整理。
+再给它添个麻烦。上一轮有四个请求，这一轮只剩三个。录好的那张图还能用吗？
 
----
+> 动手试试　[显存装得下，为什么还会慢？](/demos/hbm-fullstack-inference.html)
 
 ## 一、`torch.compile` 四步执行链路与自定义算子接入
 
@@ -37,7 +37,7 @@ Python 函数 (如 RMSNorm.forward)
 
 ---
 
-## 二、`CUDA Graph` 捕获策略：`FULL` vs `PIECEWISE` 与分桶哑元隔离
+## 二、换一批输入，哪些计算图还能重放？
 
 ### 1. vLLM 默认 `PIECEWISE`（分段图）vs `nano-vllm` `FULL`（整图）
 
@@ -70,7 +70,7 @@ Python 函数 (如 RMSNorm.forward)
 
 ---
 
-## 三、编译与算子层四大实战踩坑与算子开发 ROI 裁决
+## 三、什么情况下值得自己写算子？
 
 ### 1. 我们亲手抓到的 4 个底裤级编译/算子 Bug
 1. **`torch._dynamo.config.recompile_limit = 8` 导致 Graph 与 Eager 数值分叉**：`RMSNorm` 和 `RoPE` 被 Target、Draft 及多种形状共用，超过默认 8 次重编译上限后第 9 种形状静默退回未编译 Eager 算子（浮点归约顺序改变）。显式调大 `recompile_limit = 64`（`model_runner.py:21`）后，`max_diff = 0.0` 逐位一致。
@@ -90,7 +90,7 @@ Python 函数 (如 RMSNorm.forward)
 
 ---
 
-## 四、深度阅读与手撕练习
+## 四、延伸阅读和练习
 
 1. **本项目算子评估与源码**：
    - nano-vllm 演进全史（专题深挖：七大卡壳阶段自定义算子 ROI 评估总表）

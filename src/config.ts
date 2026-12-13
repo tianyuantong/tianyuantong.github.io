@@ -12,8 +12,8 @@ export const siteConfig: SiteConfig = {
 	subtitle: "技术笔记与日常随笔",
 	lang: "zh_CN",
 	themeColor: {
-		hue: 205, // 青蓝色调（0~360 可随时调整，访客也可点右上角调色盘预览）
-		fixed: false,
+		hue: 170,
+		fixed: true,
 	},
 	banner: {
 		enable: true,
@@ -80,5 +80,5 @@ export const licenseConfig: LicenseConfig = {
 };
 
 export const expressiveCodeConfig: ExpressiveCodeConfig = {
-	theme: "github-dark",
+	theme: "github-light",
 };

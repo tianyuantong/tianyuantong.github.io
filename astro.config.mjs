@@ -1,9 +1,9 @@
+import { readdirSync } from "node:fs";
 import sitemap from "@astrojs/sitemap";
 import svelte from "@astrojs/svelte";
 import tailwind from "@astrojs/tailwind";
 import { pluginCollapsibleSections } from "@expressive-code/plugin-collapsible-sections";
 import { pluginLineNumbers } from "@expressive-code/plugin-line-numbers";
-import swup from "@swup/astro";
 import expressiveCode from "astro-expressive-code";
 import icon from "astro-icon";
 import { defineConfig } from "astro/config";
@@ -25,28 +25,14 @@ import { remarkMermaid } from "./src/plugins/remark-mermaid.mjs";
 import { remarkReadingTime } from "./src/plugins/remark-reading-time.mjs";
 import { pluginCustomCopyButton } from "./src/plugins/expressive-code/custom-copy-button.js";
 
-// https://astro.build/config
+const site = "https://tianyuantong.github.io/";
 export default defineConfig({
-	site: "https://tianyuantong.github.io/",
+	site,
 	base: "/",
 	trailingSlash: "always",
 	integrations: [
 		tailwind({
 			nesting: true,
-		}),
-		swup({
-			theme: false,
-			animationClass: "transition-swup-", // see https://swup.js.org/options/#animationselector
-			// the default value `transition-` cause transition delay
-			// when the Tailwind class `transition-all` is used
-			containers: ["main", "#toc"],
-			smoothScrolling: true,
-			cache: true,
-			preload: true,
-			accessibility: true,
-			updateHead: true,
-			updateBodyClass: false,
-			globalInstance: true,
 		}),
 		icon({
 			include: {
@@ -69,7 +55,8 @@ export default defineConfig({
 			},
 		},
 		expressiveCode({
-			themes: [expressiveCodeConfig.theme, expressiveCodeConfig.theme],
+			themes: [expressiveCodeConfig.theme, "github-dark"],
+			themeCssSelector: (theme) => theme.name === "github-dark" ? ".dark" : ":root:not(.dark)",
 			plugins: [
 				pluginCollapsibleSections(),
 				pluginLineNumbers(),
@@ -113,7 +100,11 @@ export default defineConfig({
 			}
 		}),
         svelte(),
-		sitemap(),
+		sitemap({
+			customPages: readdirSync(new URL("./public/demos/", import.meta.url))
+				.filter((file) => file.endsWith(".html"))
+				.map((file) => new URL("demos/" + file, site).href),
+		}),
 	],
 	markdown: {
 		remarkPlugins: [

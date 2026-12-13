@@ -1,26 +1,17 @@
 <!DOCTYPE html>
-<html lang="zh-CN">
+<html lang="zh-CN" class="light">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>金融私有云（华为云 Stack 8.5）· 3b1b 风格 2.5D 架构分镜图</title>
-  <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
-    <script>
-    (function () {
-      var t = localStorage.getItem('theme');
-      if (t === 'dark' || ((!t || t === 'auto') && window.matchMedia('(prefers-color-scheme: dark)').matches)) {
-        document.documentElement.classList.add('dark');
-      }
-    })();
-  </script>
+  <title>一台云主机，究竟在哪座机房？ · 金融云　/　华为云 Stack 8.5 · 远垌的木屋</title>
   <style>
     :root {
-      --background: #f8fafc;
+      --background: #FBFAF2;
       --foreground: #0f172a;
       --card: #ffffff;
       --border: #e2e8f0;
       --muted-foreground: #475569;
-      --primary: #0284c7;
+      --primary: #147368;
       --primary-foreground: #ffffff;
     }
     html.dark {
@@ -69,49 +60,45 @@
       font-variant-numeric: tabular-nums;
     }
   </style>
+<meta name="description" content="从机柜往上看，沿着网络一直找到租户和业务系统。">
+<link rel="icon" href="/cabin.svg">
+<link rel="stylesheet" href="./cabin.css">
 </head>
-<body class="bg-[var(--background)] text-[var(--foreground)] antialiased m-0 p-0">
-  <nav aria-label="返回博客" class="max-w-[1480px] mx-auto px-4 pt-3 flex items-center justify-between text-xs text-[var(--muted-foreground)]">
-    <a href="/demos/" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border border-[var(--border)] bg-[var(--card)] text-[var(--foreground)] no-underline hover:border-[var(--primary)] transition-colors">
-      <span>←</span><span>返回交互图解目录</span>
-    </a>
-    <a href="/" class="text-[var(--muted-foreground)] hover:text-[var(--primary)] no-underline transition-colors">远垌的木屋</a>
-  </nav>
-  <div class="max-w-[1460px] mx-auto px-4 py-3.5 space-y-3">
-    <!-- Compact Executive Header -->
+<body class="cabin-page" data-guide="rack">
+<nav class="cabin-nav" aria-label="站内导航"><a href="/"><img src="/cabin.svg" width="40" height="40" alt="">远垌的木屋</a><a href="/demos/">所有图解 →</a></nav>
+<main class="cabin-story">
+  <div class="cabin-kicker" data-pagefind-body>金融云　/　华为云 Stack 8.5</div>
+  <h1 data-pagefind-body data-pagefind-meta="title">一台云主机，究竟在哪座机房？</h1>
+  <section class="cabin-guide">
+    <svg class="guide-visual" viewBox="0 0 720 430" role="img" aria-label="从机柜往上看，沿着网络一直找到租户和业务系统。"></svg>
+    <div>
+      <div class="guide-copy" aria-live="polite"><h2>金融云</h2><p>从机柜往上看，沿着网络一直找到租户和业务系统。</p></div>
+      <div class="cabin-controls"><button class="guide-next">下一步 →</button><button class="guide-back" hidden>上一步</button></div>
+    </div>
+  </section>
+  <p class="cabin-tip">机房用甲、乙、丙代称。图中省略了备用链路。这里一个区域对应一座机房，换一套部署，划法也会跟着变。</p>
+  <details class="canvas-detail">
+    <summary>展开完整架构图与参数</summary>
+    <p class="cabin-tip">完整图可以左右滑动，点图里的部件看细节。</p>
     <header class="bg-[var(--card)] border border-[var(--border)] rounded-xl px-4 py-3 space-y-2.5">
       <div class="flex flex-wrap items-center justify-between gap-2">
         <div class="flex flex-wrap items-center gap-2.5">
-          <h1 class="text-base font-semibold tracking-tight m-0">金融私有云（华为云 Stack 8.5）· 3b1b 风格低倾角立体分镜</h1>
+          <strong>金融云　/　华为云 Stack 8.5</strong>
           <span class="text-xs px-2.5 py-0.5 rounded-full border border-[var(--border)] bg-[var(--background)] text-[var(--muted-foreground)] mono-num">
             双机房约 2,000 物理机 / 2 万虚机 · 生产 HCS 2,546 业务虚机
           </span>
         </div>
-        <span class="text-xs text-[var(--muted-foreground)]">依据：13 号全景笔记 · 16 号平台补完笔记</span>
       </div>
 
-      <ul class="grid grid-cols-1 md:grid-cols-3 gap-2 text-xs leading-relaxed list-none p-0 m-0">
-        <li class="rounded-lg border border-[var(--border)] bg-[var(--background)] px-3 py-1.5">
-          <strong class="text-[var(--foreground)]">① 低倾角零遮挡：</strong>
-          <span class="text-[var(--muted-foreground)]">六层悬浮在 16° 浅视角空间，层间留白隔开；支持<strong>逐幕渐进搭建</strong>或<strong>阶梯摊开</strong>彻底无重叠。</span>
-        </li>
-        <li class="rounded-lg border border-[var(--border)] bg-[var(--background)] px-3 py-1.5">
-          <strong class="text-[var(--foreground)]">② Region = 机房，AZ ≠ 机房：</strong>
-          <span class="text-[var(--muted-foreground)]">光柱直连四角证明 1 个 Region 落满 1 座机房；AZ 只是同机房内宿主机池，全 Region 网元与云墙在 AZ1。</span>
-        </li>
-        <li class="rounded-lg border border-[var(--border)] bg-[var(--background)] px-3 py-1.5">
-          <strong class="text-[var(--foreground)]">③ 动态流线直观读懂：</strong>
-          <span class="text-[var(--muted-foreground)]">红光弹跳撞击 AZ1 盾牌两次演示 <code class="mono-num">ftz</code> 两次过墙，绿光直跨峡谷演示 <code class="mono-num">tz</code> 双活免墙。</span>
-        </li>
-      </ul>
+      <p>从下往上是机房、计算与存储、区域与可用区、虚拟网络、云管平台和租户。先看物理机房，再逐层加上去。红线标出两次安全检查的位置。</p>
     </header>
 
-    <main class="space-y-3">
+    <div class="space-y-3">
       <!-- Story Mode Acts + Visual Lenses -->
       <section aria-label="分镜剧本与视角控制" class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-3 space-y-2.5">
         <!-- Row 1: 6-Act Progressive Story Scrubber (3b1b style!) -->
         <div class="flex flex-wrap items-center justify-between gap-2">
-          <div class="flex flex-wrap items-center gap-1.5" role="group" aria-label="3b1b 分幕渐进搭建">
+          <div class="flex flex-wrap items-center gap-1.5" role="group" aria-label="分幕渐进搭建">
             <button type="button" id="btn-play-story" class="min-h-8 px-3 py-1 text-xs rounded-lg border border-[var(--primary)] bg-[var(--primary)] text-[var(--primary-foreground)] font-medium cursor-pointer">
               ▶ 自动逐幕搭建
             </button>
@@ -149,7 +136,7 @@
           <button type="button" class="pill-btn min-h-7 px-2.5 py-0.5 rounded-md border border-[var(--border)] bg-[var(--background)] cursor-pointer" data-lens="vertical-slice" aria-pressed="false">新核心纵切（租户→机房）</button>
           <button type="button" class="pill-btn min-h-7 px-2.5 py-0.5 rounded-md border border-[var(--border)] bg-[var(--background)] cursor-pointer" data-lens="traffic-cfw" aria-pressed="false">两次过墙 vs 免墙直通</button>
           <button type="button" class="pill-btn min-h-7 px-2.5 py-0.5 rounded-md border border-[var(--border)] bg-[var(--background)] cursor-pointer" data-lens="failure-domain" aria-pressed="false">故障域（Region vs AZ）</button>
-          <button type="button" class="pill-btn min-h-7 px-2.5 py-0.5 rounded-md border border-[var(--border)] bg-[var(--background)] cursor-pointer" data-lens="storage-hexi" aria-pressed="false">存算分离 &amp; 河西桥接</button>
+          <button type="button" class="pill-btn min-h-7 px-2.5 py-0.5 rounded-md border border-[var(--border)] bg-[var(--background)] cursor-pointer" data-lens="storage-legacy" aria-pressed="false">存算分离 &amp; 机房丙桥接</button>
         </div>
       </section>
 
@@ -160,7 +147,7 @@
             id="arch-canvas"
             class="stage-canvas"
             role="img"
-            aria-label="3Blue1Brown 风格华为云 Stack 8.5 金融私有云 2.5D 低倾角六层架构图：从底层雨花、麒麟、河西三座机房与 Spine-Leaf/L3GW 物理网起，逐层无遮挡悬浮展示存算分离底座（KVM/VBS/OceanStor/OBS）、双 Region 与 AZ1-AZ4 故障域池、7 个 VPC 三层安全区与两次过墙动态路径、ManageOne 与 ROMA 控制天桥，以及顶端同心环三层多租户隔离模型。"
+            aria-label="3Blue1Brown 风格华为云 Stack 8.5 金融私有云 2.5D 低倾角六层架构图：从底层机房甲、机房乙、机房丙三座机房与 Spine-Leaf/L3GW 物理网起，逐层无遮挡悬浮展示存算分离底座（KVM/VBS/OceanStor/OBS）、双 Region 与 AZ1-AZ4 故障域池、7 个 VPC 三层安全区与两次过墙动态路径、ManageOne 与 ROMA 控制天桥，以及顶端同心环三层多租户隔离模型。"
           ></canvas>
 
           <!-- 3b1b Style Narrative Subtitle Bar -->
@@ -177,7 +164,7 @@
               <span class="inline-block w-4 h-0 border-t-2 border-dashed border-[#FC6255]"></span><code class="mono-num">ftz</code> 两次过墙弹跳
             </span>
             <span class="inline-flex items-center gap-1.5">
-              <span class="inline-block w-4 h-0 border-t-2 border-dotted border-[#F0AC5F]"></span>存算专网 / ROMA 河西桥接
+              <span class="inline-block w-4 h-0 border-t-2 border-dotted border-[#F0AC5F]"></span>存算专网 / ROMA 机房丙桥接
             </span>
             <span class="inline-flex items-center gap-1.5">
               <span class="inline-block w-4 h-0 border-t-2 border-dashed border-[#C792EA]"></span>OBS 绕开管理墙复制 / 控制面下发
@@ -227,7 +214,7 @@
                 <td class="py-2 pr-3 whitespace-nowrap">控制面</td>
                 <td class="py-2 pr-3">ManageOne SC / OC、SDN 控制器、ServiceStage、APIG、ROMA</td>
                 <td class="py-2 pr-3">管理面主备；开发对 ECS 仅只读</td>
-                <td class="py-2">强制 OBS 桶 → ServiceStage 发布；ManageOne 纳管 VMware 异构栈；ROMA 桥接河西 IBM ESB</td>
+                <td class="py-2">强制 OBS 桶 → ServiceStage 发布；ManageOne 纳管 VMware 异构栈；ROMA 桥接机房丙 IBM ESB</td>
               </tr>
               <tr>
                 <th scope="row" class="py-2 pr-3 font-medium whitespace-nowrap">L4 7 VPC</th>
@@ -239,7 +226,7 @@
               <tr>
                 <th scope="row" class="py-2 pr-3 font-medium whitespace-nowrap">L3 Region / AZ</th>
                 <td class="py-2 pr-3 whitespace-nowrap">逻辑资源池</td>
-                <td class="py-2 pr-3">生产 RG1（雨花主）/ RG2（麒麟备）；管理 AZ + AZ1~AZ4</td>
+                <td class="py-2 pr-3">生产 RG1（机房甲主）/ RG2（机房乙备）；管理 AZ + AZ1~AZ4</td>
                 <td class="py-2 pr-3"><strong>Region = 机房故障域</strong>；AZ 仅防机柜故障</td>
                 <td class="py-2">AZ1 集中 6 台网元 + 3 套云墙；AZ2 一般池（含 4 台容器机/38 CCE 虚机）仅 Region1 有</td>
               </tr>
@@ -253,7 +240,7 @@
               <tr>
                 <th scope="row" class="py-2 pr-3 font-medium whitespace-nowrap">L1 物理机房</th>
                 <td class="py-2 pr-3 whitespace-nowrap">物理实体</td>
-                <td class="py-2 pr-3">雨花（YD 202）、麒麟（GD 204）、河西（HX）；2×Spine CE16808 + Leaf + L3GW</td>
+                <td class="py-2 pr-3">机房甲、机房乙、机房丙；2×Spine CE16808 + Leaf + L3GW</td>
                 <td class="py-2 pr-3">物理建筑、电力、光缆边界</td>
                 <td class="py-2">Spine-Leaf 固定 2 跳；L3GW 对内 BGP EVPN、对外 OSPF /16 出云；HCS 规划 949 台物理机</td>
               </tr>
@@ -261,9 +248,10 @@
           </table>
         </div>
       </details>
-    </main>
-  </div>
-
+    </div>
+  </details>
+</main>
+<script type="module" src="./guide.js"></script>
   <script>
     (() => {
       'use strict';
@@ -275,51 +263,51 @@
         1: {
           maxLayer: 1,
           focusLayer: 1,
-          mod: 'dc-yuhua-qilin',
-          subtitle: '第 1 幕 · 物理大地：三座真实机房（雨花主 / 麒麟备 / 河西老机房）铺底，双 Spine-Leaf 织网，硬件 L3GW 跑 OSPF /16 出云。'
+          mod: 'dc-primary-secondary',
+          subtitle: '第 1 幕　三座机房。甲、乙托管生产云，丙还在跑老系统。先看同一机房里的服务器怎么连。'
         },
         2: {
           maxLayer: 2,
           focusLayer: 2,
           mod: 'compute-storage',
-          subtitle: '第 2 幕 · 存算分离：鲲鹏宿主机无本地业务盘，靠独立 storage_dataX 专网挂载 OceanStor 盘阵；OBS 跨机房复制绕开红色管理防火墙。'
+          subtitle: '第 2 幕　业务数据在共享存储上。宿主机经存储网络读写磁盘，对象存储还有跨机房复制。'
         },
         3: {
           maxLayer: 3,
           focusLayer: 3,
           mod: 'region1-az1',
-          subtitle: '第 3 幕 · Region 与 AZ 真相：垂直光柱把 Region 1/2 分别钉在雨花/麒麟两座机房上；AZ 只是同机房内划的池子，且全 Region 6 网元+3 云墙都在 AZ1。'
+          subtitle: '第 3 幕　甲、乙各对应一个区域。甲里面有几组主机，分在不同可用区的主机也可能受同一次停电影响。'
         },
         4: {
           maxLayer: 4,
           focusLayer: 4,
           mod: 'vpc-app',
-          subtitle: '第 4 幕 · 7 个 VPC 与两次过墙：绿光经 tz 网关跨机房同域双活免墙；红光经 ftz 下潜 L3GW，往返弹跳撞击 AZ1 防火墙盾牌两次才进内网区。'
+          subtitle: '第 4 幕　绿线和红线走的路不同。沿红线从源端走到对端，数一数在哪里做了安全检查。'
         },
         5: {
           maxLayer: 5,
           focusLayer: 5,
           mod: 'manageone-sc',
-          subtitle: '第 5 幕 · 云管天桥与脐带：ManageOne SC 脚下横着红色「ECS 只读隔离刀」强制走 PaaS 发版；OC 下发流表；ROMA Connect 抛金虹连河西 IBM ESB。'
+          subtitle: '第 5 幕　云管平台下发配置。新系统调用老系统时，ROMA Connect 负责转接，业务请求要去机房丙。'
         },
         6: {
           maxLayer: 6,
           focusLayer: 6,
           mod: 'tenant-pyramid',
-          subtitle: '第 6 幕 · 最上层租户合体：顶端三个同心发光环（专用 VDC ⊃ 企业项目 ⊃ 资源空间）罩住全云，彻底屏蔽底下的物理世界。'
+          subtitle: '第 6 幕　回到租户视角。从资源空间找到企业项目，再往下看，它最后用了哪座机房的机器？'
         }
       };
 
       const MODULES = {
         'lens-overview': {
           layer: '全景',
-          layerTag: '六层立体总览 · 3b1b 低倾角无遮挡',
+          layerTag: '六层立体总览 · 分层视图',
           title: '华为云 Stack 8.5 全栈立体结构',
-          subtitle: '雨花（主 Region1）+ 麒麟（备 Region2）+ 河西（存量老核心）',
+          subtitle: '机房甲（主 Region1）+ 机房乙（备 Region2）+ 机房丙（存量老核心）',
           specs: [
             '四朵华为云 Stack：生产双 Region（488 物理机，2,546 业务虚机）+ 开发测试双 Region（433 物理机），另纳管异构 VMware（28 台管理节点）。',
             '逻辑到物理逐层解耦：L6 租户同心环 → L5 云管天桥 → L4 7 VPC 安全带 → L3 Region/AZ 玻璃池 → L2 存算分离 → L1 三座物理机房。',
-            '点击上方「1~6」按钮可像 3b1b 视频一样逐幕点亮每一层，或切「阶梯摊开」查看零投影重叠视图。'
+            '点上方数字逐层查看。标签挤在一起时，可以切到「阶梯摊开」。'
           ],
           why: '同时满足金融信创（鲲鹏+海光多芯）、监管三层安全隔离、同城双中心容灾与存量 IBM ESB 平滑过渡。',
           pitfall: '东西向跨区两次过墙运维重；双 Region 独立不打通二层，跨机房 IP 会变，容灾必须靠应用双活 + DNS 切流。',
@@ -342,7 +330,7 @@
         'manageone-sc': {
           layer: 'L5',
           layerTag: 'L5 · 云管运营面 & PaaS 流水线',
-          title: 'ManageOne SC + 「ECS 只读隔离刀」+ PaaS 发布',
+          title: 'ManageOne SC + 「云主机只读权限」+ PaaS 发布',
           subtitle: '开发看得到虚机，但绝不许 SSH 手改生产',
           specs: [
             '门户链路：LVS → NGINX01/02 → ManageOne-Tenant → IAM 2.0 → Silvan 注册表路由到各服务控制台。',
@@ -370,15 +358,15 @@
         'roma-bridge': {
           layer: 'L5',
           layerTag: 'L5 · 跨代际协议桥接',
-          title: 'ROMA Connect（新云 ↔ 河西 IBM ESB 金色桥梁）',
+          title: 'ROMA Connect（新云 ↔ 机房丙 IBM ESB 金色桥梁）',
           subtitle: 'APIC 同步编排（HTTP ↔ IBM MQ）+ BFS 异步摆渡',
           specs: [
-            '正向同步：云上微服务发 HTTP → ROMA APIC 转定长/XML IBM MQ 消息 → 经跨机房专线写河西 ESB 请求队列并等回包。',
-            '反向同步：消费河西 IBM ESB 队列 → 转 HTTP 经 APIG 调云上微服务 → 回写响应队列。',
-            '异步广播：BFS 双向桥接云内 RocketMQ 与河西 IBM ESB。'
+            '正向同步：云上微服务发 HTTP → ROMA APIC 转定长/XML IBM MQ 消息 → 经跨机房专线写机房丙 ESB 请求队列并等回包。',
+            '反向同步：消费机房丙 IBM ESB 队列 → 转 HTTP 经 APIG 调云上微服务 → 回写响应队列。',
+            '异步广播：BFS 双向桥接云内 RocketMQ 与机房丙 IBM ESB。'
           ],
-          why: '数年核心迁移窗口期内，云上新系统与河西老核心必须实时协同交易。',
-          pitfall: '新核心落麒麟、老 ESB 仍在河西，跨机房调用拉高时延，2026 年计划在麒麟新建 ESB 逐步剥离。',
+          why: '数年核心迁移窗口期内，云上新系统与机房丙老核心必须实时协同交易。',
+          pitfall: '新核心落机房乙、老 ESB 仍在机房丙，跨机房调用拉高时延，2026 年计划在机房乙新建 ESB 逐步剥离。',
           source: '13 号笔记 §1–§2 · 16 号笔记 §3.2（原件 667、1404）'
         },
         'vpc-dmz': {
@@ -387,12 +375,12 @@
           title: '接入层 VPC：互联网 Web + 外联 VPC',
           subtitle: '互联网与人行/税务专线入口 · 精确 IP:Port 收敛',
           specs: [
-            '互联网 Web VPC：互联网流量必先进 Web 区，进出公网走 CFW-01（20G），内网侧走 CFW-02。',
-            '外联 VPC：对接人行、税务、财政厅专线；2025-05 底连夜由 31 段换为 32.40/32.42 段，归 CFW-02。',
+            '互联网 Web VPC：互联网流量必先进 Web 区，进出公网走 互联网边界防火墙（20G），内网侧走 业务区防火墙。',
+            '外联 VPC 负责接入外部专线，地址调整后需要重新核对安全策略。',
             '2025 Q4 禁用早期 ANY 宽规则，全部按抓包与命中计数收紧到精确五元组。'
           ],
           why: '把行内原有互联网/外联/生产三网物理隔离映射到软件定义 VPC 边界，直接过监管审计。',
-          pitfall: '外联换入 32.40/32.42 后落进 32.0.0.0/8，暴露了早期 APP 单网关规则包圆风险，倒逼双网关重构。',
+          pitfall: '外联换段后，新地址和旧规则的范围重叠。一次变更牵动了不同业务的策略，后来将两类流量分给不同的网关。',
           source: '13 号笔记 §5 · 16 号笔记 §4（原件 520、665、834、1272）'
         },
         'vpc-app': {
@@ -401,7 +389,7 @@
           title: 'APP 层 VPC（app / oms）：tz 免墙 + ftz 过墙双网关',
           subtitle: '2025-11 删掉重建虚拟网关重构的核心战场',
           specs: [
-            '含互联网业务 VPC（app）与办公 VPC（oms），互不直通；分别由 CFW-02（40G）和 CFW-03（10G）防护。',
+            '含互联网业务 VPC（app）与办公 VPC（oms），互不直通；分别由 业务区防火墙（40G）和 管理区防火墙（10G）防护。',
             '2025-11 Region2 上线时删掉重建网关，拆出 tz（同质免墙，直通云下生产库与跨 Region 同名双活）和 ftz（非同质过两次墙）。',
             '跨安全区访问出源 VPC、进目的 VPC 时经 L3GW 往返引流 AZ1 云墙各一次。'
           ],
@@ -416,7 +404,7 @@
           subtitle: '/17 切 4 大业务域 · “内网放大段，外围收口”',
           specs: [
             '内网 VPC（/17）内部分为核心、重要、一般、数据四个子网，新一代核心系统落在核心子网。',
-            '运维与 2025-04 新增的研发管理 VPC 归 CFW-03；内网 VPC 归 CFW-02。',
+            '运维与 2025-04 新增的研发管理 VPC 归 管理区防火墙；内网 VPC 归 业务区防火墙。',
             '策略铁律：虽然东西向仍需两次过墙，但内网侧 CFW 放网段级策略，细粒度五元组全部卡在接入层与 APP 层。'
           ],
           why: '在架构不可省去第二次过墙的约束下，避免内网核心防火墙规则爆炸。',
@@ -439,13 +427,13 @@
         },
         'region1-az2': {
           layer: 'L3',
-          layerTag: 'L3 · Region 1 独有池（麒麟无此池）',
+          layerTag: 'L3 · Region 1 独有池（机房乙无此池）',
           title: 'AZ2 一般应用池 + 4 台容器物理机（38 台 CCE 虚机）',
           subtitle: '512G 内存先满瓶颈 · 虚机套容器真相',
           specs: [
             '一般应用 512G 鲲鹏组（1:3 超分摊 1.9GB/vCPU）：2026-01 内存分配率 91.6% 先于 CPU（85.4%）吃紧；后续扩容全改 1TB 机型。',
             '容器主机组仅 4 台 1TB 鲲鹏机（含 1 台 HA），切出 38 台 16U64G KVM 虚机；2025 年 0 个业务用容器，全部仅跑 APIG/注册中心等 PaaS。',
-            '仅雨花 Region1 设 AZ2，麒麟无 AZ2，直观呈现业务层不对称部署。'
+            '仅机房甲 Region1 设 AZ2，机房乙无 AZ2，直观呈现业务层不对称部署。'
           ],
           why: '一般系统监管不要求双活，放单中心省掉翻倍硬件与运维成本。',
           pitfall: '512G 核存比错配导致内存先爆；静态 /32 防火墙审计心智也制约了容器动态 IP 落地。',
@@ -454,15 +442,15 @@
         'region1-az3': {
           layer: 'L3',
           layerTag: 'L3 · Region 1 核心业务池',
-          title: 'AZ3 重要 / 新一代核心池（雨花主）',
+          title: 'AZ3 重要 / 新一代核心池（机房甲主）',
           subtitle: '鲲鹏 1TB 宿主机 · 预留 HA 冗余 · 1,891 业务虚机所在主中心',
           specs: [
             '核心主机组 core.hg01 共 40 台 1TB 鲲鹏宿主机，硬性预留 2 台 HA 冗余机不参与日常满额分配。',
             '2025-11-11 新核心集中下发，一天内核心组已分配 vCPU 从 524 涨至 4,996；超分比从 1:1 逐步放开至 1:3。',
-            '截至 2026-01，雨花 Region1 承载 1,891 台生产业务虚机（63 套系统）。'
+            '截至 2026-01，机房甲 Region1 承载 1,891 台生产业务虚机（63 套系统）。'
           ],
           why: '把核心交易宿主机与一般业务物理隔离，保障算力与网卡抖动可控。',
-          pitfall: 'AZ3 与 AZ1/AZ2 共处雨花 202 同一机房，扛机房级灾难必须依靠麒麟 Region2 的 AZ3 双活。',
+          pitfall: 'AZ3 与 AZ1/AZ2 共处机房甲，扛机房级灾难必须依靠机房乙 Region2 的 AZ3 双活。',
           source: '13 号笔记 §1、§4 · 16 号笔记 §1.1（原件 1366、1580、1588、1724）'
         },
         'region1-az4': {
@@ -480,12 +468,12 @@
         },
         'region2-pool': {
           layer: 'L3',
-          layerTag: 'L3 · Region 2 独立故障域（麒麟备）',
-          title: 'Region 2（麒麟广电 204 机房 · 无 AZ2）',
+          layerTag: 'L3 · Region 2 独立故障域（机房乙备）',
+          title: 'Region 2（机房乙 · 无 AZ2）',
           subtitle: '独立机房故障域 · 655 业务虚机 · 真实非对称双活',
           specs: [
             '含 管理 AZ、AZ1（6 网元+3 云墙）、AZ3（核心/双活）、AZ4（海光）；刻意留空无 AZ2 一般池。',
-            '承载新核心、人行身份核查等关键双活业务（2026-01 共 655 业务虚机 vs 雨花 1,891 台）。',
+            '承载新核心、人行身份核查等关键双活业务（2026-01 共 655 业务虚机 vs 机房甲 1,891 台）。',
             '与 Region1 二层不打通，省去第三机房仲裁，彻底锁死机房级故障域。'
           ],
           why: '单 Region 跨机房二层打通会放大广播与故障域；独立双 Region 换来清晰边界。',
@@ -498,7 +486,7 @@
           title: '开发测试云（2 Region）+ 异构 VMware 栈',
           subtitle: '4 朵 HCS + VMware 跨栈容灾 + 易捷老云并存',
           specs: [
-            '开发测试 HCS（433 物理机）：雨花/麒麟各 1 Region，含 2025-06 按生产同构搭的准生产网。',
+            '开发测试 HCS（433 物理机）：机房甲/机房乙各 1 Region，含 2025-06 按生产同构搭的准生产网。',
             '异构 VMware（fcsv/fcstv，28 管理节点）：ManageOne 纳管行内 VMware 跑华为 PaaS，供新核心做非信创 x86 第二栈容灾。',
             '易捷老云（1,336 计算 + 1,353 XSKY + 202 VMware）归云计算团队管，经 L3GW 走生产网与新云互通。'
           ],
@@ -524,9 +512,9 @@
           layer: 'L2',
           layerTag: 'L2 · 跨机房对象存储主备',
           title: 'OBS 3.0 跨机房复制（绕开管理防火墙）',
-          subtitle: '雨花主 1,159 TB → 麒麟备 1,151 TB · 27 系统 10m 切换',
+          subtitle: '机房甲主 1,159 TB → 机房乙备 1,151 TB · 27 系统 10m 切换',
           specs: [
-            '雨花主集群异步复制至麒麟备集群，容灾目标 RPO < 10 分钟（前提：复制带宽不被掐住）。',
+            '机房甲主集群异步复制至机房乙备集群，容灾目标 RPO < 10 分钟（前提：复制带宽不被掐住）。',
             '2025-09 绕墙改造方案：原复制走管理面必穿两边管理防火墙，方案在 Border Leaf 与出口交换机间加策略路由绕开管理墙（你任方案行方总指挥，归档仅存方案）。',
             '2026-03 演练（27 套系统）：DNS 改泛域名 3m + 停主启备 2m + 验证 5m = 平台侧 10 分钟完成切换。'
           ],
@@ -548,32 +536,32 @@
           pitfall: 'L3GW 是云内自动与手工的界线，跨 VRF 互通与出云后路由需手工配合网络团队。',
           source: '13 号笔记 §5（原件 45、320、321、520、604、664）'
         },
-        'dc-yuhua-qilin': {
+        'dc-primary-secondary': {
           layer: 'L1',
           layerTag: 'L1 · 同城双物理机房',
-          title: '雨花移动（YD·202）& 麒麟广电（GD·204）',
+          title: '机房甲& 机房乙',
           subtitle: '独立供电、独立光缆的物理容灾大地',
           specs: [
-            '雨花（中国移动宁丹路 DC 202，前缀 YD）：生产 Region1（主）、测试 Region1、异构 VMware、老云生产区。',
-            '麒麟（江苏有线广电枢纽 204，前缀 GD）：生产 Region2（备）、测试 Region2、同园区 207 GPU 高密区。',
+            '机房甲：生产 Region1（主）、测试 Region1、异构 VMware、老云生产区。',
+            '机房乙：生产 Region2（备）、测试 Region2。',
             '全行双机房云平台总口径约 2,000 台物理机 / 2 万虚机；HCS 规划 949 台（生产 488、测试 433、异构 28）。'
           ],
           why: '真正的机房级故障域必须落到不同物理建筑与双路运营商光缆。',
-          pitfall: '早期 V4 配图曾把 Region1/2 位置画反，现网以雨花=Region1 主、麒麟=Region2 备为准。',
+          pitfall: '早期 V4 配图曾把 Region1/2 位置画反，现网以机房甲=Region1 主、机房乙=Region2 备为准。',
           source: '13 号笔记 §3、§4（原件 320、399、839、1303、1580）'
         },
-        'dc-hexi': {
+        'dc-legacy': {
           layer: 'L1',
           layerTag: 'L1 · 传统存量生产机房（无新云）',
-          title: '河西生产机房（HX · 老核心与 IBM ESB 驻地）',
+          title: '机房丙',
           subtitle: '未部署华为云 Stack · 靠 ROMA 跨机房专线联动',
           specs: [
             '承载传统 IBM 小型机、老核心 DB2 等 51 套数据库、集中存储与 IBM ESB（MQ 队列管理器）。',
             '通过跨机房专线与新云 AZ1 的 ROMA Connect 实时互发交易报文。',
-            '2026 年计划在麒麟新建 ESB 并逐步将小型机与存储迁出河西以消除跨机房时延。'
+            '2026 年计划在机房乙新建 ESB 并逐步将小型机与存储迁出机房丙以消除跨机房时延。'
           ],
-          why: '大型银行核心下移跨越数年，河西老机房是过渡期不可中断的总账与外围锚点。',
-          pitfall: '新云做网段改造或双 Region 切流时必须先保住通往河西 ESB 的专线与防火墙策略。',
+          why: '大型银行核心下移跨越数年，机房丙是过渡期不可中断的总账与外围锚点。',
+          pitfall: '新云做网段改造或双 Region 切流时必须先保住通往机房丙 ESB 的专线与防火墙策略。',
           source: '13 号笔记 §1、§3 · 16 号笔记 §3.2（原件 667、1399、1404）'
         }
       };
@@ -584,20 +572,20 @@
           subtitle: null
         },
         'vertical-slice': {
-          focusIds: new Set(['tenant-pyramid', 'manageone-sc', 'vpc-inner', 'region1-az3', 'region2-pool', 'compute-storage', 'spine-leaf-l3gw', 'dc-yuhua-qilin']),
-          subtitle: '新核心纵切：金色光柱从顶端「新一代核心」穿透 专用 VDC → ManageOne SC(ECS只读) → 内网 VPC → AZ3 核心池 + OceanStor → 雨花/麒麟双中心。'
+          focusIds: new Set(['tenant-pyramid', 'manageone-sc', 'vpc-inner', 'region1-az3', 'region2-pool', 'compute-storage', 'spine-leaf-l3gw', 'dc-primary-secondary']),
+          subtitle: '新核心纵切：金色光柱从顶端「新一代核心」穿透 专用 VDC → ManageOne SC(ECS只读) → 内网 VPC → AZ3 核心池 + OceanStor → 机房甲/机房乙双中心。'
         },
         'traffic-cfw': {
-          focusIds: new Set(['vpc-app', 'vpc-inner', 'vpc-dmz', 'region1-az1', 'region2-pool', 'manageone-oc', 'spine-leaf-l3gw', 'dc-yuhua-qilin']),
+          focusIds: new Set(['vpc-app', 'vpc-inner', 'vpc-dmz', 'region1-az1', 'region2-pool', 'manageone-oc', 'spine-leaf-l3gw', 'dc-primary-secondary']),
           subtitle: '东西向走线：绿光经 tz 网关跨机房同域双活直通；红虚线经 ftz 下潜 L3GW，往返弹跳撞击 AZ1 防火墙盾牌 ①② 两次才到达内网 VPC。'
         },
         'failure-domain': {
-          focusIds: new Set(['region1-az1', 'region1-az2', 'region1-az3', 'region1-az4', 'region2-pool', 'obs-replication', 'dc-yuhua-qilin']),
+          focusIds: new Set(['region1-az1', 'region1-az2', 'region1-az3', 'region1-az4', 'region2-pool', 'obs-replication', 'dc-primary-secondary']),
           subtitle: '故障域透视：垂直光柱把所有 AZ 钉在同一座机房内（AZ 防不了机房断电），AZ1 的 6 网元+3 云墙决定全 Region 命运；跨机房靠 Region2 + DNS 切换。'
         },
-        'storage-hexi': {
-          focusIds: new Set(['compute-storage', 'obs-replication', 'roma-bridge', 'dc-hexi', 'spine-leaf-l3gw', 'dc-yuhua-qilin']),
-          subtitle: '存算分离 & 河西桥接：宿主机经 storage_dataX 专网连 OceanStor 盘阵；OBS 复制弧线绕过红色管理墙；ROMA Connect 抛金虹直连河西 IBM ESB。'
+        'storage-legacy': {
+          focusIds: new Set(['compute-storage', 'obs-replication', 'roma-bridge', 'dc-legacy', 'spine-leaf-l3gw', 'dc-primary-secondary']),
+          subtitle: '存算分离 & 机房丙桥接：宿主机经 storage_dataX 专网连 OceanStor 盘阵；OBS 复制弧线绕过红色管理墙；ROMA Connect 连接机房丙 IBM ESB。'
         }
       };
 
@@ -605,7 +593,7 @@
         'lens-overview', 'tenant-pyramid', 'manageone-sc', 'manageone-oc', 'roma-bridge',
         'vpc-dmz', 'vpc-app', 'vpc-inner', 'region1-az1', 'region1-az2', 'region1-az3',
         'region1-az4', 'region2-pool', 'dev-hetero', 'compute-storage', 'obs-replication',
-        'spine-leaf-l3gw', 'dc-yuhua-qilin', 'dc-hexi'
+        'spine-leaf-l3gw', 'dc-primary-secondary', 'dc-legacy'
       ];
 
       // ============================================================
@@ -662,20 +650,20 @@
         if (light) {
           return {
             light: true,
-            bgTop: '#F8FAFD',
-            bgBottom: '#EEF3F9',
+            bgTop: '#FBFAF2',
+            bgBottom: '#E5F0E9',
             gridDot: 'rgba(15, 23, 42, 0.11)',
             rod: 'rgba(30, 41, 59, 0.22)',
             ink: '#0F172A',
             muted: '#475569',
             tagBg: 'rgba(255, 255, 255, 0.92)',
             tagBorder: 'rgba(15, 23, 42, 0.16)',
-            teal: '#0284C7',
+            teal: '#147368',
             green: '#15803D',
             gold: '#B45309',
             coral: '#DC2626',
             lavender: '#7C3AED',
-            tealPlate: { top: 'rgba(14, 165, 233, 0.14)', left: 'rgba(2, 132, 199, 0.20)', right: 'rgba(3, 105, 161, 0.26)', stroke: '#0284C7' },
+            tealPlate: { top: 'rgba(14, 165, 233, 0.14)', left: 'rgba(2, 132, 199, 0.20)', right: 'rgba(3, 105, 161, 0.26)', stroke: '#147368' },
             greenPlate: { top: 'rgba(22, 163, 74, 0.14)', left: 'rgba(21, 128, 61, 0.20)', right: 'rgba(22, 101, 52, 0.26)', stroke: '#15803D' },
             goldPlate: { top: 'rgba(245, 158, 11, 0.18)', left: 'rgba(217, 119, 6, 0.24)', right: 'rgba(180, 83, 9, 0.30)', stroke: '#B45309' },
             coralPlate: { top: 'rgba(239, 68, 68, 0.16)', left: 'rgba(220, 38, 38, 0.22)', right: 'rgba(185, 28, 28, 0.28)', stroke: '#DC2626' },
@@ -1354,7 +1342,7 @@
         const Z5 = 15.1 * e;
         const Z6 = 18.0 * e;
 
-        // Vertical Containment Light-Beams proving Region 1 == 雨花机房, Region 2 == 麒麟机房
+        // Vertical Containment Light-Beams proving Region 1 == 机房甲, Region 2 == 机房乙
         if (state.layerReveal[3] > 0.05 && state.stairAmount < 0.35) {
           const beamTop = state.layerReveal[4] > 0.2 ? Z4 : Z3;
           const beamAlpha = Math.min(1, state.layerReveal[3]) * (1 - state.stairAmount * 2.5);
@@ -1389,28 +1377,28 @@
         // LAYER 1: Three Physical Datacenters + Spine-Leaf + L3GW
         // --------------------------------------------------------
         if (state.layerReveal[1] > 0.01) {
-          // 雨花移动机房 (YD · 202)
+          // 机房甲
           drawPrism(cam, 1, -5.4, 1.2, Z1 - 0.34, -1.2, 5.4, Z1 + 0.06, pal.tealPlate, {
-            id: 'dc-yuhua-qilin', hiStroke: pal.hiStroke, lineWidth: 1.5
+            id: 'dc-primary-secondary', hiStroke: pal.hiStroke, lineWidth: 1.5
           });
-          // 麒麟广电机房 (GD · 204)
+          // 机房乙
           drawPrism(cam, 1, 1.2, -5.0, Z1 - 0.34, 5.0, -1.2, Z1 + 0.06, pal.greenPlate, {
-            id: 'dc-yuhua-qilin', hiStroke: pal.hiStroke, lineWidth: 1.5
+            id: 'dc-primary-secondary', hiStroke: pal.hiStroke, lineWidth: 1.5
           });
-          // 河西传统机房 (HX · 无新云)
+          // 机房丙
           drawPrism(cam, 1, 6.4, -7.2, Z1 - 0.34, 8.4, -5.2, Z1 + 0.06, pal.goldPlate, {
-            id: 'dc-hexi', hiStroke: pal.hiStroke, lineWidth: 1.5
+            id: 'dc-legacy', hiStroke: pal.hiStroke, lineWidth: 1.5
           });
 
-          // 河西内部: IBM 小型机 + IBM ESB 队列柱
+          // 机房丙内部: IBM 小型机 + IBM ESB 队列柱
           drawPrism(cam, 1, 6.65, -6.9, Z1 + 0.06, 7.3, -6.15, Z1 + 1.15, pal.solidDark, {
-            id: 'dc-hexi', blade: true, slots: 4, ledColor: pal.gold, hiStroke: pal.hiStroke
+            id: 'dc-legacy', blade: true, slots: 4, ledColor: pal.gold, hiStroke: pal.hiStroke
           });
           drawCylinder(cam, 1, 7.85, -5.85, Z1 + 0.06, 0.40, 1.15, pal.cylGold, {
-            id: 'dc-hexi', rings: 4, hiStroke: pal.hiStroke
+            id: 'dc-legacy', rings: 4, hiStroke: pal.hiStroke
           });
 
-          // 雨花内部: Spine × 2, Leaf × 3, L3GW (带路由十字标), 管理防火墙小闸
+          // 机房甲内部: Spine × 2, Leaf × 3, L3GW (带路由十字标), 管理防火墙小闸
           const netA = layerAlpha(1, 'spine-leaf-l3gw');
           drawPrism(cam, 1, -4.6, 1.7, Z1 + 0.06, -3.7, 2.35, Z1 + 0.62, pal.solidDark, { id: 'spine-leaf-l3gw', hiStroke: pal.hiStroke });
           drawPrism(cam, 1, -3.3, 1.7, Z1 + 0.06, -2.4, 2.35, Z1 + 0.62, pal.solidDark, { id: 'spine-leaf-l3gw', hiStroke: pal.hiStroke });
@@ -1419,16 +1407,16 @@
             drawFlow(cam, [[lx + 0.35, 3.6, Z1 + 0.42, 1], [-4.15, 2.35, Z1 + 0.56, 1]], { color: pal.teal, width: 0.9, alpha: netA * 0.5, arrow: false });
             drawFlow(cam, [[lx + 0.35, 3.6, Z1 + 0.42, 1], [-2.85, 2.35, Z1 + 0.56, 1]], { color: pal.teal, width: 0.9, alpha: netA * 0.5, arrow: false });
           }
-          // 雨花 L3GW
+          // 机房甲 L3GW
           drawPrism(cam, 1, -2.05, 1.7, Z1 + 0.06, -1.3, 2.85, Z1 + 0.78, pal.tealPlate, {
             id: 'spine-leaf-l3gw', routerGlyph: true, hiStroke: pal.hiStroke
           });
-          // 雨花管理防火墙小墙
+          // 机房甲管理防火墙小墙
           drawPrism(cam, 1, -1.85, 4.25, Z1 + 0.06, -1.35, 5.05, Z1 + 0.65, pal.shield, {
             id: 'spine-leaf-l3gw', hiStroke: pal.hiStroke
           });
 
-          // 麒麟内部: Spine × 2, Leaf × 2, L3GW, 管理防火墙小闸
+          // 机房乙内部: Spine × 2, Leaf × 2, L3GW, 管理防火墙小闸
           drawPrism(cam, 1, 2.3, -4.5, Z1 + 0.06, 3.15, -3.85, Z1 + 0.62, pal.solidDark, { id: 'spine-leaf-l3gw', hiStroke: pal.hiStroke });
           drawPrism(cam, 1, 3.55, -4.5, Z1 + 0.06, 4.4, -3.85, Z1 + 0.62, pal.solidDark, { id: 'spine-leaf-l3gw', hiStroke: pal.hiStroke });
           for (const lx of [2.4, 3.6]) {
@@ -1436,11 +1424,11 @@
             drawFlow(cam, [[lx + 0.35, -2.75, Z1 + 0.42, 1], [2.72, -3.85, Z1 + 0.56, 1]], { color: pal.green, width: 0.9, alpha: netA * 0.5, arrow: false });
             drawFlow(cam, [[lx + 0.35, -2.75, Z1 + 0.42, 1], [3.98, -3.85, Z1 + 0.56, 1]], { color: pal.green, width: 0.9, alpha: netA * 0.5, arrow: false });
           }
-          // 麒麟 L3GW
+          // 机房乙 L3GW
           drawPrism(cam, 1, 1.3, -4.5, Z1 + 0.06, 2.05, -3.35, Z1 + 0.78, pal.greenPlate, {
             id: 'spine-leaf-l3gw', routerGlyph: true, hiStroke: pal.hiStroke
           });
-          // 麒麟管理墙
+          // 机房乙管理墙
           drawPrism(cam, 1, 1.35, -2.15, Z1 + 0.06, 1.85, -1.35, Z1 + 0.65, pal.shield, {
             id: 'spine-leaf-l3gw', hiStroke: pal.hiStroke
           });
@@ -1452,11 +1440,11 @@
 
           // Clean ground labels strictly BELOW the front edges (zero overlap!)
           const yL = iso(-3.3, 5.95, Z1 - 0.45, cam, 1);
-          drawMicroTag(yL.x, yL.y, '雨花移动机房 (YD·202 主)', pal, { dot: pal.teal, alpha: layerAlpha(1, 'dc-yuhua-qilin') });
+          drawMicroTag(yL.x, yL.y, '机房甲', pal, { dot: pal.teal, alpha: layerAlpha(1, 'dc-primary-secondary') });
           const qL = iso(3.1, -0.65, Z1 - 0.45, cam, 1);
-          drawMicroTag(qL.x, qL.y, '麒麟广电机房 (GD·204 备)', pal, { dot: pal.green, alpha: layerAlpha(1, 'dc-yuhua-qilin') });
+          drawMicroTag(qL.x, qL.y, '机房乙', pal, { dot: pal.green, alpha: layerAlpha(1, 'dc-primary-secondary') });
           const hL = iso(7.5, -4.6, Z1 - 0.45, cam, 1);
-          drawMicroTag(hL.x, hL.y, '河西老机房 (无新云 · IBM ESB)', pal, { dot: pal.gold, alpha: layerAlpha(1, 'dc-hexi') });
+          drawMicroTag(hL.x, hL.y, '机房丙 (无新云 · IBM ESB)', pal, { dot: pal.gold, alpha: layerAlpha(1, 'dc-legacy') });
           const oL = iso(0.0, -0.5, Z1 - 0.1, cam, 1);
           drawMicroTag(oL.x, oL.y, 'L3GW · OSPF /16', pal, { size: 10.5, alpha: netA });
         }
@@ -1469,7 +1457,7 @@
           drawPrism(cam, 2, -5.3, 1.3, Z2 - 0.08, -1.3, 5.3, Z2, pal.tealPlate, { alpha: 0.45 });
           drawPrism(cam, 2, 1.3, -4.9, Z2 - 0.08, 4.9, -1.3, Z2, pal.greenPlate, { alpha: 0.45 });
 
-          // 雨花: Left = 3 blade compute nodes (NO local disk!), Right = OceanStor Pacific Cylinders
+          // 机房甲: Left = 3 blade compute nodes (NO local disk!), Right = OceanStor Pacific Cylinders
           for (let i = 0; i < 3; i++) {
             const bx = -5.0 + i * 0.72;
             drawPrism(cam, 2, bx, 1.75, Z2, bx + 0.52, 2.85, Z2 + 0.96, pal.solidDark, {
@@ -1479,14 +1467,14 @@
           // Glowing storage_dataX dedicated network trench separating compute & storage!
           drawFlow(cam, [[-4.0, 2.95, Z2 + 0.25, 2], [-4.0, 3.85, Z2 + 0.25, 2]], {
             color: pal.gold, width: 2.4, dash: [4, 3], alpha: layerAlpha(2, 'compute-storage'),
-            beads: state.lens === 'storage-hexi' || state.act === 2, beadCount: 2, speed: 0.38
+            beads: state.lens === 'storage-legacy' || state.act === 2, beadCount: 2, speed: 0.38
           });
           drawCylinder(cam, 2, -4.45, 4.35, Z2, 0.42, 0.85, pal.cylTeal, { id: 'compute-storage', rings: 3, hiStroke: pal.hiStroke });
           drawCylinder(cam, 2, -3.45, 4.35, Z2, 0.42, 0.85, pal.cylTeal, { id: 'compute-storage', rings: 3, hiStroke: pal.hiStroke });
-          // 雨花 OBS 主集群高柱
+          // 机房甲 OBS 主集群高柱
           drawCylinder(cam, 2, -1.95, 4.25, Z2, 0.44, 1.15, pal.cylLav, { id: 'obs-replication', rings: 4, hiStroke: pal.hiStroke });
 
-          // 麒麟: Compute blades + OceanStor Cylinders + OBS 备集群高柱
+          // 机房乙: Compute blades + OceanStor Cylinders + OBS 备集群高柱
           for (let i = 0; i < 2; i++) {
             const bx = 2.8 + i * 0.82;
             drawPrism(cam, 2, bx, -4.5, Z2, bx + 0.56, -3.4, Z2 + 0.96, pal.solidDark, {
@@ -1495,7 +1483,7 @@
           }
           drawFlow(cam, [[3.6, -3.3, Z2 + 0.25, 2], [3.6, -2.35, Z2 + 0.25, 2]], {
             color: pal.gold, width: 2.4, dash: [4, 3], alpha: layerAlpha(2, 'compute-storage'),
-            beads: state.lens === 'storage-hexi' || state.act === 2, beadCount: 2, speed: 0.38
+            beads: state.lens === 'storage-legacy' || state.act === 2, beadCount: 2, speed: 0.38
           });
           drawCylinder(cam, 2, 3.35, -1.85, Z2, 0.42, 0.85, pal.cylTeal, { id: 'compute-storage', rings: 3, hiStroke: pal.hiStroke });
           drawCylinder(cam, 2, 4.3, -1.85, Z2, 0.42, 0.85, pal.cylTeal, { id: 'compute-storage', rings: 3, hiStroke: pal.hiStroke });
@@ -1505,7 +1493,7 @@
           const obsA = layerAlpha(2, 'obs-replication');
           drawArch(cam, [-1.95, 4.25, Z2 + 1.15, 2], [1.9, -1.95, Z2 + 1.15, 2], 1.15, {
             color: pal.lavender, width: 2.3, dash: [5, 3], alpha: obsA,
-            glow: state.lens === 'storage-hexi' || state.act === 2,
+            glow: state.lens === 'storage-legacy' || state.act === 2,
             beads: true, beadCount: 3, speed: 0.22
           });
 
@@ -1534,7 +1522,7 @@
             id: 'dev-hetero', dot: pal.lavender
           });
 
-          // Region 1 Translucent Bounding Slab (雨花)
+          // Region 1 Translucent Bounding Slab (机房甲)
           drawPrism(cam, 3, -5.4, 1.2, Z3 - 0.09, -1.2, 5.4, Z3, pal.tealPlate, {
             alpha: 0.82,
             dashed: state.lens === 'failure-domain',
@@ -1567,7 +1555,7 @@
           drawFirewallShield(cam, 3, -2.18, 4.65, Z3 + 0.16, 0.88, pal, { id: 'region1-az1', ripplePhase: ripple2 });
           drawFirewallShield(cam, 3, -1.72, 4.65, Z3 + 0.16, 0.82, pal, { id: 'region1-az1' });
 
-          // Region 2 Translucent Bounding Slab (麒麟)
+          // Region 2 Translucent Bounding Slab (机房乙)
           drawPrism(cam, 3, 1.2, -5.0, Z3 - 0.09, 5.0, -1.2, Z3, pal.greenPlate, {
             id: 'region2-pool',
             alpha: 0.82,
@@ -1658,7 +1646,7 @@
           drawPrism(cam, 5, -4.6, 1.6, Z5, -1.0, 3.3, Z5 + 0.42, pal.tealPlate, {
             id: 'manageone-sc', hiStroke: pal.hiStroke
           });
-          // Glowing Crimson Laser Barrier ("ECS 只读隔离刀") underneath SC!
+          // Glowing Crimson Laser Barrier ("云主机只读权限") underneath SC!
           const scA = layerAlpha(5, 'manageone-sc');
           drawFlow(cam, [[-4.6, 3.3, Z5 - 0.06, 5], [-1.0, 3.3, Z5 - 0.06, 5]], {
             color: pal.coral, width: 3.4, alpha: scA, glow: true, arrow: false
@@ -1676,15 +1664,15 @@
           // Center slender bridge link
           drawPrism(cam, 5, -1.0, -1.2, Z5 + 0.08, 0.8, 1.0, Z5 + 0.28, pal.solidDark, { alpha: 0.55 });
 
-          // ROMA Connect Pier (Right wing) + Golden Rainbow Bridge to 河西 IBM ESB!
+          // ROMA Connect Pier (Right wing) + Golden Rainbow Bridge to 机房丙 IBM ESB!
           drawPrism(cam, 5, 4.7, -4.2, Z5 - 0.05, 6.0, -2.9, Z5 + 0.48, pal.goldPlate, {
             id: 'roma-bridge', hiStroke: pal.hiStroke
           });
           const romaA = layerAlpha(5, 'roma-bridge');
           drawArch(cam, [6.0, -3.55, Z5 + 0.25, 5], [7.85, -5.85, Z1 + 1.25, 1], 1.4, {
-            color: pal.gold, width: state.lens === 'storage-hexi' ? 3.0 : 2.1,
+            color: pal.gold, width: state.lens === 'storage-legacy' ? 3.0 : 2.1,
             dash: [5, 3], alpha: romaA,
-            glow: state.lens === 'storage-hexi' || state.act === 5,
+            glow: state.lens === 'storage-legacy' || state.act === 5,
             beads: true, beadCount: 3, speed: 0.24
           });
 
@@ -1694,7 +1682,7 @@
           });
           const ocP = iso(2.5, -2.55, Z5 + 0.85, cam, 5);
           drawMicroTag(ocP.x, ocP.y, 'ManageOne OC + SDN', pal, { dot: pal.lavender, alpha: layerAlpha(5, 'manageone-oc') });
-          drawRayLabel(cam, 5, [6.0, -3.55, Z5 + 0.45], 14, -6, 'ROMA (连河西 ESB)', pal, {
+          drawRayLabel(cam, 5, [6.0, -3.55, Z5 + 0.45], 14, -6, 'ROMA (连机房丙 ESB)', pal, {
             id: 'roma-bridge', dot: pal.gold
           });
         }
@@ -1829,7 +1817,7 @@
         sWrap.className = 'space-y-1.5';
         const sH3 = document.createElement('h3');
         sH3.className = 'text-xs font-semibold text-[var(--foreground)] m-0';
-        sH3.textContent = '现网结构与真实口径';
+        sH3.textContent = '部署细节';
         const ul = document.createElement('ul');
         ul.className = 'list-disc pl-4 space-y-1 text-[var(--muted-foreground)] m-0';
         for (const s of mod.specs) {
@@ -1855,7 +1843,7 @@
         pitCard.className = 'rounded-lg border border-[var(--border)] bg-[var(--background)] p-2.5 space-y-1';
         const pH3 = document.createElement('h3');
         pH3.className = 'text-xs font-semibold text-[var(--foreground)] m-0';
-        pH3.textContent = '代价与真实坑位';
+        pH3.textContent = '用起来有什么麻烦';
         const pP = document.createElement('p');
         pP.className = 'text-xs text-[var(--muted-foreground)] m-0';
         pP.textContent = mod.pitfall;
@@ -2086,7 +2074,7 @@
 
       let lastTs = 0;
       function tick(ts) {
-        if (!state.animating) return;
+        if (!state.animating || !detail.open) return;
         if (!lastTs) lastTs = ts;
         const dt = Math.min(0.05, (ts - lastTs) / 1000);
         lastTs = ts;
@@ -2118,11 +2106,19 @@
         requestAnimationFrame(tick);
       }
 
-      initControls();
-      renderInspector('lens-overview');
-      updateSubtitle();
-      resizeCanvas();
-      if (state.animating) requestAnimationFrame(tick);
+      const detail = document.querySelector(".canvas-detail");
+      let initialized = false;
+      detail.addEventListener("toggle", () => {
+        if (!detail.open) return;
+        if (!initialized) {
+          initControls();
+          renderInspector('lens-overview');
+          updateSubtitle();
+          initialized = true;
+        }
+        resizeCanvas();
+        if (state.animating) requestAnimationFrame(tick);
+      });
     })();
   </script>
 </body>

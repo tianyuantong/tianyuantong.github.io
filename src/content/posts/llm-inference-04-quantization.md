@@ -1,17 +1,17 @@
 ---
-title: 04 · 量化与精度：FP8/INT8/W4A16、KV 量化与 W4A16 压缩投机倍率
+title: 模型压到更少的位数，精度丢在哪儿？
 published: 2026-11-22
-description: 梳理大模型权重量化、激活离群值抑制（SmoothQuant / Hadamard 旋转）、KV Cache 量化及低比特量化与投机解码的耦合机制。
+description: 把权重和激活值分开看，看看量化的误差从哪儿来、怎样测。
 tags: [LLM 推理, 模型量化, FP8, W4A16]
 category: 大模型推理
 draft: false
 ---
 
-**前置概念**：`PTQ`、`QAT`、`QAP`、`calibration`、`outlier`、`per-channel`、`per-token`、`Hadamard rotation`
+把一串小数塞进更少的格子里，两个很接近的数就可能落进同一格。麻烦的是，偶尔出现一个特别大的数，也会把其他数能用的格子挤掉。
 
-按“**数值表示与分组量化粒度（INT8 / INT4 / FP8 / MXFP4） $\to$ 校准与微调中的离群值/截断机制 $\to$ 逐层掉点定位、通道迁移与 Hadamard 旋转 $\to$ 量化与投机解码的 Roofline 交互**”的逻辑脉络整理。
+在模型里，这个取舍会影响精度，也会改变推理速度。
 
----
+> 动手试试　[时间线里空着的那段，谁在等谁？](/demos/pytorch-profiler-nsight.html)
 
 ## 一、量化表示、粒度与主流算法脉络
 
@@ -25,7 +25,7 @@ draft: false
 
 ---
 
-## 二、核心工程灵光（来自 FEMBA 与 `nano-vllm` 一手实测）
+## 二、从 FEMBA 和 nano-vLLM 的实验看误差
 
 ### 1. 为什么 8-bit/4-bit 权重量化几乎不掉点，真凶全在激活截断与尺度初始化？
 在 FEMBA（双向 Mamba 脑电基础模型，3 任务 × 3 种子正式线）全套量化实验中（`femba-pr-ptq-threshold/README.md`），我们通过控制变量拆解出了三项硬核结论：
@@ -59,7 +59,7 @@ draft: false
 
 ---
 
-## 三、深度阅读与项目材料
+## 三、延伸阅读和项目材料
 
 1. **本项目量化实测（FEMBA）**：
    - FEMBA 正式线总览（INT8 / INT4 / 逐层定位 / 随机初始化）

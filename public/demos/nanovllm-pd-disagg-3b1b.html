@@ -1,26 +1,17 @@
 <!DOCTYPE html>
-<html lang="zh-CN">
+<html lang="zh-CN" class="light">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>nano-vLLM 双卡 1P1D 分离与 P2P 停顿根因修复 · 3b1b 动画演示</title>
-  <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
-    <script>
-    (function () {
-      var t = localStorage.getItem('theme');
-      if (t === 'dark' || ((!t || t === 'auto') && window.matchMedia('(prefers-color-scheme: dark)').matches)) {
-        document.documentElement.classList.add('dark');
-      }
-    })();
-  </script>
+  <title>两张卡一起跑，为什么还有一张在等？ · 双卡推理　/　nano-vLLM · 远垌的木屋</title>
   <style>
     :root {
-      --background: #f8fafc;
+      --background: #FBFAF2;
       --foreground: #0f172a;
       --card: #ffffff;
       --border: #e2e8f0;
       --muted-foreground: #475569;
-      --primary: #0284c7;
+      --primary: #147368;
       --primary-foreground: #ffffff;
     }
     html.dark {
@@ -69,20 +60,30 @@
       font-variant-numeric: tabular-nums;
     }
   </style>
+<meta name="description" content="跟着一批缓存跨过两张卡，对照修复前后的停顿。">
+<link rel="icon" href="/cabin.svg">
+<link rel="stylesheet" href="./cabin.css">
 </head>
-<body class="bg-[var(--background)] text-[var(--foreground)] antialiased m-0 p-0">
-  <nav aria-label="返回博客" class="max-w-[1480px] mx-auto px-4 pt-3 flex items-center justify-between text-xs text-[var(--muted-foreground)]">
-    <a href="/demos/" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border border-[var(--border)] bg-[var(--card)] text-[var(--foreground)] no-underline hover:border-[var(--primary)] transition-colors">
-      <span>←</span><span>返回交互图解目录</span>
-    </a>
-    <a href="/" class="text-[var(--muted-foreground)] hover:text-[var(--primary)] no-underline transition-colors">远垌的木屋</a>
-  </nav>
-  <div class="max-w-[1480px] mx-auto px-4 py-3.5 space-y-3">
-    <!-- Top 3-Takeaway Header -->
+<body class="cabin-page" data-guide="pair">
+<nav class="cabin-nav" aria-label="站内导航"><a href="/"><img src="/cabin.svg" width="40" height="40" alt="">远垌的木屋</a><a href="/demos/">所有图解 →</a></nav>
+<main class="cabin-story">
+  <div class="cabin-kicker" data-pagefind-body>双卡推理　/　nano-vLLM</div>
+  <h1 data-pagefind-body data-pagefind-meta="title">两张卡一起跑，为什么还有一张在等？</h1>
+  <section class="cabin-guide">
+    <svg class="guide-visual" viewBox="0 0 720 430" role="img" aria-label="跟着一批缓存跨过两张卡，对照修复前后的停顿。"></svg>
+    <div>
+      <div class="guide-copy" aria-live="polite"><h2>双卡推理</h2><p>跟着一批缓存跨过两张卡，对照修复前后的停顿。</p></div>
+      <div class="cabin-controls"><button class="guide-next">下一步 →</button><button class="guide-back" hidden>上一步</button></div>
+    </div>
+  </section>
+  <p class="cabin-tip">两张卡上任务的长短只表示先后顺序，实测时间见完整图。</p>
+  <details class="canvas-detail">
+    <summary>展开完整双卡时间线与参数</summary>
+    <p class="cabin-tip">完整图可以左右滑动，点图里的部件看细节。</p>
     <header class="bg-[var(--card)] border border-[var(--border)] rounded-xl px-4 py-3 space-y-2.5">
       <div class="flex flex-wrap items-center justify-between gap-2">
         <div class="flex flex-wrap items-center gap-2.5">
-          <h1 class="text-base font-semibold tracking-tight m-0">nano-vLLM 双卡 1P1D 分离与 P2P 停顿根因修复（3b1b 交互动画）</h1>
+          <strong>双卡推理　/　nano-vLLM</strong>
           <span class="text-xs px-2.5 py-0.5 rounded-full border border-[var(--border)] bg-[var(--background)] text-[var(--muted-foreground)] mono-num">
             2× RTX PRO 6000 · C=64 最长停顿：891–1,035 ms → 25 ms · DSpark ITL p99：−69%～−79%
           </span>
@@ -106,7 +107,7 @@
       </ul>
     </header>
 
-    <main class="space-y-3">
+    <div class="space-y-3">
       <!-- Story Scrubber + Mode Toggle -->
       <section aria-label="六幕分镜与修复前后切换" class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-3 space-y-2.5">
         <div class="flex flex-wrap items-center justify-between gap-2">
@@ -275,9 +276,10 @@
           </table>
         </div>
       </details>
-    </main>
-  </div>
-
+    </div>
+  </details>
+</main>
+<script type="module" src="./guide.js"></script>
   <script>
     (() => {
       'use strict';
@@ -439,12 +441,12 @@
       function getPalette() {
         if (isLightMode()) {
           return {
-            bgTop: '#F8FAFE', bgBottom: '#EDF3FA',
+            bgTop: '#FBFAF2', bgBottom: '#E5F0E9',
             gridDot: 'rgba(15,23,42,0.10)',
             ink: '#0F172A', muted: '#475569',
             tagBg: 'rgba(255,255,255,0.94)', tagBorder: 'rgba(15,23,42,0.16)',
-            teal: '#0284C7', green: '#15803D', gold: '#B45309', coral: '#DC2626', lav: '#7C3AED',
-            tealSlab: { top: 'rgba(14,165,233,0.15)', left: 'rgba(2,132,199,0.22)', right: 'rgba(3,105,161,0.28)', stroke: '#0284C7' },
+            teal: '#147368', green: '#15803D', gold: '#B45309', coral: '#DC2626', lav: '#7C3AED',
+            tealSlab: { top: 'rgba(14,165,233,0.15)', left: 'rgba(2,132,199,0.22)', right: 'rgba(3,105,161,0.28)', stroke: '#147368' },
             greenSlab: { top: 'rgba(22,163,74,0.15)', left: 'rgba(21,128,61,0.22)', right: 'rgba(22,101,52,0.28)', stroke: '#15803D' },
             goldSlab: { top: 'rgba(245,158,11,0.22)', left: 'rgba(217,119,6,0.28)', right: 'rgba(180,83,9,0.34)', stroke: '#B45309' },
             coralSlab: { top: 'rgba(239,68,68,0.18)', left: 'rgba(220,38,38,0.25)', right: 'rgba(185,28,28,0.32)', stroke: '#DC2626' },
@@ -1179,7 +1181,7 @@
 
       let lastTs = 0;
       function tick(ts) {
-        if (!state.animating) return;
+        if (!state.animating || !detail.open) return;
         if (!lastTs) lastTs = ts;
         const dt = Math.min(0.05, (ts - lastTs) / 1000);
         lastTs = ts;
@@ -1197,10 +1199,18 @@
         requestAnimationFrame(tick);
       }
 
-      initControls();
-      setAct(6);
-      resizeCanvas();
-      if (state.animating) requestAnimationFrame(tick);
+      const detail = document.querySelector(".canvas-detail");
+      let initialized = false;
+      detail.addEventListener("toggle", () => {
+        if (!detail.open) return;
+        if (!initialized) {
+          initControls();
+          setAct(6);
+          initialized = true;
+        }
+        resizeCanvas();
+        if (state.animating) requestAnimationFrame(tick);
+      });
     })();
   </script>
 </body>

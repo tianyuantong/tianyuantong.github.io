@@ -3,40 +3,40 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="color-scheme" content="dark">
-<title>从金融云到智算中心 · 基础设施工程推演</title>
+<meta name="color-scheme" content="light">
+<title>少了一柜服务器，业务还跑得动吗？ · 从金融云到智算中心 · 远垌的木屋</title>
 <style>
 :root{
-  --bg:#060b12;
-  --bg-elev:#0c1420;
-  --surface:#0f1927;
-  --surface-2:#142235;
-  --stage:#070e17;
-  --line:rgba(148,163,184,.14);
-  --line-strong:rgba(148,163,184,.26);
-  --paper:#f1f5f9;
-  --ink:#cbd5e1;
-  --muted:#8fa3b8;
-  --teal:#5eead4;
-  --teal-dim:rgba(94,234,212,.14);
-  --teal-line:rgba(94,234,212,.42);
-  --blue:#7dd3fc;
-  --gold:#fbbf24;
+  --bg:#fbfaf4;
+  --bg-elev:#fffef9;
+  --surface:#fffef9;
+  --surface-2:#edf4ed;
+  --stage:#edf4ed;
+  --line:rgba(79,113,96,.14);
+  --line-strong:rgba(79,113,96,.26);
+  --paper:#24433d;
+  --ink:#24433d;
+  --muted:#556f6a;
+  --teal:#14675e;
+  --teal-dim:rgba(24,117,90,.14);
+  --teal-line:rgba(24,117,90,.42);
+  --blue:#206c91;
+  --gold:#a4571c;
   --gold-dim:rgba(251,191,36,.14);
-  --rose:#fb7185;
+  --rose:#ad4834;
   --rose-dim:rgba(251,113,133,.14);
   --mono:ui-monospace,SFMono-Regular,"SF Mono",Menlo,Consolas,monospace;
   --radius-lg:16px;
   --radius-md:11px;
   --radius-sm:8px;
-  --shadow-card:0 12px 32px -12px rgba(0,0,0,.65),inset 0 1px 0 rgba(255,255,255,.05);
+  --shadow-card:0 12px 32px -12px rgba(34,61,55,.07),inset 0 1px 0 rgba(255,255,255,.05);
 }
 *{box-sizing:border-box}
 html{scroll-behavior:smooth}
 body{
   margin:0;
   background:
-    radial-gradient(900px 420px at 12% -6%,rgba(45,212,191,.10),transparent 65%),
+    radial-gradient(900px 420px at 12% -6%,rgba(24,117,90,.10),transparent 65%),
     radial-gradient(760px 420px at 88% 4%,rgba(56,189,248,.08),transparent 60%),
     var(--bg);
   color:var(--paper);
@@ -47,7 +47,7 @@ body{
   display:flex;align-items:center;justify-content:space-between;
   padding:8px 4vw;
   font-size:12px;
-  background:rgba(6,11,18,.82);
+  background:rgba(237,244,234,.82);
   color:var(--muted);
   border-bottom:1px solid var(--line);
   position:sticky;top:0;z-index:100;
@@ -57,10 +57,10 @@ body{
   color:var(--paper);text-decoration:none;
   display:inline-flex;align-items:center;gap:6px;
   padding:4px 10px;border-radius:7px;
-  border:1px solid var(--line);background:rgba(15,25,39,.7);
+  border:1px solid var(--line);background:rgba(248,250,244,.7);
   transition:border-color .16s,color .16s,background .16s;
 }
-.blog-back-nav a:hover{border-color:var(--teal-line);color:var(--teal);background:rgba(20,34,53,.9)}
+.blog-back-nav a:hover{border-color:var(--teal-line);color:var(--teal);background:rgba(248,250,244,.9)}
 .blog-back-nav .blog-home-link{border:none;background:transparent;color:var(--muted);padding:4px 6px}
 .blog-back-nav .blog-home-link:hover{color:var(--teal);background:transparent}
 
@@ -84,32 +84,32 @@ button{
   padding:7px 12px;line-height:1.45;
   transition:background .16s,border-color .16s,color .16s,transform .12s,box-shadow .16s;
 }
-button:hover,summary:hover{border-color:var(--line-strong);color:#fff;background:#1a2c44}
+button:hover,summary:hover{border-color:var(--line-strong);color:#24433d;background:#edf4ed}
 button:active:not(:disabled){transform:translateY(1px)}
 button:disabled{opacity:.35;cursor:default}
 :focus-visible{outline:2px solid var(--teal);outline-offset:2px}
 button[aria-pressed=true],.chosen{
   color:var(--teal);
   border-color:var(--teal-line);
-  background:linear-gradient(180deg,rgba(45,212,191,.18),rgba(45,212,191,.09));
-  box-shadow:inset 0 1px 0 rgba(94,234,212,.22);
+  background:linear-gradient(180deg,rgba(24,117,90,.18),rgba(24,117,90,.09));
+  box-shadow:inset 0 1px 0 rgba(24,117,90,.22);
 }
 .mono,.small,small,.eyebrow{font-family:var(--mono);font-size:12px;letter-spacing:.06em;color:var(--muted)}
 .eyebrow{color:var(--teal);font-weight:600;display:flex;align-items:center;gap:9px}
-#mark{height:19px;width:24px;filter:drop-shadow(0 0 8px rgba(94,234,212,.35))}
+#mark{height:19px;width:24px;filter:drop-shadow(0 0 8px rgba(24,117,90,.35))}
 
 .head,.bar,.row,.actions,.foot,.intro,.caption{display:flex;align-items:center;justify-content:space-between;gap:12px}
 .head{padding:14px 0 10px}
 .head .actions{
   gap:3px;padding:3px;border-radius:10px;
-  background:rgba(12,20,32,.9);border:1px solid var(--line);
+  background:rgba(248,250,244,.9);border:1px solid var(--line);
 }
 .head .actions button{
   font-size:13px;padding:5px 12px;border:1px solid transparent;background:transparent;border-radius:7px;color:var(--muted);
 }
-.head .actions button:hover{color:#fff;background:rgba(255,255,255,.04)}
+.head .actions button:hover{color:#24433d;background:rgba(255,255,255,.04)}
 .head .actions button[aria-pressed=true]{
-  color:var(--teal);background:rgba(45,212,191,.15);border-color:rgba(94,234,212,.32);font-weight:600;
+  color:var(--teal);background:rgba(24,117,90,.15);border-color:rgba(24,117,90,.32);font-weight:600;
 }
 .actions{gap:8px}.actions button{font-size:13.5px;padding:6px 12px}
 
@@ -117,29 +117,29 @@ button[aria-pressed=true],.chosen{
 .intro p{font-size:14px;color:var(--muted);margin-top:5px;max-width:780px;line-height:1.58}
 #count{
   min-width:138px;padding:8px 12px;border-radius:10px;
-  background:rgba(15,25,39,.75);border:1px solid var(--line);
+  background:rgba(248,250,244,.75);border:1px solid var(--line);
   font-variant-numeric:tabular-nums;
 }
 #count b{font-size:19px;color:var(--teal);font-weight:650}
-#count i{width:100%;height:4px;display:block;background:rgba(148,163,184,.16);margin-top:6px;border-radius:99px;overflow:hidden}
+#count i{width:100%;height:4px;display:block;background:rgba(79,113,96,.16);margin-top:6px;border-radius:99px;overflow:hidden}
 #fill{display:block;background:linear-gradient(90deg,var(--teal),var(--blue));height:100%;border-radius:99px;transition:width .28s ease}
 
 nav#nav{display:grid;grid-template-columns:repeat(9,minmax(0,1fr));gap:6px;margin-bottom:14px}
 nav#nav button{
   text-align:left;position:relative;
-  background:rgba(15,25,39,.72);
+  background:rgba(248,250,244,.72);
   border:1px solid var(--line);
   border-radius:10px;padding:7px 10px;
   white-space:nowrap;font-size:13.5px;font-weight:520;color:var(--ink);
   overflow:hidden;
 }
-nav#nav button:hover{background:var(--surface-2);border-color:var(--line-strong);color:#fff}
+nav#nav button:hover{background:var(--surface-2);border-color:var(--line-strong);color:#24433d}
 nav#nav button b{font:11px var(--mono);color:var(--muted);display:block;padding-bottom:2px;font-variant-numeric:tabular-nums}
 nav#nav button[aria-current=step]{
-  color:#fff;
-  background:linear-gradient(135deg,rgba(45,212,191,.18),rgba(56,189,248,.10));
+  color:#24433d;
+  background:linear-gradient(135deg,rgba(24,117,90,.18),rgba(56,189,248,.10));
   border-color:var(--teal-line);
-  box-shadow:0 4px 16px -6px rgba(45,212,191,.35),inset 0 1px 0 rgba(94,234,212,.25);
+  box-shadow:0 4px 16px -6px rgba(24,117,90,.35),inset 0 1px 0 rgba(24,117,90,.25);
 }
 nav#nav button[aria-current=step]::before{
   content:'';position:absolute;left:0;top:0;right:0;height:2px;
@@ -151,13 +151,13 @@ nav#nav button.pass:after{
   font-size:11px;font-weight:700;
   width:16px;height:16px;border-radius:99px;
   display:grid;place-items:center;
-  background:rgba(45,212,191,.16);
+  background:rgba(24,117,90,.16);
 }
 
 .bar{margin-bottom:12px;align-items:flex-end}
 #status{display:flex;align-items:center;gap:8px;margin-bottom:4px;letter-spacing:.03em;font-size:12.5px;color:var(--muted)}
 .tag{
-  color:var(--teal);background:var(--teal-dim);border:1px solid rgba(94,234,212,.24);
+  color:var(--teal);background:var(--teal-dim);border:1px solid rgba(24,117,90,.24);
   border-radius:99px;font-size:11.5px;font-weight:600;display:inline-block;padding:1px 9px;
 }
 .tag.plan{color:var(--gold);background:var(--gold-dim);border-color:rgba(251,191,36,.28)}
@@ -165,7 +165,7 @@ nav#nav button.pass:after{
 .frame{display:grid;grid-template-columns:minmax(0,1.72fr) minmax(330px,1fr);gap:14px;align-items:stretch}
 .board,.ask,.box,.sheet{
   min-width:0;
-  background:linear-gradient(180deg,rgba(19,31,46,.92),rgba(13,22,34,.96));
+  background:linear-gradient(180deg,rgba(248,250,244,.92),rgba(248,250,244,.96));
   border:1px solid var(--line);
   border-radius:var(--radius-lg);
   overflow:hidden;
@@ -175,28 +175,28 @@ nav#nav button.pass:after{
 .boardTop{
   padding:10px 16px;display:flex;justify-content:space-between;align-items:center;gap:8px;
   border-bottom:1px solid var(--line);flex-wrap:wrap;font-size:13px;
-  background:rgba(15,25,39,.72);
+  background:rgba(248,250,244,.72);
 }
 #sceneSteps{
   display:inline-flex;gap:3px;flex-wrap:wrap;padding:3px;border-radius:9px;
-  background:rgba(6,11,18,.75);border:1px solid var(--line);
+  background:rgba(237,244,234,.75);border:1px solid var(--line);
 }
 #sceneSteps button{
   font-size:12.5px;padding:4px 10px;border:1px solid transparent;background:transparent;border-radius:6px;color:var(--muted);
 }
-#sceneSteps button:hover{color:#fff;background:rgba(255,255,255,.05)}
+#sceneSteps button:hover{color:#24433d;background:rgba(255,255,255,.05)}
 #sceneSteps button[aria-pressed=true]{
-  color:var(--teal);background:rgba(45,212,191,.16);border-color:rgba(94,234,212,.34);font-weight:600;
+  color:var(--teal);background:rgba(24,117,90,.16);border-color:rgba(24,117,90,.34);font-weight:600;
 }
 #zoom{display:none}
 .graph{
   background:
-    radial-gradient(ellipse at 50% 48%,rgba(30,64,95,.28),transparent 70%),
-    linear-gradient(180deg,#08111c,#060d16);
+    radial-gradient(ellipse at 50% 48%,rgba(248,250,244,.28),transparent 70%),
+    linear-gradient(180deg,#fffef9,#fffef9);
   flex:1;display:flex;align-items:center;
 }
 svg{display:block;width:100%;height:auto;max-height:420px;overflow:visible;font-family:inherit}
-svg text{fill:#ecf6ff;text-anchor:middle}
+svg text{fill:#24433d;text-anchor:middle}
 svg .legend{font-family:var(--mono);font-size:14px;letter-spacing:.02em}
 svg .glint{stroke-dasharray:6 13;animation:move 1.1s linear 2}
 @keyframes move{to{stroke-dashoffset:-38}}
@@ -204,51 +204,51 @@ svg .glint{stroke-dasharray:6 13;animation:move 1.1s linear 2}
 
 .caption{
   padding:12px 16px 13px;align-items:flex-start;justify-content:flex-start;
-  border-top:1px solid var(--line);color:#d7e4f0;font-size:14px;min-height:66px;
-  background:rgba(12,20,32,.78);
+  border-top:1px solid var(--line);color:#24433d;font-size:14px;min-height:66px;
+  background:rgba(248,250,244,.78);
 }
 .caption b{
   font:11.5px var(--mono);white-space:nowrap;
   padding:2px 7px;border-radius:5px;margin-top:2px;
   color:var(--gold);background:var(--gold-dim);border:1px solid rgba(251,191,36,.24);
 }
-#slider{padding:6px 18px 12px;font-size:13.5px;color:var(--muted);background:rgba(8,15,24,.95);border-top:1px solid var(--line)}
+#slider{padding:6px 18px 12px;font-size:13.5px;color:var(--muted);background:rgba(237,244,234,.95);border-top:1px solid var(--line)}
 input[type=range]{width:100%;cursor:pointer;accent-color:var(--teal);margin:6px 0 2px}
 output{font-family:var(--mono);color:var(--teal);font-weight:650}
 
 .ask,.box{padding:18px 20px}
 .ask{display:flex;flex-direction:column}
-.ask h3{margin:10px 0 14px;font-size:17px;color:#f8fafc;line-height:1.48}
+.ask h3{margin:10px 0 14px;font-size:17px;color:#24433d;line-height:1.48}
 .options{display:grid;gap:9px}
 .opt{
   display:flex;gap:11px;width:100%;text-align:left;
   padding:11px 13px;font-size:14px;line-height:1.52;align-items:flex-start;
-  color:var(--ink);background:rgba(10,18,29,.78);border:1px solid var(--line);border-radius:var(--radius-md);
+  color:var(--ink);background:rgba(237,244,234,.78);border:1px solid var(--line);border-radius:var(--radius-md);
 }
-.opt:hover{background:rgba(20,34,53,.92);border-color:rgba(125,211,252,.35);color:#fff}
+.opt:hover{background:rgba(248,250,244,.92);border-color:rgba(125,211,252,.35);color:#24433d}
 .opt b{
   font:12px var(--mono);font-weight:700;flex-shrink:0;
   width:22px;height:22px;border-radius:6px;margin-top:1px;
   display:grid;place-items:center;
-  color:var(--muted);background:rgba(148,163,184,.10);border:1px solid rgba(148,163,184,.18);
+  color:var(--muted);background:rgba(79,113,96,.10);border:1px solid rgba(79,113,96,.18);
   transition:background .16s,color .16s,border-color .16s;
 }
-.opt:hover b{color:#fff;border-color:rgba(125,211,252,.4)}
+.opt:hover b{color:#24433d;border-color:rgba(125,211,252,.4)}
 .opt[aria-pressed=true]{
-  color:#ecfeff;border-color:var(--teal-line);
-  background:linear-gradient(135deg,rgba(45,212,191,.16),rgba(15,25,39,.9));
+  color:#24433d;border-color:var(--teal-line);
+  background:linear-gradient(135deg,rgba(24,117,90,.16),rgba(248,250,244,.9));
 }
-.opt[aria-pressed=true] b{color:#052e2b;background:var(--teal);border-color:var(--teal)}
+.opt[aria-pressed=true] b{color:#ffffff;background:var(--teal);border-color:var(--teal)}
 .opt.miss{
-  color:#ffe4e6;border-color:rgba(251,113,133,.55);
-  background:linear-gradient(135deg,rgba(251,113,133,.16),rgba(25,16,24,.9));
+  color:#ad4834;border-color:rgba(251,113,133,.55);
+  background:linear-gradient(135deg,rgba(251,113,133,.16),rgba(248,250,244,.9));
 }
-.opt.miss b{color:#fff;background:var(--rose);border-color:var(--rose)}
+.opt.miss b{color:#24433d;background:var(--rose);border-color:var(--rose)}
 
 .feedback{
   margin-top:14px;font-size:14px;line-height:1.62;
-  background:rgba(7,14,23,.85);border:1px solid rgba(94,234,212,.25);border-left:3px solid var(--teal);
-  border-radius:10px;padding:12px 14px;color:#d6e4f0;animation:fadeUp .2s ease;
+  background:rgba(237,244,234,.85);border:1px solid rgba(24,117,90,.25);border-left:3px solid var(--teal);
+  border-radius:10px;padding:12px 14px;color:#24433d;animation:fadeUp .2s ease;
 }
 .feedback b{color:var(--teal);display:block;margin-bottom:3px;font-size:13px;letter-spacing:.03em}
 .feedback.miss{border-color:rgba(251,191,36,.28);border-left-color:var(--gold)}
@@ -258,10 +258,10 @@ output{font-family:var(--mono);color:var(--teal);font-weight:650}
 
 #why{padding-top:16px}
 .pair{display:grid;grid-template-columns:1fr 1fr;gap:14px}
-.box h3{margin-top:6px;margin-bottom:8px;color:#f8fafc}
+.box h3{margin-top:6px;margin-bottom:8px;color:#24433d}
 .box p{font-size:14.5px;color:var(--ink)}
 .box p+p{margin-top:9px}
-.box b{font-weight:620;color:#fff}
+.box b{font-weight:620;color:#24433d}
 .box .gold,.gold{color:var(--gold)}
 
 .sheet{margin-top:12px}
@@ -275,19 +275,19 @@ summary::-webkit-details-marker{display:none}
 summary:after{
   content:'＋';color:var(--teal);font-size:13px;
   width:24px;height:24px;border-radius:7px;display:grid;place-items:center;
-  background:rgba(45,212,191,.10);border:1px solid rgba(94,234,212,.2);
+  background:rgba(24,117,90,.10);border:1px solid rgba(24,117,90,.2);
 }
 details[open]>summary{border-bottom:1px solid var(--line)}
 details[open]>summary:after{content:'－'}
 .body{padding:14px 20px 20px;color:var(--ink);font-size:14.5px}
 .body p+p{margin-top:11px}
-.body strong{color:#fff}
+.body strong{color:#24433d}
 
 .report{display:grid;grid-template-columns:1fr 1fr;gap:20px}
 .report blockquote{
   margin:0;padding:12px 16px;
-  background:rgba(7,14,23,.65);border-left:3px solid var(--teal);border-radius:0 10px 10px 0;
-  font-size:15px;line-height:1.68;color:#f1f5f9;
+  background:rgba(237,244,234,.65);border-left:3px solid var(--teal);border-radius:0 10px 10px 0;
+  font-size:15px;line-height:1.68;color:#24433d;
 }
 #refs a{
   font-size:13px;margin:6px 8px 0 0;display:inline-flex;align-items:center;
@@ -295,41 +295,41 @@ details[open]>summary:after{content:'－'}
   background:rgba(125,211,252,.08);border:1px solid rgba(125,211,252,.22);color:var(--blue);
   transition:border-color .15s,background .15s,color .15s;
 }
-#refs a:hover{background:rgba(94,234,212,.14);border-color:var(--teal-line);color:var(--teal)}
+#refs a:hover{background:rgba(24,117,90,.14);border-color:var(--teal-line);color:var(--teal)}
 #refs p{font-size:13.5px;margin-top:8px}
 
 table{width:100%;border-collapse:collapse;font-size:14px;line-height:1.58;text-align:left;margin:6px 0 14px;border-radius:10px;overflow:hidden}
-thead tr{background:rgba(6,11,18,.6)}
+thead tr{background:rgba(237,244,234,.6)}
 th{color:var(--teal);font-size:12.5px;font-weight:650;letter-spacing:.03em}
 td,th{padding:10px 11px;border-bottom:1px solid var(--line);vertical-align:top}
 tbody tr:hover{background:rgba(255,255,255,.02)}
-td:first-child{font-weight:600;color:#f1f5f9;white-space:nowrap}
+td:first-child{font-weight:600;color:#24433d;white-space:nowrap}
 tfoot{color:var(--muted)}
 
 button.primary{
-  background:linear-gradient(135deg,var(--teal),#38bdf8);
-  color:#041e22;font-weight:680;border-color:transparent;
-  box-shadow:0 4px 14px -4px rgba(94,234,212,.45);
+  background:linear-gradient(135deg,var(--teal),#206c91);
+  color:#ffffff;font-weight:680;border-color:transparent;
+  box-shadow:0 4px 14px -4px rgba(24,117,90,.45);
 }
-button.primary:hover{filter:brightness(1.06);color:#041e22}
+button.primary:hover{filter:brightness(1.06);color:#ffffff}
 
 .foot{margin-top:22px;padding-top:14px;border-top:1px solid var(--line);font-size:13.5px}
 .foot a{text-decoration:none}
 .foot div{display:flex;gap:8px}
 
-#mock{padding:22px;background:linear-gradient(135deg,rgba(19,31,46,.96),rgba(11,19,31,.98))}
+#mock{padding:22px;background:linear-gradient(135deg,rgba(248,250,244,.96),rgba(248,250,244,.98))}
 #mock h2{margin:10px 0}
 textarea{
   margin:14px 0 10px;display:block;width:100%;resize:vertical;min-height:124px;
   padding:14px 16px;background:var(--stage);border:1px solid var(--line-strong);
   border-radius:11px;line-height:1.68;color:var(--paper);
 }
-textarea:focus{outline:none;border-color:var(--teal-line);box-shadow:0 0 0 3px rgba(94,234,212,.12)}
+textarea:focus{outline:none;border-color:var(--teal-line);box-shadow:0 0 0 3px rgba(24,117,90,.12)}
 #mockResult{margin-top:18px;border-top:1px solid var(--line);padding-top:16px}
 #marks{display:grid;gap:8px;grid-template-columns:1fr 1fr;margin:12px 0}
 #marks label{
   padding:10px 12px;display:flex;gap:9px;align-items:center;
-  background:rgba(7,14,23,.75);border:1px solid var(--line);border-radius:9px;font-size:14px;cursor:pointer;
+  background:rgba(237,244,234,.75);border:1px solid var(--line);border-radius:9px;font-size:14px;cursor:pointer;
 }
 #marks label:hover{border-color:var(--line-strong)}
 input[type=checkbox]{accent-color:var(--teal);width:16px;height:16px;flex-shrink:0}
@@ -381,23 +381,23 @@ input[type=checkbox]{accent-color:var(--teal);width:16px;height:16px;flex-shrink
 @media(max-width:380px){.head .eyebrow span{display:none}nav#nav button{font-size:12.5px}nav#nav button b{padding-right:4px}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 </style>
+<meta name="description" content="从银行的演练走到算力集群，试着改一次部署方案。">
+<link rel="icon" href="/cabin.svg">
+<link rel="stylesheet" href="./cabin.css">
 </head>
-<body>
-<div class="blog-back-nav" role="navigation" aria-label="返回博客">
-  <a href="/demos/"><span>←</span><span>返回交互图解目录</span></a>
-  <a class="blog-home-link" href="/">远垌的木屋</a>
-</div>
+<body class="cabin-drill">
+<nav class="cabin-nav" aria-label="站内导航"><a href="/"><img src="/cabin.svg" width="40" height="40" alt="">远垌的木屋</a><a href="/demos/">所有图解 →</a></nav>
 <main id="top">
 <header class="head">
-<div class="eyebrow"><svg id="mark" viewBox="0 0 28 22" aria-hidden="true"><path d="M1 6L14 1 27 6 14 11Z" fill="#64e0c6"/><path d="M1 11L14 16 27 11 M1 16L14 21 27 16" fill="none" stroke="#64e0c6" stroke-width="2"/></svg>云基础设施<span> / 工程推演</span></div>
+<div class="eyebrow"><svg id="mark" viewBox="0 0 28 22" aria-hidden="true"><path d="M1 6L14 1 27 6 14 11Z" fill="#14675e"/><path d="M1 11L14 16 27 11 M1 16L14 21 27 16" fill="none" stroke="#14675e" stroke-width="2"/></svg>云基础设施<span> / 工程推演</span></div>
 <div class="actions"><button id="guide" aria-pressed="true">分步推演</button><button id="practice" aria-pressed="false">口述复盘</button></div>
 </header>
 <section class="intro">
-<div><h1>从金融云到<span>智算中心</span></h1>
-<p>从金融级私有云的网络交付、故障定界与变更评审出发，将基础设施建设与验收方法论平滑迁移至智算中心与大模型推理集群。</p></div>
+<div><h1 data-pagefind-body data-pagefind-meta="title">少了一柜服务器，业务还跑得动吗？</h1>
+<p data-pagefind-body>一台设备停了，谁来接手？先在金融云里试，再换到智算中心看。</p></div>
 <div id="count" class="small"><b id="done">0</b> / 09 已答对<i><span id="fill"></span></i></div>
 </section>
-<nav id="nav" aria-label="推演章节"></nav>
+<details id="lessons-menu" class="cabin-fold"><summary>选一题 · 共九题</summary><nav id="nav" aria-label="推演章节"></nav></details>
 <div class="bar" id="start">
 <div><div id="status"></div><h2 id="heading"></h2></div>
 <div class="actions"><button id="prev" aria-label="上一题">←</button><button id="next">下一题 →</button></div>
@@ -443,7 +443,7 @@ input[type=checkbox]{accent-color:var(--teal);width:16px;height:16px;flex-shrink
 </section>
 <details class="sheet" id="source"><summary>依据与个人分工</summary><div id="refs" class="body"></div></details>
 <details class="sheet" id="index"><summary>配套交互图解导航：如何串联全栈知识？</summary><div class="body" id="works"></div></details>
-<footer class="foot"><span class="dim">方向键换题 · 图上按钮切换条件 · 单文件离线可用</span><div><button id="back">← 上一题</button><button class="primary" id="advance">下一题 →</button></div></footer>
+<footer class="foot"><span class="dim">方向键换题 · 图上按钮切换条件 · 可切换到口述复盘</span><div><button id="back">← 上一题</button><button class="primary" id="advance">下一题 →</button></div></footer>
 </main>
 <script>
 "use strict";
@@ -464,7 +464,7 @@ const sources={
   l:["NVIDIA · 集群网络设计示例","https://docs.nvidia.com/dgx-superpod/reference-architecture/scalable-infrastructure-b300-xdr/latest/network-fabrics.html"],
   m:["NVIDIA · 通信路径排查","https://docs.nvidia.com/deeplearning/nccl/user-guide/docs/troubleshooting/networking_troubleshooting.html"],
   n:["NVIDIA · 集合通信带宽口径","https://github.com/NVIDIA/nccl-tests/blob/master/doc/PERFORMANCE.md"],
-  o:["图解 · 金融云 2.5D 分镜","/demos/hcs-cloud-architecture-3d.html"],
+  o:["图解 · 私有云里的机房与网络","/demos/hcs-cloud-architecture-3d.html"],
   p:["图解 · 双卡 1P1D 分离","/demos/nanovllm-pd-disagg-3b1b.html"],
   q:["图解 · Qwen3→V4.1 模型剖面","/demos/model-arch-qwen3-vs-v41.html"],
   r:["图解 · DFlash/DSpark 投机解码","/demos/nanovllm-speculative-decoding-3b1b.html"],
@@ -477,21 +477,21 @@ const lessons=[
  view:"业务与资源", steps:["谁在用","谁领资源","谁能改"],
  notes:[
  "假设两家成员行都用省级报送服务。两家业务使用方可以只调用同一套应用，图中示例不代表某家成员行实际部署。",
- "你经手的申请以系统为单位。先定业务域，再明确企业项目、运行环境、主机池和互访需求。共享系统也可以有多个环境。",
+ "我经手的申请以系统为单位。先定业务域，再明确企业项目、运行环境、主机池和互访需求。共享系统也可以有多个环境。",
  "开发负责人能看本系统的生产虚机，发版通过应用平台。平台岗按审批变更网络。资源归属、发版权和改网权限各管一件事。"],
  ask:"两家成员行使用同一个报送系统，能据此推断什么？",
  options:["两行各有独立的云网络。","系统可以共享，租户关系要查授权和资源清单。","只要平台统一，业务数据就天然隔离。"],correct:1,
  reasons:["使用者不一定直接申请了云资源。要看系统经营主体、项目和授权。","从使用方追到申请单，再看谁能修改资源。数据权限还得单独验。","业务数据访问需要应用授权和审计来证明。平台账号只解释资源层的边界。"],
- past:["你接到的是一个系统的上云需求","新核心要适配新的软硬件，存量系统又要继续跑。新云、老云和传统机房并存，业务上云后仍然会访问云外依赖。","你在系统维护团队做云网络，承接企业项目和负载均衡申请，参与账号隔离。负载均衡把请求分给可用的后端，减少单台机器过载或故障的影响。应用团队提供依赖，网络和安全团队一起审查跨区访问。"],
+ past:["我接到的申请通常按系统来提","新核心要适配新的软硬件，存量系统又要继续跑。新云、老云和传统机房并存，业务上云后仍然会访问云外依赖。","我在系统维护团队做云网络，承接企业项目和负载均衡申请，参与账号隔离。负载均衡把请求分给可用的后端，减少单台机器过载或故障的影响。应用团队提供依赖，网络和安全团队一起审查跨区访问。"],
  future:["同一批算力，谁能用、能用多少？","设两个部门共用推理服务。先问它们只调用服务，还是可以自己提交计算任务。前者查接口权限和限流，后者多查卡数配额、数据范围和作业隔离。","用两个测试身份交叉验证。甲只能访问授权资源。让乙占满自己的配额，再看甲的服务能否继续达到承诺。"],
  detail:"拿到应用清单，怎样变成能交付的资源？",
  rows:[["业务负责人","确认业务用途、峰值、允许中断多久、依赖哪些系统。","定业务等级、容量和责任人。"],["云平台岗","核对企业项目、环境、虚机和负载均衡申请。","把资源放到合适的主机池。"],["网络与安全岗","核准谁向谁发起、用什么协议、何时失效。","确保必要的访问能通，越权访问被拒。"],["应用负责人","发布版本，检查真实交易与返回结果。","确认接口和数据都符合预期。"]],
- caveat:"银行里的业务系统主要跑在虚机上。虚机带自己的操作系统，容器通常共享所在主机的内核。平台能代发版本，并不能证明你的业务跑在容器上。判断时看发布目标到底是虚机还是容器实例。",
+ caveat:"银行里的业务系统主要跑在虚机上。虚机带自己的操作系统，容器通常共享所在主机的内核。平台能代发版本，并不能证明应用跑在容器里。判断时看发布目标到底是虚机还是容器实例。",
  prompt:"金融集团建一朵私有云，到底给谁用？你在里面负责什么？",
  say:"我会把省级平台、业务使用方和云资源申请人分开说。以我经手的部分为例，资源申请围绕业务系统和环境组织。我承接企业项目和负载均衡交付，按审批落实网络变更，和网络、安全、厂商一起联调。",
  follow:"那你能证明每家行的数据都隔离了吗？",answer:"我能举证的是账号和资源权限。要下业务数据隔离的结论，还得查应用的机构授权和跨机构访问测试。",
  checks:["区分服务用户与资源申请人","说明新老系统共存的约束","说清自己承接的申请","给出跨机构权限验证方法"],
- refs:"adego",evidence:"全景笔记 §1、§6、§7，应用指南与资源表见对应工程归档。季度工程复盘 记录了应用账号隔离。成员行用报送服务是示意，不能据此估算各行上云数量。"
+ refs:"adego",evidence:"全景笔记 §1、§6、§7，应用指南与资源表见对应工程归档。季度复盘写了应用账号隔离。成员行用报送服务是示意，不能据此估算各行上云数量。"
 },
 {
  short:"外联换段",title:"明天要联调，今天外联区突然换网段",type:"银行复盘",
@@ -503,7 +503,7 @@ const lessons=[
  ask:"网络团队说专线正常，厂商说后端健康。接下来哪一步最能缩小范围？",
  options:["让双方分别再发一次健康截图。","把不通直接归因为对端没有回程。","约同一笔测试，按时间和地址对照相邻两段的收发记录。"],correct:2,
  reasons:["探测源、端口、时间都可能不同。一次健康检查覆盖不了整条调用。","没有看到回包，还要区分请求未到、服务未回、回包途中被丢弃。","同一次请求在前一段有、下一段没有，才能缩小排查范围。地址经过转换时还要对上转换前后的记录。"],
- past:["你做过两件容易讲混的事","联调前，你和组长一起重划外联子网、命名和云防火墙规则。上线时，税务系统的负载均衡访问云外不通。你和网络团队、华为一起把问题定位到云内防火墙。","档案没有指出具体规则和方向。图里练的是复盘方法。不能把改网段直接写成故障原因。"],
+ past:["重划子网和排查故障，发生在两个时间点","联调前，我和组长一起重划外联子网、命名和云防火墙规则。上线时，税务系统的负载均衡访问云外不通。我和网络团队、华为一起把问题定位到云内防火墙。","当时的记录只写到云内防火墙。要判断是哪条规则，还得对照当时的流量和日志。"],
  future:["集群接到现网，验收谁的哪段？","机房里新服务器能互通，作业还得能取模型、写结果、上报监控。每条流量都要点名发起进程、身份、目的服务、返回路径和负责人。","假设大文件读不动。先把同一作业的读请求、服务端响应和网络计数对齐。若服务端一直在等磁盘，就先看存储侧的排队。"],
  detail:"如果你负责今晚的变更评审，会把什么写进变更单？",
  rows:[["改之前","冻结旧配置和依赖清单，确认对端也有窗口。","双方留一笔成功的基准交易。"],["谁负责","云侧改子网、网关关联和入口。网络组核对云外路由。应用组确认依赖。","把源、目标、协议、许可、回程逐项签认。"],["上线判断","从真实调用端测业务端口，再用不允许的身份验证拒绝。","核对响应内容及两边时间一致的日志。"],["停止条件","关键调用失败或不该通的路径可达，暂停放量。","回退入口与配套引用，按原基线重测。"]],
@@ -512,7 +512,7 @@ const lessons=[
  say:"我们要同时满足新地址规范和次日联调。我和组长一起重排外联区的子网、命名和防火墙规则。上线夜还有一件事，负载均衡访问云外不通，我们三方最后定位到云内防火墙。复盘后我会把远端引用和回程也列进联调清单。",
  follow:"你能确定是哪一条规则吗？",answer:"记录只支持定位到组件。若要落到具体规则，我会拿同一笔请求，核对两侧实见地址、命中记录和回包。缺少这一组证据，我就停在组件层。",
  checks:["把换段和上线排障分开","明确和组长共同规划的内容","解释为什么要查回程","说清证据到哪一层为止"],
- refs:"abceg",evidence:"阶段复盘记录 记录了连夜重划和上线排障。准生产建设记录 记录了准生产网络建设。图示是依赖关系，未复刻生产路由。"
+ refs:"abceg",evidence:"阶段复盘写了连夜重划和上线排障。建设记录里有准生产网络建设。图示是依赖关系，未复刻生产路由。"
 },
 {
  short:"域名解析",title:"收到了回复，云桌面为什么还找不到服务？",type:"银行复盘",
@@ -524,7 +524,7 @@ const lessons=[
  ask:"把某条记录的缓存期限设得很短，就能承诺业务在期限内恢复吗？",
  options:["不能。解析、连接和后端就绪各有自己的时间。","能。客户端到期会主动拆除旧连接。","能。两台解析服务器可以消除所有缓存影响。"],correct:0,
  reasons:["要选定切换起点并实测业务恢复。客户端缓存和连接池也可能分别改变结果。","已建立的连接通常无须为每次请求重新解析。","多台解析服务器还可能在不同时刻给出不同结果，需固定查询来源做对照。"],
- past:["这段经历最有价值的是证据顺序","开发测试云交付时，你在云桌面抓包，对照云内解析日志，看见委派信息，却没有拿到所需的地址。后来这批云管域名直接登记在内网解析服务上。","另一次切换试验里，本地缓存状态和两台解析服务先后应答干扰了测量。你能讲清干扰因素，也要保留最终恢复时间没测准这个结果。"],
+ past:["解析器回了话，为什么还是找不到地址？","开发测试云交付时，我在云桌面抓包，对照云内解析日志，看见委派信息，却没有拿到所需的地址。后来这批云管域名直接登记在内网解析服务上。","另一次切换试验里，本地缓存状态和两台解析服务先后应答干扰了测量。这次没测准切换到底用了多久。"],
  future:["推理服务换入口，怎样防止旧端还有流量？","先让新实例加载模型、完成预热，确认一次真实推理能返回。小比例接入后，分别看新请求落点和旧连接的未完成请求。","长回答可能还在持续输出。给旧端留排空窗口。若出现中断或错误升高，暂停扩大范围，保留旧服务接新请求的能力。"],
  detail:"如何把一次混在一起的切换拆开测？",
  rows:[["固定解析源","先对同一台解析服务查询，再换另一台对照。","分别记录答案和剩余缓存期。"],["分开客户端","一组重新解析建连，一组保留此前的连接。","核对请求最终由哪个后端处理。"],["观察业务","记下切换开始、首次成功、持续稳定和旧端排空。","区分第一笔恢复和全量恢复。"]],
@@ -546,7 +546,7 @@ const lessons=[
  ask:"复盘这次节点掉电是否实现业务零中断，哪一句结论最严谨？",
  options:["报告写了正常，所以存量会话都保持住了。","两条探测符合基线，真实会话与业务连续性还需另测。","只要能访问入口，另一个来源不通可以忽略。"],correct:1,
  reasons:["简单探测不携带应用的会话状态。报告没有逐笔业务记录。","正反两组保留了原来的差异。再看会话重置、首笔新请求和真实业务结果，结论才可以往上走。","故障切换后，如果原本不允许的访问成功，也要暂停验收。还要确认预期拒绝确实发生在指定策略上。"],
- past:["你能把通过的范围说清楚","你参与制定和实施了网络与安全服务的高可用演练。测试报告在同一入口记录了两条持续探测。故障发生时，一条持续能通，另一条始终不通。","注意表格里的两栏。预期栏写的句子不能替代实测记录。结果栏可支持连通状态与告警恢复，不足以给出每笔交易的损失或精确丢包数。"],
+ past:["两台虚拟机为什么得一起测？","我参与制定和实施了网络与安全服务的高可用演练。测试报告在同一入口记录了两条持续探测。故障发生时，一条持续能通，另一条始终不通。","注意表格里的两栏。预期栏写的句子不能替代实测记录。结果栏可支持连通状态与告警恢复，不足以给出每笔交易的损失或精确丢包数。"],
  future:["从能连通追到能完成一次作业","把本来允许和本来拒绝的两组作业固定下来。假设批准在测试环境撤下一台推理节点，再分别观察新请求、正在输出的回答、越权请求和剩余节点负载。","若作业卡死、返回内容缺失或权限放宽，先停止扩大测试。恢复容量、核对未完成请求，再做相同对照。"],
  detail:"演练方案升级后，哪种证据能支持哪句话？",
  rows:[["基础探测","从两个来源持续探测，记录响应与策略命中。","在采样时间内，预期访问关系是否保持。"],["已有连接","用带序号的连续请求，记录重置、缺失和重连。","已有会话能否延续。"],["新业务","在演练前后持续发可核对的请求。","新请求的失败比例、最慢一批的耗时。"],["恢复","节点回归，确认告警消除、流量恢复分担。","能否承受下一次故障。"]],
@@ -567,11 +567,11 @@ const lessons=[
  ask:"两边都能登录控制台，也能看到应用实例。接下来先取什么证据？",
  options:["两边机器数量相同的截图。","控制台的主备切换时间。","从乙站发起一笔请求，核对每个下游落点及可承载的负载。"],correct:2,
  reasons:["实例对称和依赖闭合是两回事。","能管理资源与应用能否完成交易分属不同路径。","检查请求能否在剩余站点独立完成，尤其是数据、入口、共享服务和容量余量。"],
- past:["你遇到过第二个站点带来的规则冲突","在这套云里，一个生产区域落在一座机房。机房内再按用途分资源池。管理服务、对象存储、业务应用各有自己的主备或并行运行方式，不能统一称作全量双活。","第二个区域投产后，历史互通规则出现冲突。你的年度汇报记录了相关虚拟网关的重建。你还用抓包和策略命中计数收紧宽泛规则。"],
+ past:["多开一个区域，原来的规则打架了","在这套云里，一个生产区域落在一座机房。机房内再按用途分资源池。管理服务、对象存储、业务应用各有自己的主备或并行运行方式，不能统一称作全量双活。","第二个区域投产后，历史互通规则出现冲突。当时重建了相关虚拟网关。我还用抓包和策略命中计数收紧宽泛规则。"],
  future:["给推理副本找出共同故障点","把副本落点画到宿主机、机柜、上联、模型存储和服务入口。两个副本共用同一处关键依赖，那里一旦不可用就会一起受影响。","保留一个可接管的副本，分别验证已经加载模型时能否接流量，以及从空机重启时能否拿到模型。后一项会暴露存储和加载时间问题。"],
  detail:"双中心评审要把哪些问题拆开？",
  rows:[["应用入口","谁把新请求送往乙站，旧连接如何收尾？","看实际后端落点与失败请求。"],["数据副本","乙站最后一笔可读数据有多新，谁有写权限？","查复制积压、业务对账和写入控制。"],["剩余容量","乙站平时只扛部分流量，接管后会怎样？","按接管负载测排队、失败和响应时间。"],["权限边界","同类业务跨站互通，跨区调用仍按审批处理。","分别做允许与拒绝对照。"]],
- caveat:"Region 表示云上的区域，Availability Zone（AZ）是区域内用于划分资源和故障范围的部署单元。这里的物理对应关系来自你的项目。其他平台要重新核对供电和网络依赖。恢复服务花多久、切换时最多丢多少数据，需要两组证据。对象存储的预防性改造有方案，现有资料不能证明已经实施。",
+ caveat:"Region 表示云上的区域，Availability Zone（AZ）是区域内用于划分资源和故障范围的部署单元。图里画的是当时的部署。其他平台要重新核对供电和网络依赖。恢复服务花多久、切换时最多丢多少数据，需要两组证据。对象存储的预防性改造有方案，现有资料不能证明已经实施。",
  prompt:"第二个区域上线后为什么会冲突？如果今天重新规划，你先画什么？",
  say:"第一期只面对一个区域。第二个区域上线后，同类业务跨站和不同安全区互访需要分别管理，原先的一部分宽规则很难表达这个差异。我参与重建了相关虚拟网关，也用实际流量和命中计数做策略收敛。重做时我会先画两个站点的访问矩阵和失去一个站点后的依赖图。",
  follow:"没命中的规则可以直接删吗？",answer:"先查观察窗口是否覆盖月末、批处理和容灾演练。找业务负责人确认，在有恢复方案的窗口分批收紧，再核对业务和命中情况。",
@@ -588,7 +588,7 @@ const lessons=[
  ask:"供应商拿一条“单笔耗时 0.2 秒”的记录，能证明一笔交易要新建 5 条连接吗？",
  options:["不能。还缺每笔请求数、连接复用和实际计数位置。","能。用 1 除以 0.2 就得到了每笔连接数。","把交易量乘以耗时就得到每秒新建连接数。"],correct:0,
  reasons:["先查每笔有多少请求经过这一层，再查一条连接承载多少请求。两边的连接池还可能各自复用。","倒数只说明理想串行、无空隙条件下每秒完成几笔。单位依旧带着时间。","速率乘平均停留时长，在稳定条件下估算的是平均在途数量。它和新建速率的单位不同。"],
- past:["规格表、压测报告、你的工作是三件事","规格表列了不同协议下的单套能力。测试团队另外在特定协议和复用设置下测交易速率。你的汇报明确记了根据压测补充租户侧和底层集群的连接、请求、带宽监控。","最有把握的讲法是解释如何用这些指标核对容量假设。单套规格、集群交易量和线上实测新建速率，不能互相替代。"],
+ past:["规格表上写的数，和线上能跑的数差在哪儿？","规格表列了不同协议下的单套能力。测试团队另外在特定协议和复用设置下测交易速率。我根据压测结果补充了租户侧和底层集群的连接、请求、带宽监控。","我会拿这些指标核对上线前的容量估算。单套规格、集群交易量和线上实测新建速率，不能互相替代。"],
  future:["推理服务要买几台机器？先定合格产能","先固定模型版本、输入输出长度分布、请求到达方式和延迟目标。用代表性流量找到单个副本持续达标的请求速率，再估算副本数。","容量初算用峰值需求除以单副本合格速率并向上取整。接着模拟少一个故障域，复测共享网络与存储，确认剩余副本仍达标。"],
  detail:"对着原始文件，重做一次容量评审",
  heads:["证据","文件中有什么","能作何用"],
@@ -598,7 +598,7 @@ const lessons=[
  say:"我会先确认规格表和压测有没有测同一件事。单笔耗时不能直接推出每笔新建几条连接。要在同一侧对齐交易速率、请求速率和新建连接，按真实复用比例压测。我们当时根据测试补了监控。我会再看一套节点退出时是否还能满足业务目标，才提出扩容意见。",
  follow:"为什么看到连接总数还不够？",answer:"它描述此刻还有多少连接。新建速率要求在同一时间段内统计新建立的数量。如果一边建一边关，连接总数可能保持不变。",
  checks:["区分每秒交易与每秒请求","说出连接复用这个变量","区分单套规格和集群压测","给出同一位置的验证指标"],
- refs:"fk",evidence:"核对对应工程评估文档、894《新核心核心ELB TPS测试》、季度与年度运维复盘。早期估算口径 把原表系数解释为每笔请求数，这个解释仍需业务调用记录支持。"
+ refs:"fk",evidence:"核对对应工程评估文档、894《新核心核心ELB TPS测试》、季度与年度运维复盘。早期估算把原表系数解释为每笔请求数，这个解释仍需业务调用记录支持。"
 },
 
 {
@@ -611,7 +611,7 @@ const lessons=[
  ask:"任务提交失败，页面报错正确。还要补验什么，才能交给下一班？",
  options:["同一个报错再截一张图。","让用户换一批数据再试。","批次没有误推进，相关资源无残留，再验证可安全重试。"],correct:2,
  reasons:["重复截图仍然只覆盖界面。","换输入可以验证另一个场景，解释不了失败批次的现场。","先核对失败后的持久状态，再测能否重试。后两项是举一反三，别都算到原用例里。"],
- past:["用自己实际执行过的用例说话","在线迁移验收表中，你署名执行的用例包括白名单创建、名单维护、在线执行和失败原因查询。空文件这个例子能讲清验收到底在测什么。","对应的标准是用户收到正确反馈，系统也留在可以继续处理的状态。功能验收、批量演练、生产实际迁移分别有自己的记录。"],
+ past:["导入一个空文件，系统应该怎么处理？","在线迁移验收表中，我执行的用例包括白名单创建、名单维护、在线执行和失败原因查询。空文件这个例子能讲清验收到底在测什么。","对应的标准是用户收到正确反馈，系统也留在可以继续处理的状态。功能验收、批量演练、生产实际迁移分别有自己的记录。"],
  future:["算力平台的失败任务也可能占资源","提交一项无效作业，确认系统拒绝它，队列和配额都没有异常占用。再模拟已经分配设备后的启动失败，核查设备、临时文件和任务状态能否正确恢复。","让下一项合法作业取得刚才的资源，确认有用的算力确实回来了。两种失败时机要分开测。"],
  detail:"挑三个真实用例，怎么把它们变成验收思路？",
  heads:["本人执行","原用例预期","迁移到算力平台的练习"],
@@ -633,7 +633,7 @@ const lessons=[
  ask:"如果评审方只让你用一组数字证明修复，你会选哪组？",
  options:["对比双卡与单卡总吞吐，宣布硬件带宽提高。","固定双卡和负载，对比解码轮间最长停顿，并核对输出。","用跨机网络历史数据证明双卡交接更快。"],correct:1,
  reasons:["卡数和调度方式同时改变，解释不了是哪次代码修改起作用。","这个指标对应你要消除的等待。再对照一轮本身的耗时和输出一致性，能排除一部分其他解释。","跨机传输有另一组设备和数据路径，不能代替同机实验。"],
- past:["把上次面试卡住的验证问题答完整","在 nano-vLLM 项目中，两张卡分别处理输入和生成，交接的是前面文本已经算出的中间结果。修复的目标是减少等待，尤其是被另一张卡拖住的长间隔。","修复前后保留相同硬件和负载，检查交接间隔、解码轮间最大停顿与输出。多个改动一起落地，整组对照只证明组合效果。"],
+ past:["怎么证明两张卡之间等得少了？","在 nano-vLLM 项目中，两张卡分别处理输入和生成，交接的是前面文本已经算出的中间结果。修复的目标是减少等待，尤其是被另一张卡拖住的长间隔。","修复前后保留相同硬件和负载，检查交接间隔、解码轮间最大停顿与输出。多个改动一起落地，整组对照只证明组合效果。"],
  future:["显存、机内交接、跨机网络分开验","若声称减少显存读写，要核对同任务实际读写字节和有效输出。若声称提高传输效率，要固定数据量和路径，分开量等待与复制。","采购评审再看每单位成本的有效产能。总吞吐增加但每卡产出下降时，只有响应要求的改善值得额外投入，才有理由选双卡方案。"],
  detail:"把两个对照分开，再回答评审方的验证问题",
  heads:["同机两卡 · 并发 64","修复前","修复后"],
@@ -643,7 +643,7 @@ const lessons=[
  say:"我改的是交接方式。以前生成线程也会去操作处理输入的那张卡，可能被卡住。后来把打包和传输交回输入侧。固定双卡和负载后，最长轮间停顿明显缩短，单轮本身耗时接近，输出也做了核对。这支持等待减少，硬件峰值带宽没有由这个实验测出来。",
  follow:"既然双卡快，建设时就应该多上卡吗？",answer:"先问有没有严格的连续输出要求。按每张卡算，这组实验的吞吐反而下降。应在相同延迟约束下比较能持续服务的请求数、设备成本和耗电。",
  checks:["说清哪个线程在等谁","固定硬件与工作负载","用轮间停顿对照单轮耗时","分开总产能和单卡产出"],
- refs:"hgp",evidence:"本人面试 Q7、Q8。双卡结果见 §1、§2 和 §5，原始作业 1733571、1734168。分镜页作机制提示，数据口径以结果文档为准。"
+ refs:"hgp",evidence:"双卡结果见 §1、§2 和 §5，原始作业 1733571、1734168。分镜页作机制提示，数据口径以结果文档为准。"
 },
 {
  short:"智算验收",title:"两台新服务器到了，什么情况下你会签收？",type:"假设场景",
@@ -655,7 +655,7 @@ const lessons=[
  ask:"供应商展示了高速网卡和单次带宽成绩，业务却间歇性卡住。你会签哪一项？",
  options:["只记录已复现的部件结果，保留整体验收，分段复测。","机器型号符合清单就签服务验收。","直接把原因定为交换机拥塞并要求扩容。"],correct:0,
  reasons:["先在同负载、同路径和同时间窗口定位差异。保留通过的部件项，未满足的业务项列明复测条件。","到货核对、设备测试和业务验收回答不同问题。","尾部变慢也可能发生在排队、模型加载或线程同步。指认设备需要该时段的端口和队列证据。"],
- past:["你已有的经验怎么组合","银行经历可以证明你做过多团队网络交付、故障定界、演练和验收。双卡项目可以证明你知道一次等待为什么拖慢服务，以及如何设计改前改后的对照。","把二者连起来的能力，是沿着一笔请求找责任边界，再让部件测试和业务测试互相印证。银行项目与学校实验要分开陈述。"],
+ past:["从银行机房到学校的两张卡","在银行，我和几个团队一起做网络交付、排查故障、演练和验收。后来在学校做双卡实验，我又遇到了一个熟悉的问题。请求到底卡在哪一段？","我的办法是先沿着请求找出哪一段慢，再用同一批请求复测，看看局部提速有没有让整笔请求也快起来。"],
  future:["今天负责建设，我会先写一张验收表","平台方给任务和性能目标，机房方确认机柜供电、散热和冗余，网络方交付端口及链路清单，存储方给模型冷加载测试。再拉供应商一起跑代表性作业。","缺少约定阈值就先补齐验收条款。未过项写清基准、实测差异、负责人、复测条件与回退选择，达标后再放量。"],
  detail:"现场白板题 · 从采购评审到交付签字",
  heads:["评审环节","具体怎么查","留下什么证据"],
@@ -668,9 +668,9 @@ const lessons=[
  refs:"gijhlmn",evidence:"这是一道推演题。早期设计文档记录过跨机探测。另一份双节点验收方案拟重放不同大小的数据，状态为🔬 待实测。两者都不能替新机房签字。网络分类参考 NVIDIA 的一种设计，逻辑分流不强制要求每类独占物理设备。"
 }];
 
-const mint="#64e0c6", blue="#86bbff", amber="#f1c37b", red="#ff958c", pale="#e4edf7", gray="#8298ae", dim="#52687d";
+const mint="#14675e", blue="#206c91", amber="#a4571c", red="#ad4834", pale="#24433d", gray="#556f6a", dim="#556f6a";
 const palette=[mint,blue,amber,red,gray,dim];
-const defs='<defs><pattern width="42" height="24" patternUnits="userSpaceOnUse" id="grid"><path d="M0 12L21 0L42 12L21 24Z" fill="none" stroke="#94a3b8" stroke-opacity=".09"/></pattern>'+palette.map((c,i)=>'<marker id="m'+i+'" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto" markerUnits="userSpaceOnUse"><path d="M0 0L7 3L0 6Z" fill="'+c+'"/></marker>').join("")+'</defs>';
+const defs='<defs><pattern width="42" height="24" patternUnits="userSpaceOnUse" id="grid"><path d="M0 12L21 0L42 12L21 24Z" fill="none" stroke="#556f6a" stroke-opacity=".09"/></pattern>'+palette.map((c,i)=>'<marker id="m'+i+'" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto" markerUnits="userSpaceOnUse"><path d="M0 0L7 3L0 6Z" fill="'+c+'"/></marker>').join("")+'</defs>';
 function label(x,y,word,color=pale,size=18,weight=530,anchor="middle"){
  return '<text x="'+x+'" y="'+y+'" style="fill:'+color+';text-anchor:'+anchor+';font-size:'+size+'px;font-weight:'+weight+'">'+word+'</text>';
 }
@@ -679,26 +679,26 @@ function path(d,c,width=2,dash="",fill="none"){
 }
 function link(d,c=blue,style="flow"){
  const dash=style==="dashed"?"7 7":"";
- return '<path d="'+d+'" fill="none" stroke="'+c+'" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#m'+palette.indexOf(c)+')" stroke-dasharray="'+dash+'"/>'+(style==="flow"?'<path d="'+d+'" fill="none" stroke="#eafaff" stroke-width="2.7" stroke-linecap="round" class="glint" opacity=".62"/>':"");
+ return '<path d="'+d+'" fill="none" stroke="'+c+'" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#m'+palette.indexOf(c)+')" stroke-dasharray="'+dash+'"/>'+(style==="flow"?'<path d="'+d+'" fill="none" stroke="#24433d" stroke-width="2.7" stroke-linecap="round" class="glint" opacity=".62"/>':"");
 }
-function box(x,y,w,h,c,fill="#101e2c",r=10){
+function box(x,y,w,h,c,fill="#fffdf6",r=10){
  return '<rect x="'+x+'" y="'+y+'" width="'+w+'" height="'+h+'" rx="'+r+'" stroke="'+c+'" fill="'+fill+'" stroke-width="1.4"/>';
 }
 function dot(x,y,c,r=4){return '<circle cx="'+x+'" cy="'+y+'" fill="'+c+'" r="'+r+'"/>'}
 function stop(x,y){
- return dot(x,y,"#44262c",15)+path("M"+(x-6)+" "+(y-6)+"l12 12m-12 0l12 -12",red,3);
+ return dot(x,y,"#ffe6da",15)+path("M"+(x-6)+" "+(y-6)+"l12 12m-12 0l12 -12",red,3);
 }
 function node(x,y,w,title,sub,c=blue){
  const a=x-w/2, b=y-30;
  const cap='M'+a+' '+(b+6)+'l13 -11h'+(w-6)+'l-13 11Z';
  const side='M'+(a+w-6)+' '+(b+6)+'l13 -11v51l-13 11Z';
- return path(cap,c+"a0",1,"",c+"25")+path(side,c+"88",1,"",c+"16")+box(a,b+6,w-6,51,c+"cb","#102232",6)+box(a,b+6,w-6,51,"transparent",c+"0c",6)+dot(a+10,y-13,c,2.7)+label(x-2,y-2,title,c,20,620)+label(x-2,y+18,sub,"#c0d0df",15,450);
+ return path(cap,c+"a0",1,"",c+"25")+path(side,c+"88",1,"",c+"16")+box(a,b+6,w-6,51,c+"cb","#fffdf6",6)+box(a,b+6,w-6,51,"transparent",c+"0c",6)+dot(a+10,y-13,c,2.7)+label(x-2,y-2,title,c,20,620)+label(x-2,y+18,sub,"#24433d",15,450);
 }
 function zone(x,y,w,h,title,c){
  return box(x,y,w,h,c+"60",c+"07",13)+label(x+15,y+26,title,c,16,600,"start");
 }
 function rack(x,y,c){
- let s=path("M"+x+" "+y+"l18 -13h50l-18 13Z",c,1,"",c+"25")+path("M"+(x+50)+" "+y+"l18 -13v76l-18 13Z",c,1,"",c+"18")+box(x,y,50,76,c,"#112131",3);
+ let s=path("M"+x+" "+y+"l18 -13h50l-18 13Z",c,1,"",c+"25")+path("M"+(x+50)+" "+y+"l18 -13v76l-18 13Z",c,1,"",c+"18")+box(x,y,50,76,c,"#fffdf6",3);
  for(let j=0;j<5;j++)s+=box(x+5,y+j*13+6,40,10,c+"60",c+"12",1)+dot(x+12,y+j*13+11,c,1.9)+path('M'+(x+22)+' '+(y+j*13+11)+'h16',c+"90",1.6);
  return s;
 }
@@ -756,7 +756,7 @@ function capacity(i,v){
  bands.forEach(([val,name,c],j)=>{
   const x=138+206*j;
   s+=label(x,105,fmt(val),c,29,680)+label(x,135,name,pale,18);
-  s+=box(x-80,164,160,17,"#213949","#1c3243",4)+box(x-80,164,160*val/rate,17,c,c,3);
+  s+=box(x-80,164,160,17,"#d0ded3","#d0ded3",4)+box(x-80,164,160*val/rate,17,c,c,3);
  });
  s+=label(240,90,"× "+per,gray,17)+label(446,90,"÷ "+reuse,gray,17);
  return s+label(345,230,"每笔 "+per+" 个请求　·　每条连接平均 "+reuse+" 个请求",pale,20,580)+label(344,269,i===0?"原表系数 5 的一种解释，未获真实调用记录验证":"只改变一个条件，其他量保持不变",i===0?amber:mint,17)+label(346,329,"条形按各自事件数 / 秒绘制，三类事件不可混加",gray,16);
@@ -970,9 +970,10 @@ $("zoom").onclick=()=>{
  $("zoom").setAttribute("aria-pressed",String(on));
 };
 function go(j){
+ $("lessons-menu").open=false;
  pos=j;
  render();
- if($("nav").getBoundingClientRect().top<0)$("nav").scrollIntoView({block:"start"});
+ if($("start").getBoundingClientRect().top<0) window.scrollBy(0,$("start").getBoundingClientRect().top-12);
 }
 function clockTick(){
  const secs=Math.floor((elapsed+(timer!==null?Date.now()-started:0))/1000);

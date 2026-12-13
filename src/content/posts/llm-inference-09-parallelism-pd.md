@@ -1,19 +1,17 @@
 ---
-title: 09 · 并行与集群通信：TP/PP/DP/EP、双卡 1P1D 分离与 P2P 停顿修复
+title: 两张卡一起跑，为什么还有一张在等？
 published: 2026-11-27
-description: 梳理大模型张量/流水线/数据/专家并行通信特征，深挖单进程双线程 1P1D PD 分离中的跨 Root Complex P2P 停顿根因与异步 DMA 修复。
+description: 一张卡读输入，一张卡接着写。把两张卡连起来的那段数据搬运，可能比想象中更费时间。
 tags: [LLM 推理, PD 分离, 分布式通信, NCCL]
 category: 大模型推理
 draft: false
 ---
 
-> 配套交互图解：[nano-vLLM 双卡 1P1D 分离与 P2P 停顿修复 3b1b 动画](/demos/nanovllm-pd-disagg-3b1b.html)
+一张卡专门读输入，另一张专门往下生成。任务分开了，可读完输入的那张卡得把缓存交给另一张。
 
-**前置概念**：`TP`、`DP`、`EP`、`PP`、`AllReduce`、`All-to-All`、`EPLB`、`PD disaggregation`、`RDMA`、`GPUDirect RDMA`
+如果第二张卡正忙着写上一批答案，接收这份缓存会让它停多久？这也是我做双卡推理时最想测清楚的事。
 
-按“**并行切分策略与集合通信原语（TP vs EP 深度对照） $\to$ MoE 通信融合与负载均衡（Mega MoE & EPLB） $\to$ PD 分离（Prefill-Decode Disaggregation）架构演进与奥卡姆剃刀 $\to$ 物理拓扑与 NCCL 跨根桥 P2P 排障**”的逻辑层次整理。
-
----
+> 动手试试　[两张卡一起跑，为什么还有一张在等？](/demos/nanovllm-pd-disagg-3b1b.html)
 
 ## 一、并行策略与通信原语：TP vs EP 的本质分野
 
@@ -42,7 +40,7 @@ draft: false
 
 ---
 
-## 二、PD 分离（Prefill-Decode Disaggregation）：从动机到奥卡姆剃刀实现
+## 二、把读入和生成分开后，缓存怎样交接？
 
 ### 1. 为什么要做 PD 分离？什么指标能看出收益？
 - **物理矛盾**：如 [01 章](/posts/llm-inference-01-request-lifecycle/) 所述，Prefill 是重度 `compute-bound`（单步耗时数十毫秒），Decode 是重度 `memory-bound`（单步几毫秒）。混部在同一张卡上时：
@@ -50,7 +48,7 @@ draft: false
   - 若频繁切小块跑混合步，又会拉长 Prefill 自身的 `TTFT`，且两边无法独立配比 TP/EP 并行度与批大小。
 - **收益判据（`nano-vllm` M7 1P+1D 设计）**：在同节点 2 卡（`1P + 1D`）对比“2 卡独立双副本混部”时，按卡总饱和吞吐可能不占优，**真正的胜负手是在严苛的 Interactive / 流式 SLO（如 `ITL p99 <= 30–100 ms`、`TTFT p99 <= 0.5–2.0 s`）下的按卡合格容量（Goodput）与尾延迟 `ITL p99`**！此外，P 卡因为只跑 `compute-bound` 的 Prefill，**无需录制 CUDA Graph，在 M7 实测中直接省下 `2.5 GB` 显存（从 `28.2 GB` 降到 `25.7 GB`）**。
 
-### 2. 灵光 ①：PD 分离的奥卡姆剃刀（为什么同节点单进程双线程完胜多进程 NCCL？）
+### 2. PD 分离的奥卡姆剃刀（为什么同节点单进程双线程完胜多进程 NCCL？）
 在 M7 推进过程中（`收件箱 11-09 16:32 / 17:34 / 22:36`），我们经历了一次极其深刻的架构反思：
 - **反面教材（第一版 M7 v2.8 三进程架构）**：沿用早期跨节点假设，在单机 2 卡上搞了 `Router + Prefill + Decode` 三个 OS 进程、独立 NCCL 通信组、消息层和四阶段停机握手——引擎核心只改了 53 行，外围却堆了 **1,216 行胶水代码**！
 - **正面教材（对标 `nanoPD` 的同节点单进程双线程 + P2P `copy_` 架构）**：
@@ -64,7 +62,7 @@ draft: false
 
 ---
 
-### 3. 灵光 ②：同节点双卡跨 PCIe Root Complex 时，为什么 NCCL 默认不走 P2P？
+### 3. 同节点双卡跨 PCIe Root Complex 时，为什么 NCCL 默认不走 P2P？
 在 M7 集群双卡实验（`2026-11-09-M7-CL2重交审阅.md`，节点 `gpu-pro6000-6`）中，我们发现同节点两张卡跑 NCCL 时竟然退回了主机共享内存（`SHM`）而非 `P2P`：
 - **源码级根因（NCCL `v2.27.7` `src/graph/paths.cc:315-320`）**：
   - 当两张 GPU 挂在同一个 NUMA 节点的不同 PCIe 主桥（Root Complex）下时，`nvidia-smi topo -m` 显示路径类型为 **`NODE`**（远于单交换机 `PIX`/`PXB` 和单根桥 `PHB`）。
@@ -76,7 +74,7 @@ draft: false
 
 ---
 
-## 三、深度阅读与可视化材料
+## 三、延伸阅读和可视化材料
 
 1. **本项目设计与审阅**：
    - M7 · PD 分离架构设计 · M7 CL-2 跨根桥 NCCL P2P 审阅

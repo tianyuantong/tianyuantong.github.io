@@ -1,19 +1,17 @@
 ---
-title: 06 · 长上下文推理：Context Parallel、SWA 裁剪与线性注意力快照
+title: 对话越来越长，模型还记得开头吗？
 published: 2026-11-24
-description: 梳理 Ring / Ulysses 上下文并行、Sliding Window Attention 裁剪失配与 Bounded Replay，以及混合线性注意力的状态快照机制。
+description: 长上下文会用掉多少显存？把历史分给多张卡，或者只保留最近一段，各要付出什么代价？
 tags: [LLM 推理, 长上下文, Context Parallel, SWA]
 category: 大模型推理
 draft: false
 ---
 
-> 配套交互图解：[Qwen3-8B → DeepSeek-V4.1-Flash 模型架构演进剖面图](/demos/model-arch-qwen3-vs-v41.html)
+把一本书交给模型，读到最后一页，再问它第一章里提过的人。它还能翻回去找吗？
 
-**前置概念**：`RoPE`、`CP`、`SWA`、`CED`、`online softmax`、`KV cache`
+这取决于引擎保留了哪些信息。先算一遍存下整本书的代价，再看把它分开存、只留最近几页，分别会遇到什么问题。
 
-按“**长序列显存与算力账本 $\to$ 上下文并行切分（Context Parallelism：AllGather vs Ring Attention） $\to$ 架构级缓存压缩（滑动窗口有界重放 SWA Bounded Replay 与 YoCo） $\to$ 线性注意力/SSM 混合模型的状态快照**”整理。
-
----
+> 动手试试　[每一层都要记住整段对话吗？](/demos/model-arch-qwen3-vs-v41.html)
 
 ## 一、长上下文的两大物理瓶颈与预算估算
 
@@ -23,7 +21,7 @@ draft: false
 
 ---
 
-## 二、核心机制与工程灵光（合并去重）
+## 二、切分上下文、滑动窗口和状态恢复
 
 ### 1. 上下文并行（Context Parallelism，CP）：AllGather vs Ring Attention
 当单条序列长到单卡显存装不下或 Prefill 太慢时，沿序列长度维 $L$ 将输入切分到 $P$ 张卡上：
@@ -36,7 +34,7 @@ draft: false
 在 DeepInfer 精读 04 中，DeepSeek V4.1 Flash 用两招把长上下文 KV 存储成本压降了 **80% 以上**：
 1. **滑动窗口注意力（SWA）的存储困境与有界重放（Bounded Replay）**：
    - SWA 层只需要最近窗口 $W$（如 4K）个位置的 KV；只要请求持续顺序解码，滑出窗口的旧 KV 丢掉即可。
-   - **但如果跨轮对话命中了更早的历史前缀（Prefix Cache 回退），SWA 层窗口里的 KV 怎么恢复？** 如果为每个可能回退的位置都存全量 SWA KV，SWA 就退化成了全注意力缓存；通过只存储全注意力层 KV + 在命中恢复时用极小固定窗口做**有界前向重放（Bounded Replay）**重建 SWA 状态，兼顾了任意前缀复用与极低存储开销。
+   - **但如果跨轮对话命中了更早的历史前缀（Prefix Cache 回退），SWA 层窗口里的 KV 怎么恢复？** 如果为每个可能回退的位置都存全量 SWA KV，SWA 就退化成了全注意力缓存；通过只存储全注意力层 KV + 在命中恢复时用极小固定窗口做**有界前向重放（Bounded Replay）** 重建 SWA 状态，兼顾了任意前缀复用与极低存储开销。
 2. **上下文编码器-解码器（CED / YoCo，You Only Cache Once）**：上半部分层（Encoder）正常维护 KV，下半部分层（Decoder）直接跨层共享并交叉读取同一份顶层 KV Cache，使需要持久化和跨机 RDMA 传输的全局 KV 层数直接砍半。
 
 ### 3. 混合架构（Linear Attention / GDN / Mamba SSM）的前缀缓存难题
@@ -50,7 +48,7 @@ draft: false
 
 ---
 
-## 三、深度阅读与可视化工具
+## 三、延伸阅读和可视化工具
 
 1. **交互可视化与精读笔记**：
    - vLLM Study Group 11 · 长序列上下文并行 · CP-Viz 上下文并行交互可视化
