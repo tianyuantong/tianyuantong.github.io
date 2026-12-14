@@ -49,12 +49,6 @@
       border-color: var(--primary);
       font-weight: 600;
     }
-    .act-btn[aria-pressed="true"] {
-      border-color: var(--primary);
-      background: color-mix(in srgb, var(--primary) 16%, var(--card));
-      color: var(--foreground);
-      font-weight: 600;
-    }
     .mono-num {
       font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
       font-variant-numeric: tabular-nums;
@@ -77,9 +71,90 @@
     </div>
   </section>
   <p class="cabin-tip">为了看清每一步，图里用一个汉字表示一个词元。真实的分词结果会有不同。</p>
-  <details class="canvas-detail">
-    <summary>展开完整解码流程图与参数</summary>
-    <p class="cabin-tip">完整图可以左右滑动，点图里的部件看细节。</p>
+  <details class="canvas-detail" id="technical">
+    <summary>打开一轮解码图</summary>
+    <div class="chapter-strip">
+      <button type="button" id="prev-act" aria-label="上一幕">←</button>
+      <select id="act" aria-label="选择详图步骤">
+          <option value="1">1 / 6　留出缓存</option>
+          <option value="2">2 / 6　生成草稿</option>
+          <option value="3">3 / 6　分配验证位置</option>
+          <option value="4">4 / 6　一次验证</option>
+          <option value="5">5 / 6　拒绝与回退</option>
+          <option value="6">6 / 6　整轮开销</option>
+      </select>
+      <button type="button" id="next-act" aria-label="下一幕">→</button>
+      <button type="button" id="btn-play-story">自动演示</button>
+    </div>
+    <div class="space-y-3">
+      <div class="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_355px] gap-4 items-start">
+        <figure class="m-0 bg-[var(--card)] border border-[var(--border)] rounded-xl overflow-hidden">
+          <div class="pan-area" tabindex="0" aria-label="图面，窄屏可以左右滑动"><canvas
+            id="stage-canvas"
+            class="stage-canvas"
+            role="img"
+            aria-label="一轮解码图，可以通过步骤和下方的部件列表阅读。"
+          ></canvas></div>
+
+          <div aria-live="polite" class="px-4 py-2.5 border-t border-[var(--border)] bg-[var(--background)] text-xs leading-relaxed flex flex-wrap items-center justify-between gap-2">
+            <span id="subtitle-text" class="text-[var(--foreground)] font-medium"></span>
+          </div>
+
+          <small class="pan-tip">左右滑动看全图</small>
+        </figure>
+
+        <!-- Right Code & Spec Inspector -->
+        <aside class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 space-y-3" aria-label="源码行号与机制检视">
+          <div class="space-y-1.5">
+            <label for="module-select">点图或选择部件</label>
+            <select id="module-select" class="w-full min-h-9 px-2.5 py-1.5 text-xs rounded-lg border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)] cursor-pointer"></select>
+          </div>
+          <p id="component-note" aria-live="polite"></p>
+          <details id="component-more">
+            <summary>原理与实现</summary>
+            <div id="inspector-body"></div>
+          </details>
+        </aside>
+      </div>
+
+      <!-- Accessible Semantic Benchmark & Code Reference Table -->
+      <details class="view-settings">
+        <summary>调视角、选路径</summary>
+          <div class="flex flex-wrap items-center gap-2 text-xs">
+            <div class="flex items-center gap-1" role="group" aria-label="定长与变长切换">
+              <button type="button" class="pill-btn min-h-8 px-2.5 py-1 rounded-lg border border-[var(--border)] bg-[var(--background)] cursor-pointer" data-mode="varlen" aria-pressed="true">变长</button>
+              <button type="button" class="pill-btn min-h-8 px-2.5 py-1 rounded-lg border border-[var(--border)] bg-[var(--background)] cursor-pointer" data-mode="fixed" aria-pressed="false">定长</button>
+            </div>
+            <label for="spread-range" class="flex items-center gap-1.5 text-[var(--muted-foreground)]">
+              <span>间距</span>
+              <input id="spread-range" type="range" min="0.85" max="1.30" step="0.01" value="1.00" class="w-16 accent-[var(--primary)] cursor-pointer">
+              <span id="spread-readout" class="mono-num text-[var(--foreground)] w-9">1.00×</span>
+            </label>
+            <div class="flex items-center gap-1">
+              <button type="button" id="btn-zoom-out" class="min-h-8 min-w-8 px-2 py-1 rounded-lg border border-[var(--border)] bg-[var(--background)] cursor-pointer" aria-label="缩小视图">−</button>
+              <button type="button" id="btn-zoom-in" class="min-h-8 min-w-8 px-2 py-1 rounded-lg border border-[var(--border)] bg-[var(--background)] cursor-pointer" aria-label="放大视图">+</button>
+              <button type="button" id="btn-reset-view" class="min-h-8 px-2 py-1 rounded-lg border border-[var(--border)] bg-[var(--background)] cursor-pointer">重置</button>
+              <button type="button" id="btn-toggle-anim" class="min-h-8 px-2.5 py-1 rounded-lg border border-[var(--border)] bg-[var(--background)] cursor-pointer">暂停动效</button>
+            </div>
+          </div>
+
+        <div class="flex flex-wrap items-center gap-1.5 pt-2 border-t border-[var(--border)] text-xs" role="group" aria-label="专题焦点切换">
+          <span class="text-[var(--muted-foreground)] mr-1">专题透视：</span>
+          <button type="button" class="pill-btn min-h-7 px-2.5 py-0.5 rounded-md border border-[var(--border)] bg-[var(--background)] cursor-pointer" data-lens="all" aria-pressed="true">全部路径</button>
+          <button type="button" class="pill-btn min-h-7 px-2.5 py-0.5 rounded-md border border-[var(--border)] bg-[var(--background)] cursor-pointer" data-lens="invariants" aria-pressed="false">缓存读写</button>
+          <button type="button" class="pill-btn min-h-7 px-2.5 py-0.5 rounded-md border border-[var(--border)] bg-[var(--background)] cursor-pointer" data-lens="lossless" aria-pressed="false">拒绝采样</button>
+          <button type="button" class="pill-btn min-h-7 px-2.5 py-0.5 rounded-md border border-[var(--border)] bg-[var(--background)] cursor-pointer" data-lens="sync-points" aria-pressed="false">同步点</button>
+        </div>
+        <p>拖动画面平移，用加减号缩放。按住 Alt 滚动也能缩放。</p>
+      </details>
+      <details class="map-key">
+        <summary>读图例与参数说明</summary>
+        <figure><figcaption class="px-4 py-2 border-t border-[var(--border)] flex flex-wrap items-center gap-4 text-[11px] text-[var(--muted-foreground)]">
+            <span class="inline-flex items-center gap-1.5"><span class="inline-block w-3 h-3 rounded-sm bg-[#58C4DD]"></span>已缓存 KV / 锚点 (I1)</span>
+            <span class="inline-flex items-center gap-1.5"><span class="inline-block w-3 h-3 rounded-sm bg-[#F0AC5F]"></span>被排座选中的 Draft (进入 Verify)</span>
+            <span class="inline-flex items-center gap-1.5"><span class="inline-block w-3 h-3 rounded-sm bg-[#83C167]"></span>拒绝采样通过 + Tail 交付</span>
+            <span class="inline-flex items-center gap-1.5"><span class="inline-block w-3 h-3 rounded-sm bg-[#FC6255]"></span>被拒 / 截断丢弃（KV 不擦除，只退账）</span>
+          </figcaption></figure>
     <header class="bg-[var(--card)] border border-[var(--border)] rounded-xl px-4 py-3 space-y-2.5">
       <div class="flex flex-wrap items-center justify-between gap-2">
         <div class="flex flex-wrap items-center gap-2.5">
@@ -106,89 +181,9 @@
         </li>
       </ul>
     </header>
-
-    <div class="space-y-3">
-      <!-- Story Scrubber + Mode Controls -->
-      <section aria-label="六步分镜与视角控制" class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-3 space-y-2.5">
-        <div class="flex flex-wrap items-center justify-between gap-2">
-          <div class="flex flex-wrap items-center gap-1.5" role="group" aria-label="一轮投机六幕分镜">
-            <button type="button" id="btn-play-story" class="min-h-8 px-3 py-1 text-xs rounded-lg border border-[var(--primary)] bg-[var(--primary)] text-[var(--primary-foreground)] font-medium cursor-pointer">
-              ▶ 自动逐幕演示
-            </button>
-            <button type="button" class="act-btn min-h-8 px-2.5 py-1 text-xs rounded-lg border border-[var(--border)] bg-[var(--background)] cursor-pointer" data-act="1" aria-pressed="false">1 入口 I1 与留块</button>
-            <button type="button" class="act-btn min-h-8 px-2.5 py-1 text-xs rounded-lg border border-[var(--border)] bg-[var(--background)] cursor-pointer" data-act="2" aria-pressed="false">2 Propose+Markov</button>
-            <button type="button" class="act-btn min-h-8 px-2.5 py-1 text-xs rounded-lg border border-[var(--border)] bg-[var(--background)] cursor-pointer" data-act="3" aria-pressed="false">3 存活率变长排座</button>
-            <button type="button" class="act-btn min-h-8 px-2.5 py-1 text-xs rounded-lg border border-[var(--border)] bg-[var(--background)] cursor-pointer" data-act="4" aria-pressed="false">4 Verify+写上下文</button>
-            <button type="button" class="act-btn min-h-8 px-2.5 py-1 text-xs rounded-lg border border-[var(--border)] bg-[var(--background)] cursor-pointer" data-act="5" aria-pressed="false">5 拒绝采样+KV回滚</button>
-            <button type="button" class="act-btn min-h-8 px-2.5 py-1 text-xs rounded-lg border border-[var(--border)] bg-[var(--background)] cursor-pointer" data-act="6" aria-pressed="true">6 全轮闭环与战果</button>
-          </div>
-
-          <div class="flex flex-wrap items-center gap-2 text-xs">
-            <div class="flex items-center gap-1" role="group" aria-label="定长与变长切换">
-              <button type="button" class="pill-btn min-h-8 px-2.5 py-1 rounded-lg border border-[var(--border)] bg-[var(--background)] cursor-pointer" data-mode="varlen" aria-pressed="true">变长 DSpark (ΣL)</button>
-              <button type="button" class="pill-btn min-h-8 px-2.5 py-1 rounded-lg border border-[var(--border)] bg-[var(--background)] cursor-pointer" data-mode="fixed" aria-pressed="false">定长 DSpark (8B)</button>
-            </div>
-            <label for="spread-range" class="flex items-center gap-1.5 text-[var(--muted-foreground)]">
-              <span>间距</span>
-              <input id="spread-range" type="range" min="0.85" max="1.30" step="0.01" value="1.00" class="w-16 accent-[var(--primary)] cursor-pointer">
-              <span id="spread-readout" class="mono-num text-[var(--foreground)] w-9">1.00×</span>
-            </label>
-            <div class="flex items-center gap-1">
-              <button type="button" id="btn-zoom-out" class="min-h-8 min-w-8 px-2 py-1 rounded-lg border border-[var(--border)] bg-[var(--background)] cursor-pointer" aria-label="缩小视图">−</button>
-              <button type="button" id="btn-zoom-in" class="min-h-8 min-w-8 px-2 py-1 rounded-lg border border-[var(--border)] bg-[var(--background)] cursor-pointer" aria-label="放大视图">+</button>
-              <button type="button" id="btn-reset-view" class="min-h-8 px-2 py-1 rounded-lg border border-[var(--border)] bg-[var(--background)] cursor-pointer">重置</button>
-              <button type="button" id="btn-toggle-anim" class="min-h-8 px-2.5 py-1 rounded-lg border border-[var(--border)] bg-[var(--background)] cursor-pointer">暂停动效</button>
-            </div>
-          </div>
-        </div>
-
-        <div class="flex flex-wrap items-center gap-1.5 pt-2 border-t border-[var(--border)] text-xs" role="group" aria-label="专题焦点切换">
-          <span class="text-[var(--muted-foreground)] mr-1">专题透视：</span>
-          <button type="button" class="pill-btn min-h-7 px-2.5 py-0.5 rounded-md border border-[var(--border)] bg-[var(--background)] cursor-pointer" data-lens="all" aria-pressed="true">全景闭环</button>
-          <button type="button" class="pill-btn min-h-7 px-2.5 py-0.5 rounded-md border border-[var(--border)] bg-[var(--background)] cursor-pointer" data-lens="invariants" aria-pressed="false">不变量追踪 (I1 / I3 共享块表)</button>
-          <button type="button" class="pill-btn min-h-7 px-2.5 py-0.5 rounded-md border border-[var(--border)] bg-[var(--background)] cursor-pointer" data-lens="lossless" aria-pressed="false">无损证明 (不预见 + 残差采样)</button>
-          <button type="button" class="pill-btn min-h-7 px-2.5 py-0.5 rounded-md border border-[var(--border)] bg-[var(--background)] cursor-pointer" data-lens="sync-points" aria-pressed="false">GPU↔CPU 同步点 (1 次 vs 2 次)</button>
-        </div>
-      </section>
-
-      <!-- Main 2.5D Stage + Right Inspector -->
-      <div class="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_355px] gap-4 items-start">
-        <figure class="m-0 bg-[var(--card)] border border-[var(--border)] rounded-xl overflow-hidden">
-          <canvas
-            id="stage-canvas"
-            class="stage-canvas"
-            role="img"
-            aria-label="nano-vLLM 投机解码一轮执行 3b1b 风格 2.5D 交互动画：展示 3 条并发序列从 Scheduler 块预留与不变量 I1 出发，经 5 层 DFlash 块前向和 DSpark Markov 串行修正、STS 存活率排名与吞吐拐点停表裁出变长验证序列、按总 token 数选 CUDA Graph 执行 target verify 与 after_verify 写上下文、GPU 侧变长拒绝采样与残差重采样，最后单次拷回并通过修改 num_cached_tokens 完成零擦除 KV 回滚。"
-          ></canvas>
-
-          <div aria-live="polite" class="px-4 py-2.5 border-t border-[var(--border)] bg-[var(--background)] text-xs leading-relaxed flex flex-wrap items-center justify-between gap-2">
-            <span id="subtitle-text" class="text-[var(--foreground)] font-medium"></span>
-            <span class="text-[11px] text-[var(--muted-foreground)] shrink-0">拖拽平移 · 滚轮缩放 · 点击任意模块查源码行号</span>
-          </div>
-
-          <figcaption class="px-4 py-2 border-t border-[var(--border)] flex flex-wrap items-center gap-4 text-[11px] text-[var(--muted-foreground)]">
-            <span class="inline-flex items-center gap-1.5"><span class="inline-block w-3 h-3 rounded-sm bg-[#58C4DD]"></span>已缓存 KV / 锚点 (I1)</span>
-            <span class="inline-flex items-center gap-1.5"><span class="inline-block w-3 h-3 rounded-sm bg-[#F0AC5F]"></span>被排座选中的 Draft (进入 Verify)</span>
-            <span class="inline-flex items-center gap-1.5"><span class="inline-block w-3 h-3 rounded-sm bg-[#83C167]"></span>拒绝采样通过 + Tail 交付</span>
-            <span class="inline-flex items-center gap-1.5"><span class="inline-block w-3 h-3 rounded-sm bg-[#FC6255]"></span>被拒 / 截断丢弃（KV 不擦除，只退账）</span>
-          </figcaption>
-        </figure>
-
-        <!-- Right Code & Spec Inspector -->
-        <aside class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 space-y-3" aria-label="源码行号与机制检视">
-          <div class="space-y-1.5">
-            <label for="module-select" class="block text-xs font-medium text-[var(--muted-foreground)]">点击立体构件，或切换核心源码节点：</label>
-            <select id="module-select" class="w-full min-h-9 px-2.5 py-1.5 text-xs rounded-lg border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)] cursor-pointer"></select>
-          </div>
-          <div id="inspector-body" aria-live="polite" class="space-y-3 pt-2 border-t border-[var(--border)] text-xs leading-relaxed"></div>
-        </aside>
-      </div>
-
-      <!-- Accessible Semantic Benchmark & Code Reference Table -->
-      <details class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-4">
-        <summary class="text-sm font-medium cursor-pointer select-none">
-          展开查看：K128b 四代投机方案实测对照表 &amp; `run_round` 源码行号速查（`@651a687`）
-        </summary>
+      </details>
+      <details>
+        <summary>查看每个阶段对应的代码和数据</summary>
         <div class="mt-3 overflow-x-auto space-y-4">
           <table class="w-full border-collapse text-xs text-left">
             <caption class="text-left text-[var(--muted-foreground)] pb-2">
@@ -295,34 +290,35 @@
       const ACTS = {
         1: {
           mod: 'entry-i1',
-          subtitle: '第 1 幕 · 入口不变量 I1 与块预留：Scheduler.schedule 先按 len + 7 留好物理块；run_round 入口逐行断言 num_cached_tokens == len − 1（锚点 token 尚无 KV）。'
+          subtitle: '调度器先留够整轮草稿所需的空间。这里留出的位置可能只有一部分会被用到。'
         },
         2: {
           mod: 'propose-markov',
-          subtitle: '第 2 幕 · ① Propose：5 层 DFlash 块读上下文缓存（共享块表 I3）一次出 7 个隐状态；DSpark 从左到右加 Markov 偏置采样 d₀..d₆，置信度头只读 d_{j-1} 算出 [B, 7] logit。'
+          subtitle: '小模型提出候选。生成后一个词时，它已经看过前一个词了。'
         },
         3: {
           mod: 'verify-schedule',
-          subtitle: '第 3 幕 · ② 变长排座（同步点 1）：把 [B, 7] 置信度拷回 CPU，按 STS 存活率跨批排序，吞吐 expected / round_ms 首次下降即停（保不预见无损），再向上补满最小 CUDA Graph（ΣL=16 vs 定长 24）！'
+          subtitle: '优先验证更有把握的前缀。不同请求这一轮拿到的位置数可以不同。'
         },
         4: {
           mod: 'verify-graph',
-          subtitle: '第 4 幕 · ③④ Verify + 写上下文：GPU 原地 _place_drafts 拼成平铺 [ΣL] 回放 graphs[num_tokens]；Target KV、aux 特征、DFlash 上下文三者共用同一份 verify_varlen_metadata，未验 draft 不进 Target。'
+          subtitle: '把各条请求选中的位置排到一起，交给大模型做一次并行验证。'
         },
         5: {
           mod: 'accept-rollback',
-          subtitle: '第 5 幕 · ⑤⑥ 变长拒绝采样与零擦除回滚（同步点 2）：(u·q < p) & verified 连乘截断，拒位抽残差 clamp(p−q,0)；拷回 [B, k+2] 后只改一行 num_cached_tokens = len − 1，被拒槽不擦除、下轮覆盖！'
+          subtitle: '从左往右，遇到第一个没通过的候选就停下。后面的草稿留在显存里，下一轮直接覆盖。'
         },
         6: {
           mod: 'round-overview',
-          subtitle: '第 6 幕 · 全轮闭环 & K128b 实测：C=64 下每行验证位从 8 裁到 4.43，Verify 从 36.51 ms 压到 27.96 ms，总加速比从定长 1.14× 跃升至 1.25×（0.6B 基线仅 0.85×）。'
+          subtitle: '比较拟稿和验证的时间，再数最后接受了几个词。看一轮的快慢还不够。'
         }
       };
 
       const MODULES = {
         'round-overview': {
           badge: '全景 · SpeculativeDecoder.run_round',
-          title: '一轮变长投机解码完整骨架',
+          title: '一轮执行顺序',
+          note: '先留位置，再起草、验证和取舍。一次猜得多，最后能留下的词未必多。',
           ref: 'nanovllm/engine/speculative.py:412-448@651a687',
           points: [
             '一轮六步：① propose（块前向+Markov+置信度）→ ② schedule（CPU 排变长 ΣL）→ ③ verify（按 ΣL 选 CUDA Graph）→ ④ after_verify（写 DFlash 上下文）→ ⑤ accept（变长拒绝采样）→ ⑥ 单次 D2H 拷回并交调度器提交。',
@@ -333,7 +329,8 @@
         },
         'entry-i1': {
           badge: '入口 · 不变量 I1 / I3 & 块预留',
-          title: 'Scheduler 预留 len+k 块 + 入口断言 I1',
+          title: '预留缓存',
+          note: '草稿有多长，最坏情况下就要准备多少空间。先查可用块，再把请求放进这一轮。',
           ref: 'nanovllm/engine/scheduler.py:88 & speculative.py:417@651a687',
           points: [
             '不变量 I1：每轮开始前必有 seq.target_kv.num_cached_tokens == len(seq) − 1，即最后一个 token（锚点）还没进过 Target 算 KV。',
@@ -344,7 +341,8 @@
         },
         'propose-markov': {
           badge: '① Propose · DFlash 块 + DSpark Markov 头',
-          title: '5 层块前向 + 7 行串行 Markov 修正 + 置信度头',
+          title: '提出候选',
+          note: '先得到各个位置的候选，再依次参考前一个词。后面的选择会受前文影响。',
           ref: 'nanovllm/engine/speculative.py:115-163 & models/dflash.py:110@651a687',
           points: [
             'DFlash 5 层轻量模型读上一轮写好的上下文 K/V，一次并行产出 k=7 个位置的隐状态。',
@@ -356,7 +354,8 @@
         },
         'verify-schedule': {
           badge: '② Schedule · VerifySchedule.verify_lengths（同步点 1）',
-          title: 'STS 存活率排名 + 吞吐首降停表 + CUDA Graph 补满',
+          title: '决定验证长度',
+          note: '优先把计算留给更可能连续通过的前缀。少验一段，也会少一次保留后面几个词的机会。',
           ref: 'nanovllm/engine/verify_schedule.py:26-66@651a687',
           points: [
             '存活概率：对离线拟合的 7 个 STS 温度算 sigmoid(logit / T) 并沿行累乘 cumprod，保证同一行内存活率单调不增（选中的必是连续前缀）。',
@@ -367,7 +366,8 @@
         },
         'verify-graph': {
           badge: '③④ Verify + after_verify · 平铺变长批',
-          title: 'GPU 原地 _place_drafts + 按 ΣL 回放 CUDA Graph',
+          title: '并行验证',
+          note: '把多条请求选中的位置放到一起算，保留各自的边界，避免读到另一条请求的历史。',
           ref: 'nanovllm/engine/batch_metadata.py:149-181 & speculative.py:502-517 & 327@651a687',
           points: [
             '变长平铺元数据：每条序列只排 length 个位置（从 len−1 开始），未选中的 draft 根本不进入 Target 前向；cu_seqlens_k 精确截断在 start + length，读不到后面残留的旧 KV。',
@@ -379,7 +379,8 @@
         },
         'accept-rollback': {
           badge: '⑤⑥ Accept & Postprocess（同步点 2 · 零擦除回滚）',
-          title: 'accept_random_varlen 拒绝采样 + 一行退账回滚',
+          title: '拒绝和回退',
+          note: '第一个没通过的位置会换一个词。后续草稿跟着作废，只要修改有效长度，下次就能覆盖旧记录。',
           ref: 'nanovllm/layers/spec_sampler.py:123-180 & scheduler.py:119-131@651a687',
           points: [
             '严格无损验收：accepted = (u * q_draft < p_draft) & verified，再 cumprod 连乘取连续通过前缀 n_accept。未验位一律判 False，确保绝不会提交一个没算过 KV 的 token！',
@@ -477,9 +478,14 @@
       const AX_Y = 0.24;
 
       function getCamera() {
-        const baseS = Math.min(canvasW / (42.5 * state.spread), canvasH / 18.5);
-        const S = baseS * state.zoom;
-        return { S, cx: canvasW * 0.495 + state.panX, cy: canvasH * 0.74 + state.panY };
+        const baseS = Math.min(canvasW / (42.5 * state.spread), canvasH / 21.5);
+        // Keep the visible stages centered as the diagram grows from left to right.
+        const zoom = [1.8, 1.45, 1.18, 1.18, 1, 1][state.act - 1];
+        const center = [-15.8, -10.8, -5.2, -5.2, 0, 0][state.act - 1];
+        const S = baseS * state.zoom * zoom;
+        const cx = canvasW / 2 - center * AX_X * S * state.spread + state.panX;
+        const cy = state.act < 6 ? canvasH * 0.5 + 7.7 * S : canvasH * 0.74;
+        return { S, cx, cy: cy + state.panY };
       }
 
       function iso(x, y, z, cam) {
@@ -613,7 +619,7 @@
         if (a <= 0.04) return;
         ctx.save();
         ctx.globalAlpha = a;
-        const fs = Math.max(10.5, Math.min(12.5, opts.size || 11));
+        const fs = Math.max(12, Math.min(14, opts.size || 12));
         ctx.font = `600 ${fs}px -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif`;
         const w = ctx.measureText(text).width + (opts.dot ? 19 : 12);
         const h = fs + 7;
@@ -702,9 +708,9 @@
             });
           }
           const t1 = iso(-8.0, 7.8, 12.1, cam);
-          drawTag(t1.x, t1.y, '① 入口不变量 I1 & 预留 len+7 块', pal, { dot: pal.teal, alpha: a1 });
+          drawTag(t1.x, t1.y, '预留缓存', pal, { dot: pal.teal, alpha: a1 });
           const b1 = iso(-8.0, 9.2, 3.6, cam);
-          drawTag(b1.x, b1.y, 'num_cached = len − 1 (锚点缺KV)', pal, { dot: pal.gold, size: 10, alpha: a1 });
+          drawTag(b1.x, b1.y, '缓存写到上一个词', pal, { dot: pal.gold, size: 10, alpha: a1 });
         }
 
         // --- ISLAND 2: Propose (5-Layer DFlash + DSpark Markov 7 Rows + Confidence) (Act 2) ---
@@ -744,11 +750,11 @@
           });
 
           const t2 = iso(-3.0, 2.8, 12.2, cam);
-          drawTag(t2.x, t2.y, '② Propose: DFlash 5层 + Markov 7行', pal, { dot: pal.lav, alpha: a2 });
+          drawTag(t2.x, t2.y, '生成草稿', pal, { dot: pal.lav, alpha: a2 });
           const c2 = iso(-3.0, 2.8, 11.4, cam);
-          drawTag(c2.x, c2.y, '置信度只读 d_{j-1} (保无损!)', pal, { dot: pal.coral, size: 10, alpha: a2 });
+          if (state.act === 2) drawTag(c2.x, c2.y - 2, '只看前缀', pal, { dot: pal.coral, size: 10, alpha: a2 });
           const b2 = iso(-3.0, 4.3, 3.6, cam);
-          drawTag(b2.x, b2.y, 'I3: DFlash 共享同一张块表', pal, { size: 10, alpha: a2 });
+          drawTag(b2.x, b2.y, '共用块表', pal, { size: 10, alpha: a2 });
         }
 
         // --- ISLAND 3: VerifySchedule Ranking + Target Verify CUDA Graph (Acts 3 & 4) ---
@@ -798,7 +804,7 @@
             });
 
             const t3s = iso(2.7, -2.7, 13.0, cam);
-            drawTag(t3s.x, t3s.y, isVarlen ? '③ Schedule (同步点1): 存活率排座 → ΣL=16' : '定长模式: 跳过排座 → 固定 8B=24', pal, {
+            drawTag(t3s.x, t3s.y, isVarlen ? '排入 16 个位置' : '排入 24 个位置', pal, {
               dot: isVarlen ? pal.gold : pal.muted, alpha: a3s
             });
           }
@@ -836,7 +842,7 @@
             });
 
             const b3 = iso(2.7, -1.2, 3.4, cam);
-            drawTag(b3.x, b3.y, isVarlen ? '④ Verify Graph[16] + after_verify 写上下文' : '④ Verify Graph[24] (多算 8 个低概率位)', pal, {
+            drawTag(b3.x, b3.y, '验证后写入上下文', pal, {
               dot: pal.green, size: 10.5, alpha: a3v
             });
           }
@@ -885,39 +891,39 @@
           });
 
           const t5 = iso(8.3, -8.3, 12.1, cam);
-          drawTag(t5.x, t5.y, '⑤⑥ 变长拒绝采样 + 零擦除 KV 回滚', pal, { dot: pal.green, alpha: a5 });
+          drawTag(t5.x, t5.y, '检查候选词', pal, { dot: pal.green, alpha: a5 });
           const b5 = iso(8.3, -6.8, 3.5, cam);
-          drawTag(b5.x, b5.y, '同步点2: 拷回[B,k+2] · 只改 num_cached=len−1', pal, {
+          drawTag(b5.x, b5.y, '退回有效长度', pal, {
             dot: pal.coral, size: 10, alpha: a5
           });
         }
 
-        // --- BOTTOM STAGE (Act 6): 3D K128b Speedup Pedestal (C=64 Evolution!) ---
+        // Compare the four methods with ordinary decoding at 64 concurrent requests.
         const a6 = state.rev[6];
         if (a6 > 0.05) {
           const bars = [
-            { label: '0.6B (0.85×)', val: 0.85, st: pal.slateSlab },
-            { label: 'DFlash (1.01×)', val: 1.01, st: pal.tealSlab },
-            { label: '定长 DSpark (1.14×)', val: 1.14, st: pal.goldSlab },
-            { label: '变长 DSpark (1.25×)', val: 1.25, st: pal.greenSlab }
+            { label: '0.6B', val: 0.85, st: pal.slateSlab },
+            { label: 'DFlash', val: 1.01, st: pal.tealSlab },
+            { label: '定长', val: 1.14, st: pal.goldSlab },
+            { label: '变长', val: 1.25, st: pal.greenSlab }
           ];
           const baseZ = -0.2;
           // 1.0x Break-even reference line
-          drawFlow(cam, [[-4.8, 5.2, baseZ + 1.6], [3.6, -3.2, baseZ + 1.6]], {
+          drawFlow(cam, [[-4.2, 4.2, baseZ + 1.6], [4.2, -4.2, baseZ + 1.6]], {
             color: pal.coral, width: 1.4, dash: [4, 3], alpha: a6 * 0.75, arrow: false
           });
           for (let i = 0; i < bars.length; i++) {
-            const bx = -4.2 + i * 2.1;
-            const by = 4.6 - i * 2.1;
+            const bx = -3.15 + i * 2.1;
+            const by = -bx;
             const h = bars[i].val * 1.6;
             drawBox(cam, bx, by, baseZ, bx + 1.15, by + 1.15, baseZ + h, bars[i].st, {
               id: 'round-overview', alpha: a6, glow: i === 3, hi: pal.hi
             });
             const lp = iso(bx + 0.58, by + 0.58, baseZ + h + 0.45, cam);
-            drawTag(lp.x, lp.y, bars[i].label, pal, { size: 10, alpha: a6 });
+            drawTag(lp.x, lp.y - 3, bars[i].val.toFixed(2) + '×', pal, { alpha: a6 });
+            drawTag(lp.x, cam.cy + 32, bars[i].label, pal, { alpha: a6 });
           }
-          const chartTitle = iso(-0.8, 2.8, baseZ - 0.55, cam);
-          drawTag(chartTitle.x, chartTitle.y, 'K128b 高并发 C=64 实测加速比（红虚线 = 1.0× 盈亏线 · 变长省 8.55 ms/轮 Verify）', pal, {
+          drawTag(cam.cx, cam.cy + 64, '64 路并发 · 相对普通解码的速度', pal, {
             dot: pal.green, size: 10.5, alpha: a6
           });
         }
@@ -945,7 +951,7 @@
       function updateSubtitle() {
         const el = document.getElementById('subtitle-text');
         if (state.mode === 'fixed' && state.act >= 3) {
-          el.textContent = '定长对比模式（8B=24 token）：跳过 Schedule 排座，Seq C 低置信度尾部 5 个草稿照样送进 Target 硬算，浪费高并发 Verify 算力！切回「变长 DSpark」看对比。';
+          el.textContent = '定长时，每条请求都验证 8 个位置，较难猜对的末尾也一并送入大模型。';
         } else {
           el.textContent = ACTS[state.act].subtitle;
         }
@@ -972,6 +978,7 @@
         ref.textContent = m.ref;
         head.append(badge, h2, ref);
         box.appendChild(head);
+        document.getElementById('component-note').textContent = m.note;
 
         const ul = document.createElement('ul');
         ul.className = 'list-disc pl-4 space-y-1.5 text-[var(--muted-foreground)] m-0';
@@ -986,7 +993,7 @@
         whyCard.className = 'rounded-lg border border-[var(--border)] bg-[var(--background)] p-2.5 space-y-1';
         const wH = document.createElement('h3');
         wH.className = 'text-xs font-semibold text-[var(--foreground)] m-0';
-        wH.textContent = '设计动机与面试要点';
+        wH.textContent = '为什么这样做';
         const wP = document.createElement('p');
         wP.className = 'text-xs text-[var(--muted-foreground)] m-0';
         wP.textContent = m.why;
@@ -996,7 +1003,7 @@
 
       function setAct(n, immediate = false) {
         state.act = n;
-        document.querySelectorAll('.act-btn').forEach(b => b.setAttribute('aria-pressed', String(Number(b.dataset.act) === n)));
+        syncAct();
         if (immediate || !state.animating) {
           for (let i = 1; i <= 6; i++) state.rev[i] = i <= n ? 1 : 0;
         }
@@ -1014,7 +1021,24 @@
         canvas.width = Math.round(canvasW * dpr);
         canvas.height = Math.round(canvasH * dpr);
         ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        centerStage();
         draw();
+      }
+
+      const act = document.getElementById('act');
+      const prevAct = document.getElementById('prev-act');
+      const nextAct = document.getElementById('next-act');
+      function centerStage() {
+        const pane = canvas.parentElement;
+        const anchor = [.5, .66, .76, .76, .84, .5][state.act - 1];
+        pane.scrollLeft = canvas.offsetWidth * anchor - pane.clientWidth / 2;
+      }
+
+      function syncAct() {
+        centerStage();
+        act.value = String(state.act);
+        prevAct.disabled = state.act === 1;
+        nextAct.disabled = state.act === 6;
       }
 
       function initControls() {
@@ -1032,14 +1056,22 @@
         });
 
         const playBtn = document.getElementById('btn-play-story');
-        const syncPlay = () => { playBtn.textContent = state.storyPlaying ? '⏸ 暂停演示' : '▶ 自动逐幕演示'; };
+        const syncPlay = () => { playBtn.textContent = state.storyPlaying ? '暂停演示' : '自动演示'; };
 
-        document.querySelectorAll('.act-btn').forEach(btn => {
-          btn.addEventListener('click', () => {
-            state.storyPlaying = false;
-            syncPlay();
-            setAct(Number(btn.dataset.act));
+        function pickAct(n) {
+          state.storyPlaying = false;
+          syncPlay();
+          state.lens = 'all';
+          document.querySelectorAll('[data-lens]').forEach(b => {
+            b.setAttribute('aria-pressed', String(b.dataset.lens === state.lens));
           });
+          setAct(n);
+        }
+        act.onchange = () => pickAct(Number(act.value));
+        prevAct.onclick = () => pickAct(state.act - 1);
+        nextAct.onclick = () => pickAct(state.act + 1);
+        detail.addEventListener('guide-step', () => {
+          pickAct(Number(detail.dataset.step));
         });
 
         playBtn.addEventListener('click', () => {
@@ -1109,6 +1141,10 @@
           syncAnim();
         });
 
+        canvas.addEventListener('pointercancel', () => {
+          state.dragging = false;
+          canvas.classList.remove('dragging');
+        });
         canvas.addEventListener('pointerdown', ev => {
           state.dragging = true; state.dragMoved = false;
           state.dragStartX = ev.clientX; state.dragStartY = ev.clientY;
@@ -1117,6 +1153,7 @@
           canvas.classList.add('dragging');
         });
         canvas.addEventListener('pointermove', ev => {
+          if (ev.pointerType === 'touch' && canvas.parentElement.clientWidth < canvas.offsetWidth) return;
           const r = canvas.getBoundingClientRect();
           if (state.dragging) {
             const dx = ev.clientX - state.dragStartX, dy = ev.clientY - state.dragStartY;
@@ -1141,6 +1178,7 @@
           }
         });
         canvas.addEventListener('wheel', ev => {
+          if (!ev.altKey) return;
           ev.preventDefault();
           state.zoom = Math.max(0.65, Math.min(2.2, state.zoom * (ev.deltaY < 0 ? 1.08 : 0.925)));
           draw();
@@ -1168,7 +1206,7 @@
           if (state.storyTimer >= 3.8) {
             state.storyTimer = 0;
             if (state.act < 6) setAct(state.act + 1, false);
-            else { state.storyPlaying = false; document.getElementById('btn-play-story').textContent = '▶ 自动逐幕演示'; }
+            else { state.storyPlaying = false; document.getElementById('btn-play-story').textContent = '自动演示'; }
           }
         }
         draw();
@@ -1181,10 +1219,13 @@
         if (!detail.open) return;
         if (!initialized) {
           initControls();
-          setAct(6, true);
+          setAct(Number(detail.dataset.step || 1), true);
           initialized = true;
         }
         resizeCanvas();
+        if (detail.getBoundingClientRect().top > innerHeight / 3) {
+          detail.scrollIntoView({block: 'start'});
+        }
         if (state.animating) requestAnimationFrame(tick);
       });
     })();

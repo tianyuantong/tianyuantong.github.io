@@ -1,0 +1,45 @@
+/* A single experiment followed by the readings that explain it. */
+.experiment *, .experiment *::before, .experiment *::after { box-sizing: border-box }
+.experiment .cabin-nav, .experiment main { width: min(92%, 1100px); margin: auto }
+.experiment main { padding: clamp(20px,4vh,38px) 0 65px; line-height: 1.7 }
+.experiment h1 { margin: 6px 0 22px; font-size: clamp(25px,3vw,42px) }
+.experiment :is(h2,h3,p,figure) { margin: 0 }
+.experiment h2 { font: 700 clamp(19px,1.9vw,25px)/1.45 var(--cabin-serif); text-wrap: pretty }
+.experiment :is(button,select,input) { font: inherit; cursor: pointer; color: inherit; accent-color: var(--primary) }
+.experiment :is(a,summary) { color: var(--primary); text-underline-offset: 4px }
+.experiment :is(a,summary):hover { color: #934918 }
+.experiment :focus-visible { outline: 3px solid #bd6e33; outline-offset: 3px }
+.experiment .demo { --pad: clamp(18px,3vw,36px); font-variant-numeric: tabular-nums; border-radius: 17px; overflow: hidden; background: var(--card); border: 1px solid var(--border) }
+.experiment .pick { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; padding: 22px var(--pad) 0; font-size: 16px; font-weight: 600 }
+.experiment select { padding: 8px; max-width: 100%; border: 1px solid #a2baad; border-radius: 8px; background: var(--card); color: #15594e }
+.experiment .result { background: #eff5ed; padding: 21px var(--pad); border-top: 1px solid #d9e4d9 }
+.experiment .result p { margin-top: 5px; color: #425e54; text-wrap: pretty }
+.experiment .byline { margin: 12px 0 25px; color: var(--muted); font-size: 14px }
+.experiment main > details { border-top: 1px solid var(--border); padding-bottom: 0; scroll-margin-top: 16px }
+.experiment main > details:last-child { border-bottom: 1px solid var(--border) }
+.experiment summary { cursor: pointer; list-style: none; display: flex; align-items: center; justify-content: space-between; gap: 14px; font-size: 17px; font-weight: 600; padding: 17px 2px; color: var(--cabin-ink) }
+.experiment summary::after { content: "+"; font: 400 22px/1 var(--cabin-sans); color: var(--primary) }
+.experiment details[open] > summary::after { content: "−" }
+.experiment .read { max-width: 46em; padding: 0 2px 20px; overflow-wrap: anywhere }
+.experiment .read p + p { margin-top: 10px }
+.experiment .read h3 { font-size: 17px; margin: 12px 0 6px }
+.experiment .read small { color: var(--muted) }
+.experiment .read summary { justify-content: flex-start; color: var(--primary); font-size: 16px; padding: 9px 0 }
+.experiment .read details[open] { padding-bottom: 12px }
+.experiment button { padding: 8px 14px; color: var(--primary); border: 1px solid var(--border); border-radius: 8px; background: var(--card); font-weight: 600 }
+.experiment button:is(:hover,:focus-visible) { border-color: var(--primary) }
+.experiment button[aria-pressed="true"], .experiment button.forward { background: var(--primary); color: white; border-color: var(--primary) }
+.experiment .table-wrap { overflow-x: auto; margin: 12px 0 18px }
+.experiment table { border-collapse: collapse; display: table; min-width: 100%; white-space: nowrap; font-size: 15px; text-align: right; font-variant-numeric: tabular-nums }
+.experiment th,.experiment td { padding: 7px 13px; border-bottom: 1px solid var(--border) }
+.experiment th { color: var(--primary); background: #edf3e9 }
+.experiment tr > :first-child { position: sticky; left: 0; background: var(--bg); text-align: left }
+@media (max-width: 640px) {
+  .experiment h1 { margin-bottom: 15px }
+  .experiment .demo { --pad: 15px; border-radius: 13px }
+  .experiment .pick { gap: 8px; padding-top: 14px; font-size: 14px }
+  .experiment .result { padding-block: 16px }
+  .experiment .result p, .experiment .read { font-size: 15px }
+  .experiment .byline { margin: 8px 0 20px; font-size: 13px }
+  .experiment main > details > summary { font-size: 16px; padding: 15px 0 }
+}

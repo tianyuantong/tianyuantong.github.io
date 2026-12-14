@@ -4847,6 +4847,30 @@
 <body class="cabin-code" data-guide="source">
 <nav class="cabin-nav" aria-label="站内导航"><a href="/"><img src="/cabin.svg" width="40" height="40" alt="">远垌的木屋</a><a href="/demos/">所有图解 →</a></nav>
 
+  <div class="container">
+    <div class="cabin-kicker" data-pagefind-body>nano-vLLM 源码</div>
+    <div class="header">
+      <div class="header-row"
+           data-preset-badge-signal-flow="信号流"
+           data-preset-badge-blueprint="蓝图 / 修订 01"
+           data-preset-badge-editorial="编辑风格 / 现场笔记">
+        <div class="pulse-dot"></div>
+        <h1 data-pagefind-body data-pagefind-meta="title">发给模型的第一句话，先到了哪儿？</h1>
+      </div>
+    </div>
+
+    <section class="cabin-story source-story">
+      <div class="cabin-guide">
+        <svg class="guide-visual" viewBox="0 0 720 430" role="img" aria-label="追踪两条请求如何排队、计算、返回"></svg>
+        <div>
+          <div class="guide-copy" aria-live="polite"><h2>把两句话一起发给模型</h2><p>跟着请求找到对应的源码。</p></div>
+          <div class="cabin-controls"><button class="guide-next">下一步 →</button><button class="guide-back" hidden>上一步</button></div>
+          <a class="source-link" target="_blank" rel="noopener noreferrer">读源码 ↗</a>
+        </div>
+      </div>
+      <p class="cabin-tip" data-pagefind-body>以 nano-vLLM 的离线批量调用为例。这里用两句对话演示调度过程，源码链接指向版本 bb823b3。</p>
+      <h2 class="graph-heading">再看整张调用图</h2>
+      <p class="source-hint">两条请求谁先跑？<button type="button" id="find-scheduler">定位到调度器 →</button></p>
   <!-- Toolbar: theme, live visual style, trace motion, presentation stage, and export.
        Motion appears only for trace-enabled artifacts and has no shortcut;
        Keyboard: T toggles theme, S cycles style, F toggles the stage, E opens export. -->
@@ -4948,30 +4972,6 @@
   </div>
 
   </details>
-  <div class="container">
-    <div class="cabin-kicker" data-pagefind-body>nano-vLLM 源码</div>
-    <div class="header">
-      <div class="header-row"
-           data-preset-badge-signal-flow="信号流"
-           data-preset-badge-blueprint="蓝图 / 修订 01"
-           data-preset-badge-editorial="编辑风格 / 现场笔记">
-        <div class="pulse-dot"></div>
-        <h1 data-pagefind-body data-pagefind-meta="title">发给模型的第一句话，先到了哪儿？</h1>
-      </div>
-    </div>
-
-    <section class="cabin-story source-story">
-      <div class="cabin-guide">
-        <svg class="guide-visual" viewBox="0 0 720 430" role="img" aria-label="追踪两条请求如何排队、计算、返回"></svg>
-        <div>
-          <div class="guide-copy" aria-live="polite"><h2>把两句话一起发给模型</h2><p>跟着请求找到对应的源码。</p></div>
-          <div class="cabin-controls"><button class="guide-next">下一步 →</button><button class="guide-back" hidden>上一步</button></div>
-          <a class="source-link" target="_blank" rel="noopener noreferrer">读源码 ↗</a>
-        </div>
-      </div>
-      <p class="cabin-tip" data-pagefind-body>以 nano-vLLM 的离线批量调用为例。这里用两句对话演示调度过程，源码链接指向版本 bb823b3。</p>
-      <h2 class="graph-heading">再看整张调用图</h2>
-      <p class="source-hint">点图里的调度器 Scheduler，就能看到相关函数和它们之间的调用关系。小屏可以左右滑动。</p>
     </section>
     <script type="module" src="./guide.js"></script>
     <script id="archify-guided-views-data" type="application/json">[]</script>
@@ -5498,40 +5498,19 @@
       </div>
     </div>
 
-    <!-- Info Cards -->
-    <div class="cards">
-      <div class="card">
-        <div class="card-header">
-          <div class="card-dot cyan"></div>
-          <h3>先看一条主线</h3>
-        </div>
-        <ul>
-          <li>&bull; str → Sequence → scheduled seqs → CUDA tensors → logits → token_id → text</li>
-          <li>&bull; generate() 内部逐 token 推进，但对调用方是阻塞批量返回</li>
-        </ul>
-      </div>
-
-      <div class="card">
-        <div class="card-header">
-          <div class="card-dot violet"></div>
-          <h3>KV Cache 的两个世界</h3>
-        </div>
-        <ul>
-          <li>&bull; CPU BlockManager 只管 hash、refcount 与 physical block id</li>
-          <li>&bull; GPU KV tensor 才存 K/V；slot = physical_block_id × block_size + offset</li>
-        </ul>
-      </div>
-
-      <div class="card">
-        <div class="card-header">
-          <div class="card-dot amber"></div>
-          <h3>容易读错的边界</h3>
-        </div>
-        <ul>
-          <li>&bull; 新 prefill 只获得下一 step 优先级；KV 不足时才 preempt 回 WAITING</li>
-          <li>&bull; TP ranks 是同一模型的张量分片，不是 Router 后面的模型副本</li>
-        </ul>
-      </div>
+    <div class="cards reading-notes">
+      <details>
+        <summary>生成一个词，就能收到一个词吗？</summary>
+        <p>这里调用的是 generate()。它把每条输入装进 Sequence，调度器选出这一轮要跑的请求。模型算出各个候选词的分数，采样器挑出下一个词。内部一轮一轮地算，调用方要等整批跑完，才能拿到文本。</p>
+      </details>
+      <details>
+        <summary>缓存里的数据，到底存在哪儿？</summary>
+        <p>CPU 上的 BlockManager 记着块号、哈希值和引用次数。真正的键和值留在显存里。知道物理块号以后，用块号乘以块大小，再加上块内偏移，就能找到那个词的位置。</p>
+      </details>
+      <details>
+        <summary>来了新请求，正在生成的请求会被挤走吗？</summary>
+        <p>新请求在下一轮优先处理。轮到已在生成的请求时，如果没有足够的缓存块，才会有请求退回等待队列。图里的多张卡分担同一份模型的计算，一条请求会用到多个分片。</p>
+      </details>
     </div>
 
   </div>
@@ -12400,6 +12379,11 @@
       }
       function toggle() { return setOpen(!requestedOpen, { focus: false }); }
       function close(options) { return setOpen(false, options); }
+      document.getElementById('find-scheduler').addEventListener('click', function () {
+        var node = document.getElementById('node-scheduler');
+        node.scrollIntoView({ block: 'center', inline: 'center' });
+        focusNode('scheduler');
+      });
       function bringNodeIntoWindow(node) {
         var delay = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 540;
         window.setTimeout(function () {

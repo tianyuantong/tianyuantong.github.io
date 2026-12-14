@@ -381,23 +381,63 @@ input[type=checkbox]{accent-color:var(--teal);width:16px;height:16px;flex-shrink
 @media(max-width:380px){.head .eyebrow span{display:none}nav#nav button{font-size:12.5px}nav#nav button b{padding-right:4px}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 </style>
-<meta name="description" content="从银行的演练走到算力集群，试着改一次部署方案。">
+<meta name="description" content="关掉一柜服务器，试着把剩余容量补回来。">
 <link rel="icon" href="/cabin.svg">
 <link rel="stylesheet" href="./cabin.css">
+<style>
+#sizing{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(310px,1fr);align-items:center;gap:clamp(24px,4vw,58px);padding:16px 0 26px}
+#sizing figure{margin:0;background:#f0f5ed;border:1px solid var(--line);border-radius:16px;padding:clamp(8px,1.4vw,20px)}
+#racks svg{max-height:290px}
+#sizing figcaption{font-size:clamp(14px,1.55vw,19px);text-align:center;font-weight:600;padding:0 0 10px}
+#sizing label{font-size:16px;font-weight:600;flex-wrap:wrap;gap:4px}
+#sizing #rate{font:inherit;color:var(--teal);font-variant-numeric:tabular-nums}
+#sizing input{margin:10px 0 18px}
+#sizing .actions{flex-wrap:wrap;gap:10px}
+#sizing button{padding:10px 15px;font-size:15px}
+#verdict{margin-top:18px;min-height:6.4em}
+#verdict b{font:700 clamp(19px,1.95vw,24px)/1.42 var(--cabin-serif)}
+#verdict p{margin:6px 0 0;font-size:16px;color:var(--paper)}
+#training{scroll-margin-top:12px}
+#training>.head{flex-wrap:wrap}
+#training #lessons-menu{margin-top:0}
+#training #nav{margin-top:16px}
+#training>summary,#arithmetic>summary{padding:18px 0}
+#training[open]>summary{color:var(--teal)}
+#training .bar{scroll-margin-top:12px}
+@media(max-width:810px){
+ #sizing{grid-template-columns:100%;gap:18px;padding:5px 0 0}
+ #sizing input{margin:6px 0 12px}
+ #sizing button{padding:10px 12px;font-size:14px}
+ #verdict{min-height:0;margin:14px 0 20px}
+ #verdict p{font-size:15px}
+ #training>summary,#arithmetic>summary{font-size:15px}
+}
+</style>
 </head>
 <body class="cabin-drill">
 <nav class="cabin-nav" aria-label="站内导航"><a href="/"><img src="/cabin.svg" width="40" height="40" alt="">远垌的木屋</a><a href="/demos/">所有图解 →</a></nav>
 <main id="top">
-<header class="head">
-<div class="eyebrow"><svg id="mark" viewBox="0 0 28 22" aria-hidden="true"><path d="M1 6L14 1 27 6 14 11Z" fill="#14675e"/><path d="M1 11L14 16 27 11 M1 16L14 21 27 16" fill="none" stroke="#14675e" stroke-width="2"/></svg>云基础设施<span> / 工程推演</span></div>
-<div class="actions"><button id="guide" aria-pressed="true">分步推演</button><button id="practice" aria-pressed="false">口述复盘</button></div>
-</header>
+<header class="head"><div class="cabin-kicker" data-pagefind-body>从金融云到智算中心</div></header>
 <section class="intro">
 <div><h1 data-pagefind-body data-pagefind-meta="title">少了一柜服务器，业务还跑得动吗？</h1>
-<p data-pagefind-body>一台设备停了，谁来接手？先在金融云里试，再换到智算中心看。</p></div>
-<div id="count" class="small"><b id="done">0</b> / 09 已答对<i><span id="fill"></span></i></div>
+<p data-pagefind-body>假设每台服务器每秒能处理 6 个请求。让甲柜断电，看看剩下的机器能不能扛住晚高峰。</p></div>
 </section>
-<details id="lessons-menu" class="cabin-fold"><summary>选一题 · 共九题</summary><nav id="nav" aria-label="推演章节"></nav></details>
+<section id="sizing" aria-label="机柜容量推演">
+<figure><div id="racks"></div><figcaption id="capacity"></figcaption></figure>
+<div>
+<label class="row" for="demand">高峰流量 <output id="rate" for="demand"></output></label>
+<input id="demand" type="range" min="12" max="60" value="36" step="3">
+<div class="actions"><button id="loss" class="primary" aria-pressed="false">让甲柜断电</button><button id="rebalance" aria-pressed="false">改成 3 柜各 3 台</button></div>
+<div id="verdict" role="status"></div>
+</div>
+</section>
+<details id="arithmetic" class="cabin-fold"><summary>为什么多买一台，却能多保住两个副本？</summary><div class="body"><p>两柜各 4 台，共 8 台，失去最大一柜后只剩 4 台。三柜各 3 台，共 9 台，失去一柜后还有 6 台。按默认峰值每秒 36 个请求，后者刚好达到算术下限。</p><p>这取决于机柜故障彼此独立。若共用上联或供电，可能同时失去多柜。多一柜也会增加机位和布线成本。签收前要让机房方确认故障边界，再在相同负载下核对输出正确性、首字等待、连续输出和剩余容量。</p><p class="dim">这里只做线性估算，忽略共享存储、网络争用和请求波动。每个副本可独立服务。若一份模型必须跨多台机器运行，需要按完整副本重新计算。</p></div></details>
+<details id="training" class="cabin-fold"><summary>继续练习 · 从金融云到智算中心的 9 道题</summary>
+<header class="head">
+<div class="actions"><button id="guide" aria-pressed="true">分步推演</button><button id="practice" aria-pressed="false">口述复盘</button></div>
+<div id="count" class="small"><b id="done">0</b> / 09 已答对<i><span id="fill"></span></i></div>
+</header>
+<details id="lessons-menu" class="cabin-fold"><summary>换一道题</summary><nav id="nav" aria-label="推演章节"></nav></details>
 <div class="bar" id="start">
 <div><div id="status"></div><h2 id="heading"></h2></div>
 <div class="actions"><button id="prev" aria-label="上一题">←</button><button id="next">下一题 →</button></div>
@@ -417,19 +457,12 @@ input[type=checkbox]{accent-color:var(--teal);width:16px;height:16px;flex-shrink
 </aside>
 </div>
 <details id="network" class="sheet" hidden><summary>再拆一层 · 云管显示成功，包为什么可能没到？</summary><div class="body"><div class="row" id="switches"><button id="remote" aria-pressed="true">两端路由已核对</button><button id="permit" aria-pressed="true">两侧策略已核对</button></div><div id="hop" class="graph" style="margin:14px 0;border-radius:10px"></div><p id="trace" role="status"></p><div class="split"><p><strong>先把配置怎么下去和请求怎么走分开。</strong> 你在云管里提交网关和接口。控制器把规则下发到宿主机及云边界网关。按当时的设计，跨网络的部分路由还需要数通人员配合。创建对象成功，只说明那次操作完成。</p><p><strong>再跟着第一笔连接走。</strong> Virtual Private Cloud（VPC）为一组云资源划出独立的虚拟网络。图中是当时两个不同安全区的 VPC 互访。请求从源虚机经宿主机进入物理网络，在边界网关按独立路由表决定下一跳。源端出去、目的端进来，各有一次策略判断。这里说的两次发生在同一方向。</p><p><strong>回包另验。</strong> 返回路径要能到达发起方。若防火墙按已建立的连接识别回包，还要确认它能看到对应的会话状态。若入口做了代理，入口到后端另有一条连接，分开查。</p><p class="dim">图为原项目中一种跨区调用的逻辑检查点，省略中间设备。按钮只改变练习条件。证据见全景 §5、网络精读第 2–3 步和变更手册 1202。</p></div></div></details>
-<section id="sizing" class="box" style="margin-top:16px" hidden>
-<div class="row"><h3>现场签收题 · 如果少一柜</h3><span class="tag plan">假设数据</span></div>
-<p>假定每个推理副本在约定响应时间内每秒稳定完成 6 个请求。每台服务器只跑一个副本，两柜各放 4 台。故障后也要承接完整峰值。</p>
-<div style="margin:15px 0"><label class="row" for="demand">业务峰值 <output id="rate" for="demand"></output></label><input id="demand" type="range" min="12" max="60" value="36" step="3"></div>
-<div id="racks" class="graph" style="border-radius:10px;margin-bottom:13px"></div>
-<div class="row" style="margin-bottom:15px"><button id="loss" aria-pressed="false">模拟甲柜离线</button><button id="rebalance" aria-pressed="false">改成 3 柜各 3 台</button></div>
-<div id="verdict" aria-live="polite"></div>
-<details class="sheet"><summary>为什么多买一台，却能多保住两个副本？</summary><div class="body"><p>两柜各 4 台，共 8 台，失去最大一柜后只剩 4 台。三柜各 3 台，共 9 台，失去一柜后还有 6 台。按默认峰值每秒 36 个请求，后者刚好达到算术下限。</p><p>这取决于机柜故障彼此独立。若共用上联或供电，可能同时失去多柜。多一柜也会增加机位和布线成本。签收前要让机房方确认故障边界，再在相同负载下核对输出正确性、首字等待、连续输出和剩余容量。</p><p class="dim">这里只做线性估算，忽略共享存储、网络争用和请求波动。每个副本可独立服务。若一份模型必须跨多台机器运行，需要按完整副本重新计算。</p></div></details>
-</section>
+<details id="review" class="sheet"><summary>银行里怎么做？换成智算中心呢？</summary>
 <div id="why" class="pair">
 <div class="box"><div class="eyebrow">回到当时</div><h3 id="pastTitle"></h3><div id="past"></div></div>
 <div class="box"><div class="eyebrow gold">换成智算中心 · 设计题</div><h3 id="futureTitle"></h3><div id="future"></div></div>
 </div>
+</details>
 <details class="sheet" id="deep"><summary id="deepTitle"></summary><div id="more" class="body"></div></details>
 <details class="sheet" id="reply"><summary>深入追问与复盘参考</summary><div id="talk" class="body report"></div></details>
 </section>
@@ -442,8 +475,9 @@ input[type=checkbox]{accent-color:var(--teal);width:16px;height:16px;flex-shrink
 <div id="mockResult" hidden><div id="marks"></div><div class="report" id="sample"></div><div class="split" id="rubric"></div></div>
 </section>
 <details class="sheet" id="source"><summary>依据与个人分工</summary><div id="refs" class="body"></div></details>
-<details class="sheet" id="index"><summary>配套交互图解导航：如何串联全栈知识？</summary><div class="body" id="works"></div></details>
+<details class="sheet" id="index"><summary>这几道题还可以看哪些图？</summary><div class="body" id="works"></div></details>
 <footer class="foot"><span class="dim">方向键换题 · 图上按钮切换条件 · 可切换到口述复盘</span><div><button id="back">← 上一题</button><button class="primary" id="advance">下一题 →</button></div></footer>
+</details>
 </main>
 <script>
 "use strict";
@@ -896,11 +930,9 @@ function render(){
  $("more").innerHTML=table(d.heads||["环节","要做什么","怎样判断"],d.rows)+'<p>'+d.caveat+'</p>';
  $("talk").innerHTML=talk(d);
  $("refs").innerHTML='<p>'+d.evidence+'</p>'+[...new Map([...d.refs].map(k=>[sources[k][1],anchor(k)])).values()].join("")+'<p class="dim">所有图解与交互推演均可离线使用；上方链接已关联至博客专栏文章、交互图解与公开技术标准。</p>';
- $("sizing").hidden=pos!==8;
- if(pos===8)sizeDemo();
  $("network").hidden=pos!==1;
  if(pos===1)routeDemo();
- ["reply","source","deep","index","network"].forEach(k=>$(k).open=false);
+ ["reply","source","deep","index","network","review"].forEach(k=>$(k).open=false);
  initOral();
  if(!oral){scene();answer()}
 }
@@ -910,10 +942,10 @@ function sizeDemo(){
  const more=$("rebalance").getAttribute("aria-pressed")==="true";
  const count=more?3:2,units=more?3:4;
  const left=(count-Number(down))*units,cap=6*left;
- const need=Math.ceil(demand/6),delta=cap-demand;
+ const delta=cap-demand;
  const color=delta<0?red:delta===0?amber:mint;
  $("rate").textContent=demand+" 个请求 / 秒";
- $("loss").textContent=down?"恢复甲柜":"模拟甲柜离线";
+ $("loss").textContent=down?"恢复甲柜":"让甲柜断电";
  $("rebalance").textContent=more?"改回 2 柜各 4 台":"改成 3 柜各 3 台";
  let output="";
  for(let j=0;j<count;j++){
@@ -921,16 +953,16 @@ function sizeDemo(){
   output+=box(x,24,122,161,c+"99",c+"09",8)+label(x+61,50,["甲柜","乙柜","丙柜"][j],c,19);
   for(let t=0;t<units;t++){
    const y=63+(3-t)*28;
-   output+=box(x+12,y,98,22,c+"95",c+"1d",4)+dot(x+25,y+11,c,3)+label(x+64,y+16,failed?"离线":"6 / 秒",c,15);
+   output+=box(x+12,y,98,22,c+"95",c+"1d",4)+dot(x+25,y+11,c,3)+label(x+64,y+16,failed?"离线":"6 / 秒",c,16);
   }
  }
- output+=label(550,58,"剩余合格产能",gray,17)+label(549,109,cap+" / 秒",color,31,650)+label(550,149,delta>=0?"余量 "+delta+" / 秒":"缺口 "+(-delta)+" / 秒",color,19);
- $("racks").innerHTML='<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 692 206" style="max-width:760px;margin:auto" role="img" aria-label="机柜和剩余产能示意">'+output+"</svg>";
- let result="正常状态初算够用。现在撤下一柜，再看剩下的产能。";
- if(delta<0)result="当前容量不达标。至少还缺 "+(need-left)+" 个可用副本。先保留原有服务，调整部署再测。";
- else if(down&&delta===0)result="刚好压线，尚无余量。遇到长请求或流量波动就可能排队，先做故障态压测。";
- else if(down)result="通过单柜故障下的容量初算。还要实测接管期间的响应时间、错误和恢复。";
- $("verdict").innerHTML='<p><b>需要 '+need+' 个副本，现有 '+left+' 个可用。</b> '+result+'</p>';
+ $("racks").innerHTML='<svg viewBox="0 0 450 206" role="img" aria-label="'+count+' 柜，每柜 '+units+' 台，甲柜'+(down?'断电':'正常')+'">'+output+"</svg>";
+ $("capacity").textContent=left+" 台在线 · 每秒能处理 "+cap+" 个请求";
+ const headline=delta<0?"每秒有 "+(-delta)+" 个请求要排队":delta===0?"刚好够用，没有余量":"每秒还能多接 "+delta+" 个请求";
+ let hint=down?"再拖高一点流量，看看什么时候会开始排队。":"现在能接住晚高峰。少一柜还行吗？";
+ if(delta<0)hint="还缺 "+Math.ceil(-delta/6)+" 台在线的服务器。"+(!more?"试试加一台，分到三柜。":"");
+ else if(delta===0)hint="流量再涨一点，或者有一台机器变慢，队伍就会排起来。";
+ $("verdict").innerHTML='<b style="color:'+color+'">'+headline+'</b><p>'+hint+'</p>';
 }
 $("demand").oninput=sizeDemo;
 for(const id of ["loss","rebalance"]){
@@ -1005,8 +1037,7 @@ function workIndex(){
   [anchor("q","模型结构剖面"),"看权重和历史信息分别占多少显存。","第 9 题，先问模型、上下文和并发。"],
   [anchor("r","投机解码"),"对照相同输入和输出约束，改变并发。","第 8 题，避免把算法收益说成物理带宽增长。"],
   [anchor("p","双卡分离"),"跟踪数据由谁打包、谁等谁。","第 8 题，分开改前改后与单卡双卡两组比较。"],
-  ["盘中看板","区分在线状态和离线快照。","演练报告也要分开预期、观测与推断。"],
-  [anchor("s","交互图解目录"),"第六个书签指向目录，还可看"+anchor("t","显存与集群图解")+"。","把服务目标、存储和通信串到第 9 题。"]];
+  [anchor("s","交互图解目录"),"也可以看"+anchor("t","显存与集群图解")+"。","把服务目标、存储和通信串到第 9 题。"]];
  $("works").innerHTML=table(["原作品","值得沿用的办法","在这里怎么练"],rows)+'<p>建议先体验外联换段、节点下电、容量评审三节，再切到「口述复盘」完整串联智算中心验收；银行实践、个人实验与假设推演彼此区分证据边界。</p>';
 }
 $("nav").innerHTML=lessons.map((d,j)=>'<button data-lesson="'+j+'"><b>'+number(j+1)+'</b>'+d.short+'</button>').join("");
@@ -1043,10 +1074,15 @@ $("reveal").onclick=()=>{
  $("reveal").textContent=hidden?"收起参考":"看追问和自查点";
 };
 document.addEventListener("keydown",e=>{
- if(e.altKey||e.metaKey||e.ctrlKey||e.shiftKey||/INPUT|TEXTAREA/.test(e.target.tagName))return;
+ if(!$("training").open||e.altKey||e.metaKey||e.ctrlKey||e.shiftKey||/INPUT|TEXTAREA|SUMMARY/.test(e.target.tagName))return;
  if(e.key==="ArrowRight")$("next").click();
  if(e.key==="ArrowLeft")$("prev").click();
 });
+$("training").addEventListener("toggle",()=>{
+ if($("training").open)$("training").scrollIntoView({block:"start"});
+ else if(timer!==null)toggleTime();
+});
+sizeDemo();
 workIndex();
 render();
 </script></body></html>

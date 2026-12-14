@@ -1,2125 +1,1678 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="zh-CN" class="light">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>一台云主机，究竟在哪座机房？ · 金融云　/　华为云 Stack 8.5 · 远垌的木屋</title>
-  <style>
-    :root {
-      --background: #FBFAF2;
-      --foreground: #0f172a;
-      --card: #ffffff;
-      --border: #e2e8f0;
-      --muted-foreground: #475569;
-      --primary: #147368;
-      --primary-foreground: #ffffff;
-    }
-    html.dark {
-      --background: #0b1120;
-      --foreground: #e2e8f0;
-      --card: #111827;
-      --border: #1e293b;
-      --muted-foreground: #94a3b8;
-      --primary: #38bdf8;
-      --primary-foreground: #082f49;
-    }
-    * { box-sizing: border-box; }
-    button:focus-visible,
-    select:focus-visible,
-    input:focus-visible,
-    summary:focus-visible {
-      outline: 2px solid var(--primary);
-      outline-offset: 2px;
-    }
-    .stage-canvas {
-      display: block;
-      width: 100%;
-      height: 760px;
-      cursor: grab;
-      touch-action: none;
-    }
-    .stage-canvas.dragging { cursor: grabbing; }
-    .stage-canvas.hovering { cursor: pointer; }
-    @media (max-width: 960px) {
-      .stage-canvas { height: 580px; }
-    }
-    .pill-btn[aria-pressed="true"] {
-      background: var(--primary);
-      color: var(--primary-foreground);
-      border-color: var(--primary);
-      font-weight: 600;
-    }
-    .act-btn[aria-pressed="true"] {
-      border-color: var(--primary);
-      background: color-mix(in srgb, var(--primary) 16%, var(--card));
-      color: var(--foreground);
-      font-weight: 600;
-    }
-    .mono-num {
-      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-      font-variant-numeric: tabular-nums;
-    }
-  </style>
-<meta name="description" content="从机柜往上看，沿着网络一直找到租户和业务系统。">
-<link rel="icon" href="/cabin.svg">
-<link rel="stylesheet" href="./cabin.css">
-</head>
-<body class="cabin-page" data-guide="rack">
-<nav class="cabin-nav" aria-label="站内导航"><a href="/"><img src="/cabin.svg" width="40" height="40" alt="">远垌的木屋</a><a href="/demos/">所有图解 →</a></nav>
-<main class="cabin-story">
-  <div class="cabin-kicker" data-pagefind-body>金融云　/　华为云 Stack 8.5</div>
-  <h1 data-pagefind-body data-pagefind-meta="title">一台云主机，究竟在哪座机房？</h1>
-  <section class="cabin-guide">
-    <svg class="guide-visual" viewBox="0 0 720 430" role="img" aria-label="从机柜往上看，沿着网络一直找到租户和业务系统。"></svg>
-    <div>
-      <div class="guide-copy" aria-live="polite"><h2>金融云</h2><p>从机柜往上看，沿着网络一直找到租户和业务系统。</p></div>
-      <div class="cabin-controls"><button class="guide-next">下一步 →</button><button class="guide-back" hidden>上一步</button></div>
-    </div>
-  </section>
-  <p class="cabin-tip">机房用甲、乙、丙代称。图中省略了备用链路。这里一个区域对应一座机房，换一套部署，划法也会跟着变。</p>
-  <details class="canvas-detail">
-    <summary>展开完整架构图与参数</summary>
-    <p class="cabin-tip">完整图可以左右滑动，点图里的部件看细节。</p>
-    <header class="bg-[var(--card)] border border-[var(--border)] rounded-xl px-4 py-3 space-y-2.5">
-      <div class="flex flex-wrap items-center justify-between gap-2">
-        <div class="flex flex-wrap items-center gap-2.5">
-          <strong>金融云　/　华为云 Stack 8.5</strong>
-          <span class="text-xs px-2.5 py-0.5 rounded-full border border-[var(--border)] bg-[var(--background)] text-[var(--muted-foreground)] mono-num">
-            双机房约 2,000 物理机 / 2 万虚机 · 生产 HCS 2,546 业务虚机
-          </span>
-        </div>
-      </div>
-
-      <p>从下往上是机房、计算与存储、区域与可用区、虚拟网络、云管平台和租户。先看物理机房，再逐层加上去。红线标出两次安全检查的位置。</p>
-    </header>
-
-    <div class="space-y-3">
-      <!-- Story Mode Acts + Visual Lenses -->
-      <section aria-label="分镜剧本与视角控制" class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-3 space-y-2.5">
-        <!-- Row 1: 6-Act Progressive Story Scrubber (3b1b style!) -->
-        <div class="flex flex-wrap items-center justify-between gap-2">
-          <div class="flex flex-wrap items-center gap-1.5" role="group" aria-label="分幕渐进搭建">
-            <button type="button" id="btn-play-story" class="min-h-8 px-3 py-1 text-xs rounded-lg border border-[var(--primary)] bg-[var(--primary)] text-[var(--primary-foreground)] font-medium cursor-pointer">
-              ▶ 自动逐幕搭建
-            </button>
-            <button type="button" class="act-btn min-h-8 px-2.5 py-1 text-xs rounded-lg border border-[var(--border)] bg-[var(--background)] cursor-pointer" data-act="1" aria-pressed="false">1 物理机房</button>
-            <button type="button" class="act-btn min-h-8 px-2.5 py-1 text-xs rounded-lg border border-[var(--border)] bg-[var(--background)] cursor-pointer" data-act="2" aria-pressed="false">2 存算分离</button>
-            <button type="button" class="act-btn min-h-8 px-2.5 py-1 text-xs rounded-lg border border-[var(--border)] bg-[var(--background)] cursor-pointer" data-act="3" aria-pressed="false">3 Region/AZ</button>
-            <button type="button" class="act-btn min-h-8 px-2.5 py-1 text-xs rounded-lg border border-[var(--border)] bg-[var(--background)] cursor-pointer" data-act="4" aria-pressed="false">4 VPC/过墙</button>
-            <button type="button" class="act-btn min-h-8 px-2.5 py-1 text-xs rounded-lg border border-[var(--border)] bg-[var(--background)] cursor-pointer" data-act="5" aria-pressed="false">5 云管/ROMA</button>
-            <button type="button" class="act-btn min-h-8 px-2.5 py-1 text-xs rounded-lg border border-[var(--border)] bg-[var(--background)] cursor-pointer" data-act="6" aria-pressed="true">6 全栈合体</button>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>一台云主机，究竟在哪座机房？ · 金融云　/　华为云 Stack 8.5 · 远垌的木屋</title>
+    <meta
+      name="description"
+      content="从企业项目找到一台生产云主机。逐层看应用发布、两次过墙、双机房的可用区、云硬盘和叶脊网络。"
+    />
+    <link rel="icon" href="../cabin.svg" />
+    <link rel="stylesheet" href="./cabin.css" />
+    <style>
+      .cabin-page .cabin-nav,
+      .cabin-story {
+        max-width: 1140px;
+      }
+      .cabin-story {
+        padding: clamp(18px, 3.1vh, 34px) 0 36px;
+      }
+      a {
+        color: var(--cabin-green);
+        text-underline-offset: 4px;
+      }
+      [hidden] {
+        display: none !important;
+      }
+      :is(a, button, summary):focus-visible {
+        outline: 3px solid #ae661f;
+        outline-offset: 3px;
+      }
+      [tabindex="-1"] {
+        outline: none;
+      }
+      .mast {
+        display: flex;
+        align-items: end;
+        justify-content: space-between;
+        gap: 22px;
+        margin-bottom: 19px;
+      }
+      .mast h1,
+      .focus-head h2 {
+        font: 750 clamp(30px, 2.9vw, 41px)/1.35 var(--cabin-serif);
+        margin: 4px 0 0;
+      }
+      .mast p {
+        color: var(--cabin-text);
+        margin: 0 0 3px;
+        font: 16px/1.8 var(--cabin-sans);
+      }
+      .floors {
+        --step: clamp(82px, 11.2vh, 106px);
+        background:
+          radial-gradient(ellipse 39% 95% at 45% 54%, #d8e9dc 0%, #eef3e8 60%, transparent 100%),
+          linear-gradient(120deg, #faf8ec, #f6f6ea 60%, #f6f7ed);
+        position: relative;
+        isolation: isolate;
+        border-radius: 22px;
+        padding: 10px 0;
+        border: 1px solid #dce3d6;
+      }
+      .floors::before {
+        content: "";
+        position: absolute;
+        inset: 0;
+        z-index: -1;
+        pointer-events: none;
+        background-image: radial-gradient(#47775e28 0.85px, transparent 1px);
+        background-size: 15px 15px;
+        mask-image: linear-gradient(90deg, transparent 12%, #000 41%, #000 57%, transparent 75%);
+      }
+      .floor {
+        color: inherit;
+        text-decoration: none;
+        display: grid;
+        position: relative;
+        padding-inline: 3%;
+        grid-template-columns: 21% 46% minmax(0, 1fr) 22px;
+        align-items: center;
+        min-height: var(--step);
+        border-radius: 10px;
+      }
+      .floor::before {
+        position: absolute;
+        content: "";
+        inset: 1px 10px;
+        background: #ffffffa8;
+        opacity: 0;
+        box-shadow: 0 3px 14px #3766570a;
+        transition: opacity 0.18s;
+        border-radius: 12px;
+        z-index: -1;
+      }
+      .floor:is(:hover, :focus-visible)::before {
+        opacity: 1;
+      }
+      .floor:is(:hover, :focus-visible) .deck {
+        transform: translateY(-3px);
+      }
+      .floor:is(:hover, :focus-visible) .arrow {
+        color: var(--cabin-green);
+        transform: translateX(4px);
+      }
+      .tag {
+        display: flex;
+        gap: clamp(10px, 1.3vw, 19px);
+        align-items: center;
+        line-height: 1.5;
+      }
+      .level,
+      .ref {
+        font:
+          650 15px/1.45 ui-monospace,
+          Menlo,
+          monospace;
+        color: #34746a;
+      }
+      .tag b {
+        display: block;
+        font-size: clamp(17px, 1.44vw, 21px);
+      }
+      .tag small {
+        display: block;
+        color: #516b61;
+        font-size: 14px;
+        margin-top: 2px;
+      }
+      .deck {
+        width: 100%;
+        height: var(--step);
+        transition: transform 0.22s ease;
+        display: block;
+        overflow: visible;
+        pointer-events: none;
+      }
+      .question {
+        font-size: clamp(15px, 1.2vw, 17px);
+        line-height: 1.5;
+        padding-left: 6%;
+      }
+      .arrow {
+        width: 22px;
+        color: #5b8074;
+        transition: transform 0.2s;
+        justify-self: end;
+      }
+      .guide-link,
+      .fold-links {
+        font: 600 15px/1.6 var(--cabin-sans);
+      }
+      .under {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        margin: 15px 0 22px;
+        gap: 8px 24px;
+        flex-wrap: wrap;
+      }
+      .under .cabin-tip {
+        margin: 0;
+        font-size: 14px;
+      }
+      .focus-head,
+      .paging {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 12px;
+        flex-wrap: wrap;
+      }
+      .focus-head {
+        margin: 13px 0 20px;
+      }
+      .focus-head h2 {
+        margin: 0;
+      }
+      .paging {
+        font-size: 15px;
+      }
+      .paging a {
+        font-weight: 600;
+        padding: 5px 0;
+        text-decoration: none;
+      }
+      .paging a:hover {
+        text-decoration: underline;
+      }
+      .paging .ref {
+        color: #597367;
+        font: 500 14px/1.5 var(--cabin-sans);
+      }
+      .reading {
+        display: grid;
+        grid-template-columns: minmax(0, 1.85fr) minmax(300px, 1fr);
+        gap: clamp(24px, 3.5vw, 52px);
+        align-items: center;
+        margin-bottom: 28px;
+      }
+      .plate {
+        margin: 0;
+        border-radius: 20px;
+        background: linear-gradient(140deg, #f3f3e5, #e4efe7 62%, #f4f1dc);
+      }
+      .drawing {
+        width: 100%;
+        height: auto;
+        max-height: min(59vh, 545px);
+        display: block;
+        font: 600 21px var(--cabin-sans);
+        color: #204d43;
+      }
+      .drawing text {
+        pointer-events: none;
+        fill: currentColor;
+        text-anchor: middle;
+      }
+      .drawing .dim {
+        color: #4c695f;
+        font-size: 19px;
+        font-weight: 500;
+      }
+      .drawing .mini {
+        font-size: 19px;
+      }
+      .drawing .strong {
+        font-size: 23px;
+        font-weight: 700;
+      }
+      .drawing .warm {
+        color: #9e501c;
+      }
+      .drawing .mint {
+        color: #076455;
+      }
+      .drawing .box {
+        stroke: #b9cfc1;
+        stroke-width: 1.4;
+        fill: #fffef7;
+      }
+      .part {
+        cursor: pointer;
+        outline: none;
+      }
+      .part:hover .box {
+        stroke: #488b79;
+        stroke-width: 2;
+      }
+      .part[aria-pressed="true"] .box {
+        fill: #fff5da;
+        stroke: #b66c2c;
+        stroke-width: 2.3;
+      }
+      .part:focus-visible .box {
+        stroke: #095951;
+        stroke-width: 4;
+        stroke-dasharray: 6 3;
+      }
+      .gate .box {
+        fill: transparent;
+        stroke-width: 1.3;
+      }
+      .gate[aria-pressed="true"] .box {
+        fill: #ffedbc70;
+      }
+      .part .cue {
+        fill: #5a897d;
+      }
+      .part[aria-pressed="true"] .cue {
+        fill: #b66527;
+      }
+      .route {
+        stroke-width: 3;
+        fill: none;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+      }
+      .quiet {
+        opacity: 0.8;
+      }
+      .offline {
+        opacity: 0.35;
+        filter: grayscale(1);
+      }
+      .packet {
+        pointer-events: none;
+        fill: #ffcb63;
+        stroke: #8d4b19;
+        stroke-width: 1.5;
+      }
+      .sim {
+        display: flex;
+        justify-content: center;
+        padding: 0 12px 16px;
+      }
+      .switch {
+        background: #ffffffab;
+        border-radius: 12px;
+        padding: 4px;
+        display: flex;
+        gap: 4px;
+      }
+      .switch button {
+        background: none;
+        border: 0;
+        border-radius: 9px;
+        color: #285c50;
+        font: 600 15px/1.4 var(--cabin-sans);
+        padding: 10px 17px;
+        cursor: pointer;
+      }
+      .switch [aria-pressed="true"] {
+        background: var(--cabin-green);
+        color: white;
+      }
+      .switch button:not([aria-pressed="true"]):hover {
+        background: #dceae0;
+      }
+      .caption {
+        display: flex;
+        justify-content: center;
+        gap: 7px;
+        align-items: center;
+        margin: 10px 0 0;
+        font-size: 14px;
+        line-height: 1.6;
+        color: #536a60;
+      }
+      .caption::before {
+        content: "";
+        width: 7px;
+        height: 7px;
+        background: #ba6928;
+        border-radius: 50%;
+      }
+      .example-host {
+        display: flex;
+        gap: 12px 24px;
+        flex-wrap: wrap;
+        align-items: center;
+        padding: 14px 20px;
+        background: #edf2e8;
+        border-radius: 12px;
+        margin: 0 0 24px;
+      }
+      .example-host h3 {
+        font-size: 16px;
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        margin: 0;
+      }
+      .example-host dl {
+        flex: 1;
+        display: grid;
+        grid-template-columns: 1.15fr 1.2fr 1fr 0.7fr;
+        margin: 0;
+        gap: 14px;
+      }
+      .example-host dl div {
+        border-left: 2px solid #c4d6c7;
+        padding-left: 14px;
+      }
+      .example-host dt {
+        font-size: 13px;
+        color: #576c60;
+      }
+      .example-host dd {
+        margin: 3px 0 0;
+        font-size: 15px;
+      }
+      .example-host dl .here {
+        border-color: #c07737;
+      }
+      .example-host .here dd {
+        color: #954a15;
+        font-weight: 650;
+      }
+      .notes {
+        align-self: center;
+        padding-bottom: 15px;
+      }
+      .notes h3 {
+        font: 700 clamp(22px, 2vw, 28px)/1.5 var(--cabin-serif);
+        margin: 5px 0 9px;
+      }
+      .notes p,
+      .params p {
+        margin: 0 0 12px;
+        font-size: 16px;
+        line-height: 1.85;
+        color: var(--cabin-text);
+      }
+      .notes .context {
+        color: #92602b;
+        font: 600 14px/1.6 var(--cabin-sans);
+        letter-spacing: 0.04em;
+      }
+      .notes .connect {
+        margin: 19px 0 0;
+        padding: 14px 0 0;
+        border-top: 1px solid var(--cabin-rule);
+        font-size: 15px;
+      }
+      .connect a {
+        text-decoration: none;
+        text-wrap: pretty;
+      }
+      .connect a:hover {
+        text-decoration: underline;
+      }
+      .connect b {
+        color: var(--cabin-green);
+        margin-right: 8px;
+      }
+      .cabin-page .cabin-fold {
+        margin: 0;
+      }
+      .cabin-fold + .cabin-fold {
+        border-top: 0;
+      }
+      .cabin-fold[open] {
+        padding-bottom: 20px;
+      }
+      .params table {
+        border-collapse: collapse;
+        font-size: 15px;
+        line-height: 1.65;
+        margin-bottom: 15px;
+        width: 100%;
+      }
+      .params th,
+      .params td {
+        padding: 10px 14px;
+        border-bottom: 1px solid var(--cabin-rule);
+        text-align: left;
+        vertical-align: top;
+      }
+      .params th {
+        white-space: nowrap;
+      }
+      .params thead {
+        background: var(--cabin-soft);
+      }
+      .params p {
+        font-size: 14px;
+      }
+      .fold-links {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 10px 24px;
+        margin-top: 20px;
+      }
+      @media (max-width: 980px) {
+        .mast {
+          display: block;
+        }
+        .mast p {
+          margin: 5px 0 0;
+          font-size: 15px;
+        }
+        .mast br {
+          display: none;
+        }
+        .tag small {
+          font-size: 13px;
+        }
+        .floor {
+          grid-template-columns: 24% 39% minmax(0, 1fr) 17px;
+          padding-inline: 2.5%;
+        }
+        .reading {
+          gap: 20px;
+          grid-template-columns: minmax(0, 1.55fr) minmax(257px, 1fr);
+        }
+        .notes p {
+          font-size: 15px;
+        }
+        .drawing {
+          max-height: none;
+        }
+      }
+      @media (max-width: 760px) {
+        .reading {
+          display: block;
+        }
+        .notes {
+          margin: 20px 0 0;
+          padding-bottom: 0;
+        }
+        .example-host {
+          display: block;
+          padding: 13px 16px;
+        }
+        .example-host dl {
+          grid-template-columns: 1fr 1fr;
+          margin-top: 12px;
+        }
+        .example-host dl div {
+          padding-left: 8px;
+        }
+        .example-host dd {
+          font-size: 14px;
+        }
+        .notes p {
+          font-size: 16px;
+          line-height: 1.75;
+        }
+        .focus-head {
+          margin: 8px 0 15px;
+        }
+        .focus-head h2 {
+          font-size: clamp(22px, 5.7vw, 28px);
+        }
+        .paging {
+          font-size: 14px;
+          gap: 6px;
+        }
+        .paging .ref {
+          display: none;
+        }
+        .floor {
+          grid-template-columns: 43% minmax(0, 1fr) 17px;
+          grid-template-rows: auto auto;
+          gap: 1px 5px;
+          padding: 9px 12px 9px 5px;
+        }
+        .tag {
+          grid-area: 1 / 2;
+          align-self: end;
+          line-height: 1.4;
+          gap: 7px;
+        }
+        .tag small {
+          display: none;
+        }
+        .tag b {
+          font-size: 17px;
+        }
+        .level {
+          font-size: 13px;
+        }
+        .question {
+          grid-area: 2 / 2;
+          align-self: start;
+          padding: 0;
+          font-size: 14px;
+        }
+        .deck {
+          grid-area: 1 / 1 / 3;
+          height: auto;
+          width: 100%;
+        }
+        .arrow {
+          grid-area: 1 / 3 / 3;
+          width: 17px;
+        }
+        .floors {
+          padding: 3px 0;
+          --step: clamp(81px, 10svh, 98px);
+          background: linear-gradient(100deg, #e4eee2, #f8f7ed);
+        }
+        .floors::before {
+          display: none;
+        }
+        .floor + .floor {
+          border-top: 1px solid #d1dfd597;
+          border-radius: 0;
+        }
+        .mast h1 {
+          font-size: clamp(20px, 6.25vw, 32px);
+          text-wrap: wrap;
+        }
+        .mast p {
+          line-height: 1.6;
+          margin-top: 9px;
+        }
+        .mast {
+          margin-bottom: 14px;
+        }
+        .switch button {
+          padding: 10px 12px;
+          font-size: 14px;
+        }
+        .sim {
+          padding: 0 4px 10px;
+        }
+        .plate {
+          border-radius: 14px;
+        }
+        .params th,
+        .params td {
+          padding: 8px 5px;
+          font-size: 14px;
+        }
+        .params th {
+          white-space: normal;
+        }
+        .params th:first-child {
+          width: 24%;
+        }
+        .cabin-page .cabin-nav {
+          height: 55px;
+        }
+        .cabin-page .cabin-nav a:first-child {
+          font-size: 19px;
+        }
+        .cabin-page .cabin-nav img {
+          width: 33px;
+        }
+        .cabin-kicker {
+          font-size: 13px;
+        }
+      }
+      @media (max-width: 405px) {
+        .floor {
+          grid-template-columns: 37% minmax(0, 1fr) 14px;
+        }
+        .tag b {
+          font-size: 16px;
+        }
+        .floor {
+          padding-right: 7px;
+        }
+        .switch button {
+          padding-inline: 9px;
+        }
+      }
+      @media (prefers-reduced-motion: no-preference) {
+        @keyframes enter {
+          from {
+            opacity: 0.3;
+            transform: translateY(6px);
+          }
+        }
+        #detail:not([hidden]),
+        #overview:not([hidden]) {
+          animation: enter 0.24s ease-out;
+        }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .floor .deck,
+        .floor .arrow {
+          transition: none;
+        }
+        .packet {
+          display: none;
+        }
+      }
+    </style>
+  </head>
+  <body class="cabin-page" data-guide="rack">
+    <nav class="cabin-nav" aria-label="站内导航">
+      <a href="/"><img src="../cabin.svg" width="40" height="40" alt="" />远垌的木屋</a
+      ><a href="/demos/">所有图解 →</a>
+    </nav>
+    <main class="cabin-story">
+      <section id="overview" aria-labelledby="title">
+        <header class="mast">
+          <div>
+            <div class="cabin-kicker" data-pagefind-body>金融云　/　华为云 Stack 8.5</div>
+            <h1 id="title" data-pagefind-body data-pagefind-meta="title">一台云主机，究竟在哪座机房？</h1>
           </div>
-
-          <div class="flex flex-wrap items-center gap-2 text-xs">
-            <div class="flex items-center gap-1" role="group" aria-label="排版方式">
-              <button type="button" class="pill-btn min-h-8 px-2.5 py-1 rounded-lg border border-[var(--border)] bg-[var(--background)] cursor-pointer" data-layout="stack" aria-pressed="true">垂直悬浮</button>
-              <button type="button" class="pill-btn min-h-8 px-2.5 py-1 rounded-lg border border-[var(--border)] bg-[var(--background)] cursor-pointer" data-layout="stair" aria-pressed="false">阶梯摊开</button>
-            </div>
-            <label for="explode-range" class="flex items-center gap-1.5 text-[var(--muted-foreground)]">
-              <span>层距</span>
-              <input id="explode-range" type="range" min="0.80" max="1.35" step="0.01" value="1.05" class="w-20 accent-[var(--primary)] cursor-pointer">
-              <span id="explode-readout" class="mono-num text-[var(--foreground)] w-9">1.05×</span>
-            </label>
-            <div class="flex items-center gap-1">
-              <button type="button" id="btn-zoom-out" class="min-h-8 min-w-8 px-2 py-1 rounded-lg border border-[var(--border)] bg-[var(--background)] cursor-pointer" aria-label="缩小视图">−</button>
-              <button type="button" id="btn-zoom-in" class="min-h-8 min-w-8 px-2 py-1 rounded-lg border border-[var(--border)] bg-[var(--background)] cursor-pointer" aria-label="放大视图">+</button>
-              <button type="button" id="btn-reset-view" class="min-h-8 px-2 py-1 rounded-lg border border-[var(--border)] bg-[var(--background)] cursor-pointer">重置</button>
-              <button type="button" id="btn-toggle-anim" class="min-h-8 px-2.5 py-1 rounded-lg border border-[var(--border)] bg-[var(--background)] cursor-pointer">暂停动效</button>
-            </div>
-          </div>
-        </div>
-
-        <!-- Row 2: 5 Focused Architectural Lenses -->
-        <div class="flex flex-wrap items-center gap-1.5 pt-2 border-t border-[var(--border)] text-xs" role="group" aria-label="专题透视镜头">
-          <span class="text-[var(--muted-foreground)] mr-1">专题透视：</span>
-          <button type="button" class="pill-btn min-h-7 px-2.5 py-0.5 rounded-md border border-[var(--border)] bg-[var(--background)] cursor-pointer" data-lens="overview" aria-pressed="true">全景均衡</button>
-          <button type="button" class="pill-btn min-h-7 px-2.5 py-0.5 rounded-md border border-[var(--border)] bg-[var(--background)] cursor-pointer" data-lens="vertical-slice" aria-pressed="false">新核心纵切（租户→机房）</button>
-          <button type="button" class="pill-btn min-h-7 px-2.5 py-0.5 rounded-md border border-[var(--border)] bg-[var(--background)] cursor-pointer" data-lens="traffic-cfw" aria-pressed="false">两次过墙 vs 免墙直通</button>
-          <button type="button" class="pill-btn min-h-7 px-2.5 py-0.5 rounded-md border border-[var(--border)] bg-[var(--background)] cursor-pointer" data-lens="failure-domain" aria-pressed="false">故障域（Region vs AZ）</button>
-          <button type="button" class="pill-btn min-h-7 px-2.5 py-0.5 rounded-md border border-[var(--border)] bg-[var(--background)] cursor-pointer" data-lens="storage-legacy" aria-pressed="false">存算分离 &amp; 机房丙桥接</button>
+          <p data-pagefind-body>
+            从新核心项目出发，追踪其中一台生产云主机。<br />点开一层，看看里面的设备和服务怎么配合。
+          </p>
+        </header>
+        <nav class="floors" aria-label="云平台六层全景" data-pagefind-body>
+          <a class="floor" id="layer-6" href="#reference">租户与项目</a>
+          <a class="floor" id="layer-5" href="#reference">云管与发布</a>
+          <a class="floor" id="layer-4" href="#reference">网络与安全</a>
+          <a class="floor" id="layer-3" href="#reference">区域与可用区</a>
+          <a class="floor" id="layer-2" href="#reference">计算与存储</a>
+          <a class="floor" id="layer-1" href="#reference">机房与物理网</a>
+        </nav>
+        <div class="under">
+          <p class="cabin-tip">先看资源归谁，再看请求怎么走，最后看哪些机器会一起停。</p>
+          <a class="guide-link" href="#layer-6">从租户开始读 →</a>
         </div>
       </section>
-
-      <!-- Main Stage + Inspector -->
-      <div class="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_340px] gap-4 items-start">
-        <figure class="m-0 bg-[var(--card)] border border-[var(--border)] rounded-xl overflow-hidden">
-          <canvas
-            id="arch-canvas"
-            class="stage-canvas"
-            role="img"
-            aria-label="3Blue1Brown 风格华为云 Stack 8.5 金融私有云 2.5D 低倾角六层架构图：从底层机房甲、机房乙、机房丙三座机房与 Spine-Leaf/L3GW 物理网起，逐层无遮挡悬浮展示存算分离底座（KVM/VBS/OceanStor/OBS）、双 Region 与 AZ1-AZ4 故障域池、7 个 VPC 三层安全区与两次过墙动态路径、ManageOne 与 ROMA 控制天桥，以及顶端同心环三层多租户隔离模型。"
-          ></canvas>
-
-          <!-- 3b1b Style Narrative Subtitle Bar -->
-          <div id="story-subtitle" aria-live="polite" class="px-4 py-2.5 border-t border-[var(--border)] bg-[var(--background)] text-xs leading-relaxed flex flex-wrap items-center justify-between gap-2">
-            <span id="subtitle-text" class="text-[var(--foreground)] font-medium"></span>
-            <span class="text-[11px] text-[var(--muted-foreground)] shrink-0">拖拽平移 · 滚轮缩放 · 点任意立体块查口径</span>
-          </div>
-
-          <figcaption class="px-4 py-2 border-t border-[var(--border)] flex flex-wrap items-center gap-4 text-[11px] text-[var(--muted-foreground)]">
-            <span class="inline-flex items-center gap-1.5">
-              <span class="inline-block w-4 h-0.5 bg-[#83C167]"></span><code class="mono-num">tz</code> 同质免墙直通
-            </span>
-            <span class="inline-flex items-center gap-1.5">
-              <span class="inline-block w-4 h-0 border-t-2 border-dashed border-[#FC6255]"></span><code class="mono-num">ftz</code> 两次过墙弹跳
-            </span>
-            <span class="inline-flex items-center gap-1.5">
-              <span class="inline-block w-4 h-0 border-t-2 border-dotted border-[#F0AC5F]"></span>存算专网 / ROMA 机房丙桥接
-            </span>
-            <span class="inline-flex items-center gap-1.5">
-              <span class="inline-block w-4 h-0 border-t-2 border-dashed border-[#C792EA]"></span>OBS 绕开管理墙复制 / 控制面下发
-            </span>
-          </figcaption>
-        </figure>
-
-        <!-- Right-Side Inspector -->
-        <aside class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 space-y-3" aria-label="模块真实口径检视">
-          <div class="space-y-1.5">
-            <label for="component-select" class="block text-xs font-medium text-[var(--muted-foreground)]">点击立体构件，或快速切换模块：</label>
-            <select id="component-select" class="w-full min-h-9 px-2.5 py-1.5 text-xs rounded-lg border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)] cursor-pointer"></select>
-          </div>
-          <div id="inspector-body" aria-live="polite" class="space-y-3 pt-2 border-t border-[var(--border)] text-xs leading-relaxed"></div>
-        </aside>
-      </div>
-
-      <!-- Accessible Semantic Reference Table -->
-      <details class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-4">
-        <summary class="text-sm font-medium cursor-pointer select-none">
-          展开查看：六层架构速查对照表（物理 vs 逻辑 · 故障域 · 现网口径）
-        </summary>
-        <div class="mt-3 overflow-x-auto">
-          <table class="w-full border-collapse text-xs text-left">
-            <caption class="text-left text-[var(--muted-foreground)] pb-2">
-              华为云 Stack 8.5 金融私有云六层架构对照（来源：13 号与 16 号笔记）
-            </caption>
-            <thead>
-              <tr class="border-b border-[var(--border)] text-[var(--muted-foreground)]">
-                <th scope="col" class="py-2 pr-3 font-medium">层级</th>
-                <th scope="col" class="py-2 pr-3 font-medium">属性</th>
-                <th scope="col" class="py-2 pr-3 font-medium">核心对象</th>
-                <th scope="col" class="py-2 pr-3 font-medium">故障域 / 边界</th>
-                <th scope="col" class="py-2 font-medium">关键真实口径</th>
-              </tr>
-            </thead>
-            <tbody class="divide-y divide-[var(--border)]">
-              <tr>
-                <th scope="row" class="py-2 pr-3 font-medium whitespace-nowrap">L6 多租户</th>
-                <td class="py-2 pr-3 whitespace-nowrap">纯逻辑</td>
-                <td class="py-2 pr-3">专用 VDC ⊃ 企业项目（8 域）⊃ 资源空间</td>
-                <td class="py-2 pr-3">组织配额、账单与环境权限</td>
-                <td class="py-2">346 在用系统，63 套已上新云；新核心为最大租户，按双机房 × ARM/x86 部署四套</td>
-              </tr>
-              <tr>
-                <th scope="row" class="py-2 pr-3 font-medium whitespace-nowrap">L5 云管 / PaaS</th>
-                <td class="py-2 pr-3 whitespace-nowrap">控制面</td>
-                <td class="py-2 pr-3">ManageOne SC / OC、SDN 控制器、ServiceStage、APIG、ROMA</td>
-                <td class="py-2 pr-3">管理面主备；开发对 ECS 仅只读</td>
-                <td class="py-2">强制 OBS 桶 → ServiceStage 发布；ManageOne 纳管 VMware 异构栈；ROMA 桥接机房丙 IBM ESB</td>
-              </tr>
-              <tr>
-                <th scope="row" class="py-2 pr-3 font-medium whitespace-nowrap">L4 7 VPC</th>
-                <td class="py-2 pr-3 whitespace-nowrap">软件定义网</td>
-                <td class="py-2 pr-3">接入（Web/外联）、APP（app/oms）、内网（inner/op/研发）；tz/ftz 双网关</td>
-                <td class="py-2 pr-3">VPC 默认隔离；安全域边界</td>
-                <td class="py-2">2025-11 拆为 tz 免墙 + ftz 过墙双网关；跨区两次过墙，内网侧放大段、外围精确收敛</td>
-              </tr>
-              <tr>
-                <th scope="row" class="py-2 pr-3 font-medium whitespace-nowrap">L3 Region / AZ</th>
-                <td class="py-2 pr-3 whitespace-nowrap">逻辑资源池</td>
-                <td class="py-2 pr-3">生产 RG1（机房甲主）/ RG2（机房乙备）；管理 AZ + AZ1~AZ4</td>
-                <td class="py-2 pr-3"><strong>Region = 机房故障域</strong>；AZ 仅防机柜故障</td>
-                <td class="py-2">AZ1 集中 6 台网元 + 3 套云墙；AZ2 一般池（含 4 台容器机/38 CCE 虚机）仅 Region1 有</td>
-              </tr>
-              <tr>
-                <th scope="row" class="py-2 pr-3 font-medium whitespace-nowrap">L2 存算分离</th>
-                <td class="py-2 pr-3 whitespace-nowrap">IaaS 引擎</td>
-                <td class="py-2 pr-3">鲲鹏/海光 KVM（VBS）、storage_dataX、OceanStor Pacific、OBS 3.0</td>
-                <td class="py-2 pr-3">BMC 硬件 fencing；OBS 跨机房主备</td>
-                <td class="py-2">512G 宿主机 1:3 内存先满（91.6%）；掉电 2–3m 原 IP 自愈，EVS ~5s 切 I/O；OBS 方案绕管理墙保 RPO &lt; 10m</td>
-              </tr>
-              <tr>
-                <th scope="row" class="py-2 pr-3 font-medium whitespace-nowrap">L1 物理机房</th>
-                <td class="py-2 pr-3 whitespace-nowrap">物理实体</td>
-                <td class="py-2 pr-3">机房甲、机房乙、机房丙；2×Spine CE16808 + Leaf + L3GW</td>
-                <td class="py-2 pr-3">物理建筑、电力、光缆边界</td>
-                <td class="py-2">Spine-Leaf 固定 2 跳；L3GW 对内 BGP EVPN、对外 OSPF /16 出云；HCS 规划 949 台物理机</td>
-              </tr>
-            </tbody>
-          </table>
+      <section id="detail" hidden aria-labelledby="diagram-title">
+        <nav class="paging" aria-label="切换架构图"></nav>
+        <header class="focus-head">
+          <h2 id="diagram-title" tabindex="-1"></h2>
+          <span class="cabin-kicker"></span>
+        </header>
+        <div class="reading">
+          <figure style="margin: 0; min-width: 0">
+            <div class="plate">
+              <svg class="drawing" role="group" aria-labelledby="diagram-title" aria-describedby="hint"></svg>
+              <div class="sim" hidden></div>
+            </div>
+            <figcaption id="hint" class="caption">点选图中带圆点的组件</figcaption>
+          </figure>
+          <aside class="notes" aria-live="polite" aria-atomic="true"></aside>
         </div>
+        <section class="example-host" aria-label="示例云主机的归属和位置">
+          <h3><svg width="33" height="34" viewBox="-36 -36 72 76" aria-hidden="true"></svg>示例云主机</h3>
+          <dl>
+            <div data-layers="65">
+              <dt>项目与环境</dt>
+              <dd>新核心 · 生产</dd>
+            </div>
+            <div data-layers="4">
+              <dt>所在网络</dt>
+              <dd>内网 · 核心子网</dd>
+            </div>
+            <div data-layers="32">
+              <dt>所在主机池</dt>
+              <dd>区域 1 · AZ3</dd>
+            </div>
+            <div data-layers="1">
+              <dt>物理位置</dt>
+              <dd>机房甲</dd>
+            </div>
+          </dl>
+        </section>
+      </section>
+      <details id="tour" class="cabin-fold">
+        <summary>从机房到租户，分六步看</summary>
+        <section class="cabin-guide">
+          <svg
+            class="guide-visual"
+            viewBox="0 0 720 430"
+            role="img"
+            aria-label="从机柜往上看，沿着网络一直找到租户和业务系统。"
+          ></svg>
+          <div>
+            <div class="guide-copy" aria-live="polite">
+              <h2>金融云</h2>
+              <p>从机柜往上看，沿着网络一直找到租户和业务系统。</p>
+            </div>
+            <div class="cabin-controls">
+              <button class="guide-next">下一步 →</button><button class="guide-back" hidden>上一步</button>
+            </div>
+          </div>
+        </section>
+        <p class="cabin-tip">甲、乙各承载一个生产区域。图里省略了部分备用链路。</p>
       </details>
-    </div>
-  </details>
-</main>
-<script type="module" src="./guide.js"></script>
-  <script>
-    (() => {
-      'use strict';
+      <details id="reference" class="cabin-fold params" data-pagefind-body>
+        <summary>六层速查与部署参数</summary>
+        <table>
+          <thead>
+            <tr>
+              <th scope="col">层级</th>
+              <th scope="col">看什么</th>
+              <th scope="col">这套云的部署</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <th scope="row"><a href="#layer-6">租户与项目</a></th>
+              <td>谁能用，算谁的资源</td>
+              <td>专用虚拟数据中心分配配额，企业项目区分业务系统，资源空间区分环境。</td>
+            </tr>
+            <tr>
+              <th scope="row"><a href="#layer-5">云管与发布</a></th>
+              <td>谁下发配置，谁处理请求</td>
+              <td>ManageOne 管资源，ServiceStage 发版本，ROMA Connect 转接新旧系统的调用。</td>
+            </tr>
+            <tr>
+              <th scope="row"><a href="#layer-4">网络与安全</a></th>
+              <td>源端和对端属于哪个安全域</td>
+              <td>每个生产区域有 7 个虚拟私有云（VPC）。接入层 2 个，应用层 2 个，内网层 3 个。</td>
+            </tr>
+            <tr>
+              <th scope="row"><a href="#layer-3">区域与可用区</a></th>
+              <td>哪些资源共用一座机房</td>
+              <td>生产业务虚机共 2,546 台。甲有 1,891 台，乙有 655 台。每个区域的公共服务区有 6 台网络节点。</td>
+            </tr>
+            <tr>
+              <th scope="row"><a href="#layer-2">计算与存储</a></th>
+              <td>机器换了，数据还在吗</td>
+              <td>
+                业务盘由 OceanStor Pacific
+                提供。一次宿主机掉电演练中，虚机在两分钟内重新运行。对象存储另做跨机房复制。
+              </td>
+            </tr>
+            <tr>
+              <th scope="row"><a href="#layer-1">机房与物理网</a></th>
+              <td>交换机和机柜怎样连接</td>
+              <td>
+                每个生产区域有两台脊交换机。规划的 949 台服务器中，生产 488 台、开发测试 433 台、异构管理节点 28
+                台。
+              </td>
+            </tr>
+          </tbody>
+        </table>
+        <p>
+          机房用甲、乙、丙代称。虚机数来自 2026 年 1
+          月中旬的生产租户统计，服务器数来自当月规划表，含尚未投用的设备。
+        </p>
+      </details>
+      <footer class="fold-links">
+        <a href="/posts/cloud-infra-01-hcs-overview/">读原文　跟着一次请求走进银行机房 ↗</a>
+        <a href="/posts/cloud-infra-02-platform-ha-gateway/">看宿主机掉电演练记录 ↗</a>
+        <a href="/demos/failover/">试着让一台设备断电 →</a>
+      </footer>
+    </main>
+    <script defer src="./guide.js"></script>
+    <script>
+      (() => {
+        "use strict";
 
-      // ============================================================
-      // 1. Ground-truth Architecture Data & 6-Act Story Script
-      // ============================================================
-      const ACTS = {
-        1: {
-          maxLayer: 1,
-          focusLayer: 1,
-          mod: 'dc-primary-secondary',
-          subtitle: '第 1 幕　三座机房。甲、乙托管生产云，丙还在跑老系统。先看同一机房里的服务器怎么连。'
-        },
-        2: {
-          maxLayer: 2,
-          focusLayer: 2,
-          mod: 'compute-storage',
-          subtitle: '第 2 幕　业务数据在共享存储上。宿主机经存储网络读写磁盘，对象存储还有跨机房复制。'
-        },
-        3: {
-          maxLayer: 3,
-          focusLayer: 3,
-          mod: 'region1-az1',
-          subtitle: '第 3 幕　甲、乙各对应一个区域。甲里面有几组主机，分在不同可用区的主机也可能受同一次停电影响。'
-        },
-        4: {
-          maxLayer: 4,
-          focusLayer: 4,
-          mod: 'vpc-app',
-          subtitle: '第 4 幕　绿线和红线走的路不同。沿红线从源端走到对端，数一数在哪里做了安全检查。'
-        },
-        5: {
-          maxLayer: 5,
-          focusLayer: 5,
-          mod: 'manageone-sc',
-          subtitle: '第 5 幕　云管平台下发配置。新系统调用老系统时，ROMA Connect 负责转接，业务请求要去机房丙。'
-        },
-        6: {
-          maxLayer: 6,
-          focusLayer: 6,
-          mod: 'tenant-pyramid',
-          subtitle: '第 6 幕　回到租户视角。从资源空间找到企业项目，再往下看，它最后用了哪座机房的机器？'
+        const teal = "#197768",
+          rust = "#b95b2b",
+          pale = "#a7bfb4";
+        const repeat = (count, draw) => Array.from({ length: count }, (_, i) => draw(i)).join("");
+        const group = (x, y, content, scale = 1) =>
+          `<g transform="translate(${x} ${y}) scale(${scale})">${content}</g>`;
+        const line = (d, color = teal, width = 2, dash = "") =>
+          `<path d="${d}" stroke="${color}" stroke-width="${width}" stroke-dasharray="${dash}" fill="none" stroke-linecap="round" stroke-linejoin="round"/>`;
+        const shade = (w, y) => `<ellipse cy="${y}" rx="${w}" ry="6" fill="#234a43" opacity=".13"/>`;
+
+        // The same pieces appear on the overview and in the enlarged diagrams.
+        function rack(storage = false) {
+          const metal = storage ? "#317f76" : "#476675";
+          return (
+            shade(31, 34) +
+            `<path d="M-24-32 6-38 24-31-6-24Z" fill="#fdfbf0" stroke="#47665d"/>
+      <path d="M6-38 24-31V27L6 36Z" fill="#90aca6" stroke="#47665d"/>
+      <path d="M10-26 20-23V23L10 28Z" fill="#658782"/>
+      <g transform="matrix(1 -.2 0 1 -24 -32)">
+        <rect width="31" height="67" rx="2" fill="#d5e4de" stroke="#4c6c63"/>
+        <rect x="2" y="3" width="27" height="61" rx="1" fill="#263f47"/>
+        ${repeat(7, (i) =>
+          group(
+            4,
+            5 + i * 8.3,
+            `<rect width="23" height="7" rx="1" fill="${metal}"/>
+        <path d="M2 3.5H16" stroke="#bccfca" stroke-width="4" stroke-dasharray="${storage ? "4 1" : "1 1"}"/>
+        <circle cx="20" cy="3.5" r="1.25" fill="${i % 3 ? "#89f5ba" : "#ffd17f"}"/>`,
+          ),
+        )}
+      </g>`
+          );
         }
-      };
-
-      const MODULES = {
-        'lens-overview': {
-          layer: '全景',
-          layerTag: '六层立体总览 · 分层视图',
-          title: '华为云 Stack 8.5 全栈立体结构',
-          subtitle: '机房甲（主 Region1）+ 机房乙（备 Region2）+ 机房丙（存量老核心）',
-          specs: [
-            '四朵华为云 Stack：生产双 Region（488 物理机，2,546 业务虚机）+ 开发测试双 Region（433 物理机），另纳管异构 VMware（28 台管理节点）。',
-            '逻辑到物理逐层解耦：L6 租户同心环 → L5 云管天桥 → L4 7 VPC 安全带 → L3 Region/AZ 玻璃池 → L2 存算分离 → L1 三座物理机房。',
-            '点上方数字逐层查看。标签挤在一起时，可以切到「阶梯摊开」。'
-          ],
-          why: '同时满足金融信创（鲲鹏+海光多芯）、监管三层安全隔离、同城双中心容灾与存量 IBM ESB 平滑过渡。',
-          pitfall: '东西向跨区两次过墙运维重；双 Region 独立不打通二层，跨机房 IP 会变，容灾必须靠应用双活 + DNS 切流。',
-          source: '13 号笔记 §0–§6 · 16 号笔记 §1–§4'
-        },
-        'tenant-pyramid': {
-          layer: 'L6',
-          layerTag: 'L6 · 纯逻辑层（多租户同心隔离）',
-          title: '三层多租户：专用 VDC ⊃ 企业项目 ⊃ 资源空间',
-          subtitle: '8 个业务域 · 全行 346 系统 / 63 套已上新云',
-          specs: [
-            '外环【专用 VDC】：组织与配额边界；2025 Q4 将应用账号逐一迁入专用 VDC，临时账号与堡垒机（PBH）设到期回收。',
-            '中环【企业项目】：系统级账单与归属（如新核心、手机银行），按 8 个业务域划分（每域注册中心 ≤ 4,000 实例）。',
-            '内核【资源空间】：开发/SIT、UAT、性能测试、准生产、生产严格分环境；最大租户新核心按双机房 × ARM/x86 部署四套。'
-          ],
-          why: '把 50+ 上云研发团队关进配额与权限笼子，严防跨系统误删生产负载均衡或混用账号。',
-          pitfall: '早期曾有应用混用公共 VDC，2025 Q4 专项迁出治理。',
-          source: '13 号笔记 §1、§6 · 16 号笔记 §2.2（原件 655、660、1461、1554）'
-        },
-        'manageone-sc': {
-          layer: 'L5',
-          layerTag: 'L5 · 云管运营面 & PaaS 流水线',
-          title: 'ManageOne SC + 「云主机只读权限」+ PaaS 发布',
-          subtitle: '开发看得到虚机，但绝不许 SSH 手改生产',
-          specs: [
-            '门户链路：LVS → NGINX01/02 → ManageOne-Tenant → IAM 2.0 → Silvan 注册表路由到各服务控制台。',
-            '红色激光隔离刀：开发负责人仅具 ECS 只读权限，命令行排障必须走带审计录屏的云堡垒机（PBH）临时授权。',
-            '声明式发布带：JAR/WAR 包上传 OBS 版本桶 → ServiceStage 自动滚动下发 ECS → ServiceComb 注册 → APIG 网关暴露。'
-          ],
-          why: '在底层仍跑 ECS 虚机的前提下，靠“收走写权限 + 强制 PaaS 发布”兼顾监管审计与现代发版体验。',
-          pitfall: '各子服务在 Silvan 挂独立域名，早期云桌面 DNS 转发失效（拿到 NS 委派）后改为内网 DNS 直接登记泛域名。',
-          source: '16 号笔记 §2.1–§2.2（原件 88、235、660、1504）'
-        },
-        'manageone-oc': {
-          layer: 'L5',
-          layerTag: 'L5 · 云管运维面 & SDN 控制面',
-          title: 'ManageOne OC + SDN 控制器 / BGP Broker',
-          subtitle: '平台管理员总控 · 自动下发 OVS 流表与 EVPN 路由',
-          specs: [
-            'OC + Service OM 供平台管理员查看物理机、主机组、虚拟网关，并统一纳管行内 VMware 异构第二栈（fcsv/fcstv）。',
-            'SDN 控制器自动把控制台 VPC/子网翻译成宿主机 OVS 流表与 L3GW 上的 VRF；BGP Broker 经 BGP EVPN 推路由。',
-            '管理面跨 Region 主备运行，物理上落于管理 AZ。'
-          ],
-          why: '让几百台宿主机自动协同维护虚拟拓扑，免去逐台宿主机手配虚拟交换机。',
-          pitfall: '自动化止步于 L3GW 内部：不同 VRF 之间及出云路由仍需手工配远端子网或跑 OSPF；且管理区故障会影响云内 DNS。',
-          source: '13 号笔记 §5 · 16 号笔记 §2.1（原件 320、834、895、1504）'
-        },
-        'roma-bridge': {
-          layer: 'L5',
-          layerTag: 'L5 · 跨代际协议桥接',
-          title: 'ROMA Connect（新云 ↔ 机房丙 IBM ESB 金色桥梁）',
-          subtitle: 'APIC 同步编排（HTTP ↔ IBM MQ）+ BFS 异步摆渡',
-          specs: [
-            '正向同步：云上微服务发 HTTP → ROMA APIC 转定长/XML IBM MQ 消息 → 经跨机房专线写机房丙 ESB 请求队列并等回包。',
-            '反向同步：消费机房丙 IBM ESB 队列 → 转 HTTP 经 APIG 调云上微服务 → 回写响应队列。',
-            '异步广播：BFS 双向桥接云内 RocketMQ 与机房丙 IBM ESB。'
-          ],
-          why: '数年核心迁移窗口期内，云上新系统与机房丙老核心必须实时协同交易。',
-          pitfall: '新核心落机房乙、老 ESB 仍在机房丙，跨机房调用拉高时延，2026 年计划在机房乙新建 ESB 逐步剥离。',
-          source: '13 号笔记 §1–§2 · 16 号笔记 §3.2（原件 667、1404）'
-        },
-        'vpc-dmz': {
-          layer: 'L4',
-          layerTag: 'L4 · Overlay 安全带（最外层：接入层）',
-          title: '接入层 VPC：互联网 Web + 外联 VPC',
-          subtitle: '互联网与人行/税务专线入口 · 精确 IP:Port 收敛',
-          specs: [
-            '互联网 Web VPC：互联网流量必先进 Web 区，进出公网走 互联网边界防火墙（20G），内网侧走 业务区防火墙。',
-            '外联 VPC 负责接入外部专线，地址调整后需要重新核对安全策略。',
-            '2025 Q4 禁用早期 ANY 宽规则，全部按抓包与命中计数收紧到精确五元组。'
-          ],
-          why: '把行内原有互联网/外联/生产三网物理隔离映射到软件定义 VPC 边界，直接过监管审计。',
-          pitfall: '外联换段后，新地址和旧规则的范围重叠。一次变更牵动了不同业务的策略，后来将两类流量分给不同的网关。',
-          source: '13 号笔记 §5 · 16 号笔记 §4（原件 520、665、834、1272）'
-        },
-        'vpc-app': {
-          layer: 'L4',
-          layerTag: 'L4 · Overlay 安全带（中层：APP 层）',
-          title: 'APP 层 VPC（app / oms）：tz 免墙 + ftz 过墙双网关',
-          subtitle: '2025-11 删掉重建虚拟网关重构的核心战场',
-          specs: [
-            '含互联网业务 VPC（app）与办公 VPC（oms），互不直通；分别由 业务区防火墙（40G）和 管理区防火墙（10G）防护。',
-            '2025-11 Region2 上线时删掉重建网关，拆出 tz（同质免墙，直通云下生产库与跨 Region 同名双活）和 ftz（非同质过两次墙）。',
-            '跨安全区访问出源 VPC、进目的 VPC 时经 L3GW 往返引流 AZ1 云墙各一次。'
-          ],
-          why: '华为云 Stack 防火墙按虚拟网关绑定，拆分 tz/ftz 才能同时保住同域双活直通与跨域强制过墙。',
-          pitfall: '单 Region 时期只建 1 个 ftz 网关导致 Region2 投产时路由冲突，必须连虚拟接口一起删除重建。',
-          source: '16 号笔记 §4.1–§4.2（原件 834、1272、1385、1461）'
-        },
-        'vpc-inner': {
-          layer: 'L4',
-          layerTag: 'L4 · Overlay 安全带（内层：内网层）',
-          title: '内网层 VPC：内网（inner）+ 运维（op）+ 研发管理',
-          subtitle: '/17 切 4 大业务域 · “内网放大段，外围收口”',
-          specs: [
-            '内网 VPC（/17）内部分为核心、重要、一般、数据四个子网，新一代核心系统落在核心子网。',
-            '运维与 2025-04 新增的研发管理 VPC 归 管理区防火墙；内网 VPC 归 业务区防火墙。',
-            '策略铁律：虽然东西向仍需两次过墙，但内网侧 CFW 放网段级策略，细粒度五元组全部卡在接入层与 APP 层。'
-          ],
-          why: '在架构不可省去第二次过墙的约束下，避免内网核心防火墙规则爆炸。',
-          pitfall: '旧操作手册曾误将研发管理/外联对应的防火墙编号写反，真实规划与控制台为研发→03、外联→02。',
-          source: '13 号笔记 §5、§8 · 16 号笔记 §4.2（原件 834、1272、1385）'
-        },
-        'region1-az1': {
-          layer: 'L3',
-          layerTag: 'L3 · Region 1 咽喉池（网络故障域）',
-          title: 'AZ1 公共服务：6 台网络节点 + 3 面云防火墙盾牌',
-          subtitle: '全 Region 共享网元与引流防火墙',
-          specs: [
-            '6 台网络节点（双生产 Region 各 6 台）：vRouter、四/七层 ELB、NAT 每台各跑一份，全 Region 共用。',
-            '3 套云防火墙（CFW 01/02/03，20G/40G/10G）：2 台安全节点各跑 8 台引流虚机分发给防火墙引擎。',
-            'ELB 瓶颈定界：单套软网元 TCP 7 万 CPS / HTTP 1.3 万 CPS，开七层 HTTPS 骤降至 2,000 CPS（新核心 7,500 TPS 压测定位并推动扩容与长连接优化）。'
-          ],
-          why: '软网元与防火墙集中在 AZ1 便于统一引流与水平扩容，2025-07 实测拔掉单台节点电源业务不断。',
-          pitfall: '正因全 Region 共享 AZ1 网元，网络的故障域是整个 Region（整座机房）；AZ 自己救不了机房断电。',
-          source: '13 号笔记 §4–§5 · 面试材料库 §3.1、§3.10（原件 664、859、894、898、1580）'
-        },
-        'region1-az2': {
-          layer: 'L3',
-          layerTag: 'L3 · Region 1 独有池（机房乙无此池）',
-          title: 'AZ2 一般应用池 + 4 台容器物理机（38 台 CCE 虚机）',
-          subtitle: '512G 内存先满瓶颈 · 虚机套容器真相',
-          specs: [
-            '一般应用 512G 鲲鹏组（1:3 超分摊 1.9GB/vCPU）：2026-01 内存分配率 91.6% 先于 CPU（85.4%）吃紧；后续扩容全改 1TB 机型。',
-            '容器主机组仅 4 台 1TB 鲲鹏机（含 1 台 HA），切出 38 台 16U64G KVM 虚机；2025 年 0 个业务用容器，全部仅跑 APIG/注册中心等 PaaS。',
-            '仅机房甲 Region1 设 AZ2，机房乙无 AZ2，直观呈现业务层不对称部署。'
-          ],
-          why: '一般系统监管不要求双活，放单中心省掉翻倍硬件与运维成本。',
-          pitfall: '512G 核存比错配导致内存先爆；静态 /32 防火墙审计心智也制约了容器动态 IP 落地。',
-          source: '13 号笔记 §4 · 16 号笔记 §3.1（原件 1580、1609、1720、1988）'
-        },
-        'region1-az3': {
-          layer: 'L3',
-          layerTag: 'L3 · Region 1 核心业务池',
-          title: 'AZ3 重要 / 新一代核心池（机房甲主）',
-          subtitle: '鲲鹏 1TB 宿主机 · 预留 HA 冗余 · 1,891 业务虚机所在主中心',
-          specs: [
-            '核心主机组 core.hg01 共 40 台 1TB 鲲鹏宿主机，硬性预留 2 台 HA 冗余机不参与日常满额分配。',
-            '2025-11-11 新核心集中下发，一天内核心组已分配 vCPU 从 524 涨至 4,996；超分比从 1:1 逐步放开至 1:3。',
-            '截至 2026-01，机房甲 Region1 承载 1,891 台生产业务虚机（63 套系统）。'
-          ],
-          why: '把核心交易宿主机与一般业务物理隔离，保障算力与网卡抖动可控。',
-          pitfall: 'AZ3 与 AZ1/AZ2 共处机房甲，扛机房级灾难必须依靠机房乙 Region2 的 AZ3 双活。',
-          source: '13 号笔记 §1、§4 · 16 号笔记 §1.1（原件 1366、1580、1588、1724）'
-        },
-        'region1-az4': {
-          layer: 'L3',
-          layerTag: 'L3 · 管理 AZ + 海光备用池',
-          title: '管理 AZ（OpenStack 控制节点）+ AZ4 海光池',
-          subtitle: '一云多芯信创底座',
-          specs: [
-            '管理 AZ（双 Region 均有）：跑 OpenStack Controller01..03（nova / cinder / gaussdb 卷映射库）与 ManageOne 底层组件。',
-            'AZ4 海光池（双 Region 均有）：浪潮海光 x86 国产服务器，共 38 台截至 2026 初基本未分配。'
-          ],
-          why: '满足“一云多芯”合规设计，为难以适配 ARM 的存量组件保留国产 x86 退路。',
-          pitfall: '管理面若故障会连带影响云内 DNS 进而波及业务区，已向华为提单排期修复。',
-          source: '13 号笔记 §1、§4（原件 7、895、1580）'
-        },
-        'region2-pool': {
-          layer: 'L3',
-          layerTag: 'L3 · Region 2 独立故障域（机房乙备）',
-          title: 'Region 2（机房乙 · 无 AZ2）',
-          subtitle: '独立机房故障域 · 655 业务虚机 · 真实非对称双活',
-          specs: [
-            '含 管理 AZ、AZ1（6 网元+3 云墙）、AZ3（核心/双活）、AZ4（海光）；刻意留空无 AZ2 一般池。',
-            '承载新核心、人行身份核查等关键双活业务（2026-01 共 655 业务虚机 vs 机房甲 1,891 台）。',
-            '与 Region1 二层不打通，省去第三机房仲裁，彻底锁死机房级故障域。'
-          ],
-          why: '单 Region 跨机房二层打通会放大广播与故障域；独立双 Region 换来清晰边界。',
-          pitfall: '跨 Region 虚机 IP 会变化，容灾只能靠应用双部署 + 智能 DNS 切换，且 2025-10 方案收缩为缓存/MQ 不跨机房同步。',
-          source: '13 号笔记 §1、§3、§4（原件 1、1180、1588、1724）'
-        },
-        'dev-hetero': {
-          layer: 'L3',
-          layerTag: 'L3 侧翼 · 完整多云格局',
-          title: '开发测试云（2 Region）+ 异构 VMware 栈',
-          subtitle: '4 朵 HCS + VMware 跨栈容灾 + 易捷老云并存',
-          specs: [
-            '开发测试 HCS（433 物理机）：机房甲/机房乙各 1 Region，含 2025-06 按生产同构搭的准生产网。',
-            '异构 VMware（fcsv/fcstv，28 管理节点）：ManageOne 纳管行内 VMware 跑华为 PaaS，供新核心做非信创 x86 第二栈容灾。',
-            '易捷老云（1,336 计算 + 1,353 XSKY + 202 VMware）归云计算团队管，经 L3GW 走生产网与新云互通。'
-          ],
-          why: '信创全栈万一出现系统性缺陷时，新核心可切到 VMware x86 栈实现跨技术栈兜底。',
-          pitfall: '两套栈组件必须成对运维，准生产也必须持续与生产网络结构对齐。',
-          source: '13 号笔记 §2、§4（原件 104、258、717、1561、1580）'
-        },
-        'compute-storage': {
-          layer: 'L2',
-          layerTag: 'L2 · 存算分离与自愈引擎',
-          title: '鲲鹏/海光 KVM（VBS）+ OceanStor Pacific（EVS）',
-          subtitle: '宿主机无盘化 · BMC fencing 防脑裂 · 2m 原 IP 自愈',
-          specs: [
-            '算存彻底拆开：计算节点本地盘无业务数据，宿主机 VBS 客户端经独立万兆/25G storage_dataX 专网读写 OceanStor Pacific（MDC+OSD）。',
-            '计算自愈实测（原件 1739）：BMC 强制下电宿主机（确认硬件掉电完成 fencing），2 分钟内同组 HA 备机重挂 EVS + 重推 OVS 流表，虚机原 IP 恢复。',
-            '块存储实测（原件 1740）：单存储节点下电，多路径 ~5 秒切换 I/O 零中断。'
-          ],
-          why: '把无状态算力与有状态磁盘解耦，单台物理机损坏变成 2 分钟自动换槽。',
-          pitfall: '仅管理网断联但宿主机还活着时严禁盲目 HA，否则两台主机同写一块云盘会触发脑裂写烂文件系统。',
-          source: '16 号笔记 §1.1–§1.3（原件 1503、1506、1739、1740）'
-        },
-        'obs-replication': {
-          layer: 'L2',
-          layerTag: 'L2 · 跨机房对象存储主备',
-          title: 'OBS 3.0 跨机房复制（绕开管理防火墙）',
-          subtitle: '机房甲主 1,159 TB → 机房乙备 1,151 TB · 27 系统 10m 切换',
-          specs: [
-            '机房甲主集群异步复制至机房乙备集群，容灾目标 RPO < 10 分钟（前提：复制带宽不被掐住）。',
-            '2025-09 绕墙改造方案：原复制走管理面必穿两边管理防火墙，方案在 Border Leaf 与出口交换机间加策略路由绕开管理墙（你任方案行方总指挥，归档仅存方案）。',
-            '2026-03 演练（27 套系统）：DNS 改泛域名 3m + 停主启备 2m + 验证 5m = 平台侧 10 分钟完成切换。'
-          ],
-          why: 'RTO 靠切 DNS，但 RPO 能不能守住 10 分钟完全取决于大象复制流是否绕开有状态防火墙瓶颈。',
-          pitfall: 'OBS 只能整集群切换；容量达写保护阈值会直接变只读。',
-          source: '13 号笔记 §3、§5 · 16 号笔记 §1.3（原件 1012、1180、1720、1738）'
-        },
-        'spine-leaf-l3gw': {
-          layer: 'L1',
-          layerTag: 'L1 · 物理 Underlay 与出云出口',
-          title: 'Spine-Leaf 物理网 + 硬件 L3GW（OSPF /16）',
-          subtitle: '2 台 CE16808 Spine 固定 2 跳 · 业务/管理物理分流',
-          specs: [
-            '每生产 Region 2 台 Spine（CE16808）全互联成对 Leaf（计算/存储/网络/管理/安全/Border Leaf），东西向固定 Leaf→Spine→Leaf 两跳。',
-            '业务出口 L3GW：对内跑 BGP EVPN 自动学 VPC 路由，对外 2025-05 夜间由静态路由改为 OSPF 汇总 /16 接行内生产汇聚（倒换丢包 ≤ 3）。',
-            '管理/OBS 出口走 Border Leaf → 出口交换机 → 硬件管理防火墙。'
-          ],
-          why: '云内东西向流量远超南北向，Spine-Leaf 消除三层树汇聚拥塞；硬件 L3GW 扛大吞吐三层隔离。',
-          pitfall: 'L3GW 是云内自动与手工的界线，跨 VRF 互通与出云后路由需手工配合网络团队。',
-          source: '13 号笔记 §5（原件 45、320、321、520、604、664）'
-        },
-        'dc-primary-secondary': {
-          layer: 'L1',
-          layerTag: 'L1 · 同城双物理机房',
-          title: '机房甲& 机房乙',
-          subtitle: '独立供电、独立光缆的物理容灾大地',
-          specs: [
-            '机房甲：生产 Region1（主）、测试 Region1、异构 VMware、老云生产区。',
-            '机房乙：生产 Region2（备）、测试 Region2。',
-            '全行双机房云平台总口径约 2,000 台物理机 / 2 万虚机；HCS 规划 949 台（生产 488、测试 433、异构 28）。'
-          ],
-          why: '真正的机房级故障域必须落到不同物理建筑与双路运营商光缆。',
-          pitfall: '早期 V4 配图曾把 Region1/2 位置画反，现网以机房甲=Region1 主、机房乙=Region2 备为准。',
-          source: '13 号笔记 §3、§4（原件 320、399、839、1303、1580）'
-        },
-        'dc-legacy': {
-          layer: 'L1',
-          layerTag: 'L1 · 传统存量生产机房（无新云）',
-          title: '机房丙',
-          subtitle: '未部署华为云 Stack · 靠 ROMA 跨机房专线联动',
-          specs: [
-            '承载传统 IBM 小型机、老核心 DB2 等 51 套数据库、集中存储与 IBM ESB（MQ 队列管理器）。',
-            '通过跨机房专线与新云 AZ1 的 ROMA Connect 实时互发交易报文。',
-            '2026 年计划在机房乙新建 ESB 并逐步将小型机与存储迁出机房丙以消除跨机房时延。'
-          ],
-          why: '大型银行核心下移跨越数年，机房丙是过渡期不可中断的总账与外围锚点。',
-          pitfall: '新云做网段改造或双 Region 切流时必须先保住通往机房丙 ESB 的专线与防火墙策略。',
-          source: '13 号笔记 §1、§3 · 16 号笔记 §3.2（原件 667、1399、1404）'
+        function building(warm = false) {
+          const wall = warm ? "#e9b578" : "#c0d7cb",
+            side = warm ? "#bd8553" : "#72988e";
+          return (
+            shade(58, 30) +
+            `<path d="M-51-17 17-30 53-14 53 20-15 34-51 18Z" fill="${side}" stroke="#55746a"/>
+      <path d="M-51-17-15-2 53-14 17-30Z" fill="#fffdef" stroke="#758e82"/>
+      <path d="M-15-2 53-14V20L-15 34Z" fill="${wall}" stroke="#55746a"/>
+      <g transform="matrix(1 -.19 0 1 -11 2)">
+        ${repeat(
+          2,
+          (i) => `<rect y="${i * 10}" width="59" height="7" fill="#426669"/>
+          <path d="M1 ${3.5 + i * 10}H59" stroke="#99c9c4" stroke-width="5" stroke-dasharray="4 2"/>`,
+        )}
+        <path d="M21 30V20H38V30" fill="#345a57"/><path d="M29 21V30" stroke="#bad1c7"/>
+      </g>
+      <path d="M-47-10-20 1V24L-47 12Z" fill="#426863"/>
+      ${repeat(5, (i) => line(`M${-44 + i * 5} ${-7 + i * 2}v18`, wall, 2.5))}
+      ${repeat(3, (i) =>
+        group(
+          -25 + i * 17,
+          -16 - i * 3,
+          `<path d="M-7-4 2-6 10-2V4L0 6-7 3Z" fill="#779590"/>
+        <path d="M-7-4 2-6 10-2 0 0Z" fill="#dce7e1"/><ellipse cx="1" cy="-3" rx="4.2" ry="1.7" fill="#67847d"/>`,
+        ),
+      )}
+      <path d="M32-19V-37M28-33H36" stroke="#54776f" stroke-width="2"/><circle cx="32" cy="-37" r="2" fill="#d57937"/>`
+          );
         }
-      };
-
-      const LENS_META = {
-        'overview': {
-          focusIds: null,
-          subtitle: null
-        },
-        'vertical-slice': {
-          focusIds: new Set(['tenant-pyramid', 'manageone-sc', 'vpc-inner', 'region1-az3', 'region2-pool', 'compute-storage', 'spine-leaf-l3gw', 'dc-primary-secondary']),
-          subtitle: '新核心纵切：金色光柱从顶端「新一代核心」穿透 专用 VDC → ManageOne SC(ECS只读) → 内网 VPC → AZ3 核心池 + OceanStor → 机房甲/机房乙双中心。'
-        },
-        'traffic-cfw': {
-          focusIds: new Set(['vpc-app', 'vpc-inner', 'vpc-dmz', 'region1-az1', 'region2-pool', 'manageone-oc', 'spine-leaf-l3gw', 'dc-primary-secondary']),
-          subtitle: '东西向走线：绿光经 tz 网关跨机房同域双活直通；红虚线经 ftz 下潜 L3GW，往返弹跳撞击 AZ1 防火墙盾牌 ①② 两次才到达内网 VPC。'
-        },
-        'failure-domain': {
-          focusIds: new Set(['region1-az1', 'region1-az2', 'region1-az3', 'region1-az4', 'region2-pool', 'obs-replication', 'dc-primary-secondary']),
-          subtitle: '故障域透视：垂直光柱把所有 AZ 钉在同一座机房内（AZ 防不了机房断电），AZ1 的 6 网元+3 云墙决定全 Region 命运；跨机房靠 Region2 + DNS 切换。'
-        },
-        'storage-legacy': {
-          focusIds: new Set(['compute-storage', 'obs-replication', 'roma-bridge', 'dc-legacy', 'spine-leaf-l3gw', 'dc-primary-secondary']),
-          subtitle: '存算分离 & 机房丙桥接：宿主机经 storage_dataX 专网连 OceanStor 盘阵；OBS 复制弧线绕过红色管理墙；ROMA Connect 连接机房丙 IBM ESB。'
+        function consoleScreen(orange = false) {
+          return (
+            shade(36, 30) +
+            `<path d="M-9 14H9L10 25 24 29 20 32H-23L-23 29-10 25Z" fill="#829f97" stroke="#4d7167"/>
+      <g transform="skewY(-6)"><rect x="-40" y="-29" width="80" height="49" rx="5" fill="#244644"/>
+      <rect x="-37" y="-26" width="73" height="41" rx="2" fill="#f7fcf3"/>
+      <rect x="-37" y="-26" width="16" height="41" fill="${orange ? "#bc763d" : "#257e70"}"/>
+      <path d="M-33-19h8m-8 7h8m-8 7h8M-16-19h20" stroke="#bdd7c8" stroke-width="3"/>
+      <path d="M-15 7L-7-2 2 1 11-11 20-5 31-15" stroke="${orange ? rust : teal}" fill="none" stroke-width="3"/>
+      <path d="M-14 10H31" stroke="#aec4ba" stroke-width="2"/></g>`
+          );
         }
-      };
-
-      const MODULE_ORDER = [
-        'lens-overview', 'tenant-pyramid', 'manageone-sc', 'manageone-oc', 'roma-bridge',
-        'vpc-dmz', 'vpc-app', 'vpc-inner', 'region1-az1', 'region1-az2', 'region1-az3',
-        'region1-az4', 'region2-pool', 'dev-hetero', 'compute-storage', 'obs-replication',
-        'spine-leaf-l3gw', 'dc-primary-secondary', 'dc-legacy'
-      ];
-
-      // ============================================================
-      // 2. State & Smooth Interpolation (Manim-like Transitions)
-      // ============================================================
-      const prefersReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-      const state = {
-        act: 6,
-        lens: 'overview',
-        layout: 'stack',        // 'stack' | 'stair'
-        stairAmount: 0,         // smoothly lerps 0 <-> 1
-        targetStair: 0,
-        storyPlaying: false,
-        storyTimer: 0,
-        layerReveal: { 1: 1, 2: 1, 3: 1, 4: 1, 5: 1, 6: 1 },
-        selectedId: 'lens-overview',
-        hoveredId: null,
-        explode: 1.05,
-        zoom: 1.0,
-        panX: 0,
-        panY: 0,
-        animating: !prefersReducedMotion,
-        time: 0,
-        dragging: false,
-        dragMoved: false,
-        dragStartX: 0,
-        dragStartY: 0,
-        dragOrigPanX: 0,
-        dragOrigPanY: 0
-      };
-
-      const canvas = document.getElementById('arch-canvas');
-      const ctx = canvas.getContext('2d');
-      let hitRegions = [];
-      let canvasW = 980;
-      let canvasH = 760;
-
-      // ============================================================
-      // 3. 3Blue1Brown (Manim) Signature Palette (Dark & Light Sync)
-      // ============================================================
-      function isLightMode() {
-        if (document.documentElement.classList.contains('light')) return true;
-        if (document.documentElement.classList.contains('dark')) return false;
-        const bg = getComputedStyle(document.body).backgroundColor;
-        const m = bg.match(/\d+/g);
-        if (m && m.length >= 3) {
-          return (0.299 * +m[0] + 0.587 * +m[1] + 0.114 * +m[2]) / 255 > 0.55;
+        function networkSwitch() {
+          return (
+            shade(45, 16) +
+            `<path d="M-44-9 18-20 44-9V8L-18 20-44 9Z" fill="#638680" stroke="#355e58"/>
+      <path d="M-44-9 18-20 44-9-18 3Z" fill="#d6e9df" stroke="#5d837a"/>
+      <g transform="matrix(1 -.19 0 1 -18 3)">
+        <rect width="62" height="17" fill="#31575c"/>
+        <path d="M4 6H49M4 12H49" stroke="#bad5ce" stroke-width="4" stroke-dasharray="5 2"/>
+        <circle cx="55" cy="6" r="2" fill="#9bffc0"/><circle cx="55" cy="12" r="2" fill="#ffc777"/>
+      </g><path d="M-13-5 9-10M2-12 9-10 6-7M9-6-8-2-5-6" stroke="#588076" stroke-width="2" fill="none"/>`
+          );
         }
-        return false;
-      }
-
-      function getPalette() {
-        const light = isLightMode();
-        if (light) {
-          return {
-            light: true,
-            bgTop: '#FBFAF2',
-            bgBottom: '#E5F0E9',
-            gridDot: 'rgba(15, 23, 42, 0.11)',
-            rod: 'rgba(30, 41, 59, 0.22)',
-            ink: '#0F172A',
-            muted: '#475569',
-            tagBg: 'rgba(255, 255, 255, 0.92)',
-            tagBorder: 'rgba(15, 23, 42, 0.16)',
-            teal: '#147368',
-            green: '#15803D',
-            gold: '#B45309',
-            coral: '#DC2626',
-            lavender: '#7C3AED',
-            tealPlate: { top: 'rgba(14, 165, 233, 0.14)', left: 'rgba(2, 132, 199, 0.20)', right: 'rgba(3, 105, 161, 0.26)', stroke: '#147368' },
-            greenPlate: { top: 'rgba(22, 163, 74, 0.14)', left: 'rgba(21, 128, 61, 0.20)', right: 'rgba(22, 101, 52, 0.26)', stroke: '#15803D' },
-            goldPlate: { top: 'rgba(245, 158, 11, 0.18)', left: 'rgba(217, 119, 6, 0.24)', right: 'rgba(180, 83, 9, 0.30)', stroke: '#B45309' },
-            coralPlate: { top: 'rgba(239, 68, 68, 0.16)', left: 'rgba(220, 38, 38, 0.22)', right: 'rgba(185, 28, 28, 0.28)', stroke: '#DC2626' },
-            lavPlate: { top: 'rgba(139, 92, 246, 0.16)', left: 'rgba(124, 58, 237, 0.22)', right: 'rgba(109, 40, 217, 0.28)', stroke: '#7C3AED' },
-            solidDark: { top: '#CBD5E1', left: '#94A3B8', right: '#64748B', stroke: '#334155' },
-            shield: { top: '#FCA5A5', left: '#EF4444', right: '#B91C1C', stroke: '#7F1D1D' },
-            goldSolid: { top: '#FDE68A', left: '#F59E0B', right: '#B45309', stroke: '#78350F' },
-            cylTeal: { top: '#99F6E4', side: '#14B8A6', sideDark: '#0F766E', stroke: '#115E59' },
-            cylLav: { top: '#DDD6FE', side: '#8B5CF6', sideDark: '#5B21B6', stroke: '#4C1D95' },
-            cylGold: { top: '#FDE68A', side: '#F59E0B', sideDark: '#B45309', stroke: '#92400E' },
-            hiStroke: '#0F172A'
-          };
+        function folder(gold = false) {
+          return (
+            shade(40, 28) +
+            `<g transform="skewY(-7)">
+      <path d="M-35 24V-28Q-35-31-30-31H-9L-1-22H31V24Z" fill="${gold ? "#c67f32" : "#397f70"}" stroke="#5e7564"/>
+      <path d="M-30 12V-20H27V12" fill="#fff7dc"/><path d="M-27-16H31V12H-27Z" fill="white" stroke="#c5ceba"/>
+      <path d="M-34 25-27-11H39L33 25Z" fill="${gold ? "#edb762" : "#8dc6af"}" stroke="${gold ? "#a86934" : "#467965"}" stroke-width="1.5"/>
+      <path d="M-19-3H6" stroke="#fffae2" stroke-width="4"/></g>`
+          );
         }
-        // Signature 3Blue1Brown / Manim Obsidian Blackboard Palette
-        return {
-          light: false,
-          bgTop: '#0B0F19',
-          bgBottom: '#06080F',
-          gridDot: 'rgba(148, 163, 184, 0.16)',
-          rod: 'rgba(88, 196, 221, 0.26)',
-          ink: '#ECEFF4',
-          muted: '#9AA8BE',
-          tagBg: 'rgba(11, 15, 25, 0.88)',
-          tagBorder: 'rgba(148, 163, 184, 0.26)',
-          teal: '#58C4DD',
-          green: '#83C167',
-          gold: '#F0AC5F',
-          coral: '#FC6255',
-          lavender: '#C792EA',
-          tealPlate: { top: 'rgba(88, 196, 221, 0.15)', left: 'rgba(41, 134, 165, 0.22)', right: 'rgba(22, 85, 112, 0.30)', stroke: '#58C4DD' },
-          greenPlate: { top: 'rgba(131, 193, 103, 0.15)', left: 'rgba(79, 145, 62, 0.22)', right: 'rgba(46, 98, 38, 0.30)', stroke: '#83C167' },
-          goldPlate: { top: 'rgba(240, 172, 95, 0.18)', left: 'rgba(196, 124, 42, 0.24)', right: 'rgba(138, 82, 22, 0.32)', stroke: '#F0AC5F' },
-          coralPlate: { top: 'rgba(252, 98, 85, 0.18)', left: 'rgba(204, 58, 48, 0.24)', right: 'rgba(142, 34, 28, 0.32)', stroke: '#FC6255' },
-          lavPlate: { top: 'rgba(199, 146, 234, 0.16)', left: 'rgba(138, 92, 186, 0.22)', right: 'rgba(88, 52, 134, 0.30)', stroke: '#C792EA' },
-          solidDark: { top: '#2E3B52', left: '#1D2738', right: '#121826', stroke: '#58C4DD' },
-          shield: { top: '#FF8A80', left: '#FC6255', right: '#A8261E', stroke: '#FFD0CC' },
-          goldSolid: { top: '#FFE08A', left: '#E09638', right: '#8F5714', stroke: '#FFF0C2' },
-          cylTeal: { top: '#7CE0F4', side: '#2AA3BE', sideDark: '#16586B', stroke: '#A4EEFC' },
-          cylLav: { top: '#DFB6F7', side: '#9A63C9', sideDark: '#522C78', stroke: '#EED6FC' },
-          cylGold: { top: '#FFE08A', side: '#D98E32', sideDark: '#7D4B10', stroke: '#FFF0C2' },
-          hiStroke: '#FFFFFF'
-        };
-      }
-
-      // ============================================================
-      // 4. Low-Pitch 2.5D Axonometric Engine (Zero Layer Overlap!)
-      // ============================================================
-      // Low pitch (0.25 vs classic 0.50) halves slab vertical thickness -> wide open air between all 6 strata!
-      const AX_X = 0.92;
-      const AX_Y = 0.245;
-
-      function getCamera() {
-        const stairPad = state.stairAmount * 5.2;
-        const baseScale = Math.min(
-          canvasW / (35.5 + stairPad),
-          canvasH / (4.8 + 19.6 * state.explode)
-        );
-        const S = baseScale * state.zoom;
-        const cx = canvasW * (0.495 - state.stairAmount * 0.01) + state.panX;
-        const cy = canvasH * (0.875 + (state.explode - 1.05) * 0.035) + state.panY;
-        return { S, cx, cy };
-      }
-
-      function layerShiftX(layerNum) {
-        // In 'stair' mode, smoothly stagger layers horizontally so even tall elements have 0% overlap
-        return (layerNum - 3.2) * 1.15 * state.stairAmount;
-      }
-
-      function iso(x, y, z, cam, layerNum = 1) {
-        const sxShift = layerShiftX(layerNum);
-        return {
-          x: cam.cx + ((x - y) * AX_X + sxShift) * cam.S,
-          y: cam.cy + (x + y) * AX_Y * cam.S - z * cam.S
-        };
-      }
-
-      function layerAlpha(layerNum, modId) {
-        const rev = state.layerReveal[layerNum] ?? 1;
-        if (rev <= 0.01) return 0;
-
-        // Progressive act emphasis: when inspecting Acts 1..5, dim completed lower layers into sleek ghost wireframes
-        let actFactor = 1.0;
-        if (state.act < 6) {
-          actFactor = (layerNum === state.act) ? 1.0 : 0.34;
+        function shield(n = "") {
+          return (
+            shade(21, 30) +
+            `<path d="M-26-20 0-31 26-20V0Q26 20 0 32Q-26 20-26 0Z" fill="#a04529" stroke="#863f21" stroke-width="1.5"/>
+      <path d="M-24-18 0-28 22-18V-1Q22 16 0 28Q-24 16-24-1Z" fill="#e3844a" stroke="#ffdfa0" stroke-width="2"/>
+      ${n ? `<text y="9" style="fill:white;font:bold 26px sans-serif">${n}</text>` : line("M-12-1-3 8 12-9", "#fff7db", 5)}`
+          );
         }
-
-        // Lens emphasis
-        let lensFactor = 1.0;
-        const meta = LENS_META[state.lens];
-        if (meta && meta.focusIds && modId) {
-          if (state.selectedId === modId || state.hoveredId === modId) {
-            lensFactor = 1.0;
-          } else {
-            lensFactor = meta.focusIds.has(modId) ? 1.0 : 0.17;
-          }
+        function volume() {
+          return (
+            shade(33, 29) +
+            repeat(3, (i) =>
+              group(
+                0,
+                14 - i * 18,
+                `<path d="M-29-5V6A29 10 0 0 0 29 6V-5Z" fill="#398979" stroke="#2b6658"/>
+      <ellipse cy="-5" rx="29" ry="10" fill="#c2e2cd" stroke="#508577"/>
+      <path d="M-21 4v7M-17 5v7" stroke="#76b6a4" stroke-width="2"/><circle cx="19" cy="6" r="2" fill="#ffdd84"/>`,
+              ),
+            )
+          );
         }
-        return rev * Math.min(actFactor, lensFactor);
-      }
-
-      function layerLift(layerNum) {
-        // Manim-style smooth entrance glide when a layer reveals
-        const rev = state.layerReveal[layerNum] ?? 1;
-        return (1 - rev) * -1.1;
-      }
-
-      function isHi(id) {
-        return Boolean(id && (state.selectedId === id || state.hoveredId === id));
-      }
-
-      function polyPath(pts) {
-        ctx.beginPath();
-        ctx.moveTo(pts[0].x, pts[0].y);
-        for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i].x, pts[i].y);
-        ctx.closePath();
-      }
-
-      function drawPrism(cam, layerNum, x0, y0, z0, x1, y1, z1, style, opts = {}) {
-        const id = opts.id || null;
-        const a = (opts.alpha ?? 1) * layerAlpha(layerNum, id);
-        if (a <= 0.01) return null;
-        const hi = isHi(id);
-        const dz = layerLift(layerNum);
-
-        const p000 = iso(x0, y0, z0 + dz, cam, layerNum);
-        const p100 = iso(x1, y0, z0 + dz, cam, layerNum);
-        const p110 = iso(x1, y1, z0 + dz, cam, layerNum);
-        const p010 = iso(x0, y1, z0 + dz, cam, layerNum);
-
-        const p001 = iso(x0, y0, z1 + dz, cam, layerNum);
-        const p101 = iso(x1, y0, z1 + dz, cam, layerNum);
-        const p111 = iso(x1, y1, z1 + dz, cam, layerNum);
-        const p011 = iso(x0, y1, z1 + dz, cam, layerNum);
-
-        const leftFace = [p010, p110, p111, p011];
-        const rightFace = [p100, p110, p111, p101];
-        const topFace = [p001, p101, p111, p011];
-
-        ctx.save();
-        ctx.globalAlpha = a;
-
-        // Ambient glow halo when highlighted or glowing
-        if (hi || opts.glow) {
-          ctx.shadowColor = opts.glowColor || style.stroke;
-          ctx.shadowBlur = hi ? 16 : 10;
+        function cube() {
+          return (
+            shade(34, 28) +
+            `<path d="M-31-19 2-32 32-18V14L0 30-31 14Z" fill="#d78f40" stroke="#9f6229"/>
+      <path d="M-31-19 2-32 32-18 0-4Z" fill="#ffdf99" stroke="#b0753c"/>
+      <path d="M-31-19 0-4V30L-31 14Z" fill="#efb456" stroke="#ae7236"/>
+      <path d="M-22-5-9 1V12L-22 6Z" fill="#fff2c7"/>`
+          );
         }
+        const grove = `<g stroke="#537868" stroke-width="2"><path d="M0 0V28M16 12V32"/></g>
+    <path d="M0-23-13 14H13Z" fill="#367565"/><path d="M0-23 0 14H13Z" fill="#19584b"/>
+    <path d="M16-9 6 20H26Z" fill="#669677"/>`;
+        const host = rack(),
+          array = rack(true),
+          screen = consoleScreen(),
+          home = building(),
+          legacy = building(true);
+        const nodeSwitch = networkSwitch(),
+          disk = volume(),
+          vm = cube(),
+          project = folder(true);
+        const cluster = group(-19, 4, host, 0.85) + group(19, -3, host, 0.85);
 
-        polyPath(leftFace);
-        ctx.fillStyle = style.left;
-        ctx.fill();
-
-        polyPath(rightFace);
-        ctx.fillStyle = style.right;
-        ctx.fill();
-
-        polyPath(topFace);
-        ctx.fillStyle = style.top;
-        ctx.fill();
-
-        ctx.shadowBlur = 0;
-
-        // Hatched top pattern (e.g. unallocated Haiguang pool)
-        if (opts.hatched) {
-          ctx.save();
-          polyPath(topFace);
-          ctx.clip();
-          ctx.strokeStyle = style.stroke;
-          ctx.globalAlpha = a * 0.45;
-          ctx.lineWidth = 1;
-          for (let t = -3; t <= 4; t += 0.34) {
-            const pA = iso(x0 + t, y0, z1 + dz, cam, layerNum);
-            const pB = iso(x0 + t + (y1 - y0), y1, z1 + dz, cam, layerNum);
-            ctx.beginPath();
-            ctx.moveTo(pA.x, pA.y);
-            ctx.lineTo(pB.x, pB.y);
-            ctx.stroke();
-          }
-          ctx.restore();
-        }
-
-        // Pictorial blade slots & slow breathing LED (<= 1 Hz, WCAG safe)
-        if (opts.blade) {
-          const slots = opts.slots || 3;
-          for (let i = 1; i <= slots; i++) {
-            const zf = z0 + dz + ((z1 - z0) * i) / (slots + 1);
-            const sA = iso(x0 + 0.06, y1, zf, cam, layerNum);
-            const sB = iso(x1 - 0.06, y1, zf, cam, layerNum);
-            ctx.strokeStyle = 'rgba(255,255,255,0.26)';
-            ctx.lineWidth = 0.9;
-            ctx.beginPath();
-            ctx.moveTo(sA.x, sA.y);
-            ctx.lineTo(sB.x, sB.y);
-            ctx.stroke();
-            const led = iso(x0 + 0.14, y1, zf, cam, layerNum);
-            ctx.fillStyle = opts.ledColor || '#83C167';
-            ctx.beginPath();
-            ctx.arc(led.x, led.y, Math.max(1.2, cam.S * 0.04), 0, Math.PI * 2);
-            ctx.fill();
-          }
-        }
-
-        // Pictorial router crossed arrows on top face (for L3GW)
-        if (opts.routerGlyph) {
-          const c1 = iso(x0 + (x1 - x0) * 0.22, y0 + (y1 - y0) * 0.22, z1 + dz, cam, layerNum);
-          const c2 = iso(x0 + (x1 - x0) * 0.78, y0 + (y1 - y0) * 0.78, z1 + dz, cam, layerNum);
-          const c3 = iso(x0 + (x1 - x0) * 0.78, y0 + (y1 - y0) * 0.22, z1 + dz, cam, layerNum);
-          const c4 = iso(x0 + (x1 - x0) * 0.22, y0 + (y1 - y0) * 0.78, z1 + dz, cam, layerNum);
-          ctx.strokeStyle = style.stroke;
-          ctx.lineWidth = 1.4;
-          ctx.beginPath();
-          ctx.moveTo(c1.x, c1.y); ctx.lineTo(c2.x, c2.y);
-          ctx.moveTo(c3.x, c3.y); ctx.lineTo(c4.x, c4.y);
-          ctx.stroke();
-        }
-
-        // Crisp luminous Manim hairlines
-        ctx.strokeStyle = hi ? (opts.hiStroke || '#FFFFFF') : style.stroke;
-        ctx.lineWidth = hi ? 2.2 : (opts.lineWidth || 1.15);
-        if (opts.dashed) ctx.setLineDash([4, 3]);
-        polyPath(topFace); ctx.stroke();
-        polyPath(leftFace); ctx.stroke();
-        polyPath(rightFace); ctx.stroke();
-        ctx.setLineDash([]);
-
-        ctx.restore();
-
-        if (id && a > 0.12) {
-          hitRegions.push({ id, pts: [p001, p101, p100, p110, p010, p011] });
-        }
-        return iso((x0 + x1) * 0.5, (y0 + y1) * 0.5, z1 + dz, cam, layerNum);
-      }
-
-      // Pictorial 3D Hexagonal Shield Firewall (Manim signature metaphor for CFW!)
-      function drawFirewallShield(cam, layerNum, cx, cy, z0, h, pal, opts = {}) {
-        const id = opts.id || 'region1-az1';
-        const a = (opts.alpha ?? 1) * layerAlpha(layerNum, id);
-        if (a <= 0.01) return;
-        const dz = layerLift(layerNum);
-        const hi = isHi(id);
-
-        const base = iso(cx, cy, z0 + dz, cam, layerNum);
-        const w = cam.S * 0.34;
-        const H = h * cam.S;
-
-        const pts = [
-          { x: base.x, y: base.y - H * 1.05 },          // top crest
-          { x: base.x + w, y: base.y - H * 0.72 },      // upper right
-          { x: base.x + w * 0.85, y: base.y - H * 0.16 }, // lower right
-          { x: base.x, y: base.y + H * 0.08 },          // bottom tip
-          { x: base.x - w * 0.85, y: base.y - H * 0.16 }, // lower left
-          { x: base.x - w, y: base.y - H * 0.72 }       // upper left
+        const layers = [
+          {
+            id: 6,
+            example: "企业项目 · 资源空间",
+            question: "这台主机归谁管？",
+            artwork: group(-99, 41, folder()) + group(-6, 39, project, 1.12) + group(96, 40, vm, 0.95),
+            draw: tenantMap,
+            first: "env",
+          },
+          {
+            id: 5,
+            example: "ManageOne · 发布平台",
+            question: "应用新版怎么发？",
+            artwork:
+              line("M-124 57H115", teal, 2.5) +
+              group(-105, 40, screen) +
+              group(1, 41, nodeSwitch, 0.88) +
+              group(102, 39, consoleScreen(true)),
+            draw: operationsMap,
+            first: "release",
+          },
+          {
+            id: 4,
+            example: "虚拟网络 · 云防火墙",
+            question: "请求要过几道检查？",
+            artwork:
+              line("M-131 52H93V38H131", rust, 3) +
+              group(-105, 42, nodeSwitch) +
+              group(0, 41, shield()) +
+              group(104, 35, nodeSwitch),
+            draw: networkMap,
+            first: "policy",
+            modes: ["跨安全区", "同区跨机房"],
+            select: ["policy", "same"],
+          },
+          {
+            id: 3,
+            example: "Region · AZ",
+            question: "哪几组机器会一起停？",
+            artwork: repeat(2, (i) =>
+              group(
+                i ? 86 : -86,
+                42,
+                `<path d="M-67 16-27 3 67 13 27 27Z" fill="${i ? "#abcfbe" : "#e3c894"}" stroke="#92a797"/>` +
+                  group(-21, -4, cluster, 0.82) +
+                  group(37, -12, host, 0.7),
+              ),
+            ),
+            draw: regionMap,
+            first: "core",
+            modes: ["两边运行", "甲机房停电"],
+            select: ["core", "power"],
+          },
+          {
+            id: 2,
+            example: "宿主机 · 云硬盘",
+            question: "换台机器，盘还在吗？",
+            artwork:
+              line("M-97 56H0L25 40H114", teal, 3) +
+              group(-96, 39, cluster, 0.93) +
+              group(4, 49, nodeSwitch, 0.67) +
+              group(91, 38, array, 0.91) +
+              group(130, 50, disk, 0.73),
+            draw: storageMap,
+            first: "volume",
+            modes: ["正常读写", "备机接手"],
+            select: ["volume", "standby"],
+          },
+          {
+            id: 1,
+            example: "机柜 · 叶脊交换机",
+            question: "跨机柜要走哪条线？",
+            artwork:
+              group(-134, 42, grove, 0.9) +
+              group(-69, 42, home, 1.14) +
+              group(67, 38, home, 1.14) +
+              group(135, 35, grove, 0.97),
+            draw: physicalMap,
+            first: "spine",
+            modes: ["走左侧脊交换机", "走右侧脊交换机"],
+            select: ["spine", "alternate"],
+          },
         ];
-
-        ctx.save();
-        ctx.globalAlpha = a;
-
-        // Impact ripple when traffic-cfw packet bounces off shield
-        if (opts.ripplePhase !== undefined && opts.ripplePhase > 0) {
-          const r = w * (1.0 + opts.ripplePhase * 1.9);
-          ctx.strokeStyle = pal.coral;
-          ctx.globalAlpha = a * (1 - opts.ripplePhase) * 0.85;
-          ctx.lineWidth = 2;
-          ctx.beginPath();
-          ctx.arc(base.x, base.y - H * 0.5, r, 0, Math.PI * 2);
-          ctx.stroke();
-          ctx.globalAlpha = a;
+        function deck(layer) {
+          const floor = `<path d="M-190 57-109 38 190 49V59L109 87-190 73Z" fill="#91ac9d" stroke="#869f93" stroke-linejoin="round"/>
+      <path d="M-190 57 109 77V87L-190 73Z" fill="#bed3c4"/>
+      <path d="M-190 57-109 32 190 49 109 77Z" fill="#fdfcf1" stroke="#86a896" stroke-width="1.5" stroke-linejoin="round"/>
+      <path d="M-170 55-108 36 170 50 106 71Z" fill="#e4efe4"/>
+      ${repeat(8, (i) => line(`M${-109 + i * 39} ${36 + 2 * i}l-62 19`, "#d5e5d7", 1))}
+      <path d="M-166 64l20 1" stroke="#5c8c78" stroke-width="3" stroke-linecap="round"/>`;
+          const rails = layer.id > 1 ? line("M-153 69V144M155 65V139", "#93b4a0", 1.7, "3 6") : "";
+          return `<svg class="deck" viewBox="-222 0 444 100" aria-hidden="true">${rails}${floor}${layer.artwork}</svg>`;
         }
 
-        // Left shaded half & right bright half of sculpted shield
-        ctx.beginPath();
-        ctx.moveTo(pts[0].x, pts[0].y);
-        ctx.lineTo(pts[5].x, pts[5].y);
-        ctx.lineTo(pts[4].x, pts[4].y);
-        ctx.lineTo(pts[3].x, pts[3].y);
-        ctx.closePath();
-        ctx.fillStyle = pal.shield.left;
-        ctx.fill();
-
-        ctx.beginPath();
-        ctx.moveTo(pts[0].x, pts[0].y);
-        ctx.lineTo(pts[1].x, pts[1].y);
-        ctx.lineTo(pts[2].x, pts[2].y);
-        ctx.lineTo(pts[3].x, pts[3].y);
-        ctx.closePath();
-        ctx.fillStyle = pal.shield.right;
-        ctx.fill();
-
-        // Rim glow
-        polyPath(pts);
-        ctx.strokeStyle = hi ? pal.hiStroke : pal.shield.stroke;
-        ctx.lineWidth = hi ? 2.1 : 1.3;
-        ctx.stroke();
-
-        // Center emblem line
-        ctx.strokeStyle = 'rgba(255,255,255,0.5)';
-        ctx.lineWidth = 1;
-        ctx.beginPath();
-        ctx.moveTo(pts[0].x, pts[0].y + 2);
-        ctx.lineTo(pts[3].x, pts[3].y - 2);
-        ctx.stroke();
-
-        ctx.restore();
-
-        if (a > 0.12) hitRegions.push({ id, pts });
-      }
-
-      // Pictorial 3D Storage Cylinder (OceanStor Pacific / OBS / IBM ESB)
-      function drawCylinder(cam, layerNum, x, y, z0, r, h, style, opts = {}) {
-        const id = opts.id || null;
-        const a = (opts.alpha ?? 1) * layerAlpha(layerNum, id);
-        if (a <= 0.01) return null;
-        const dz = layerLift(layerNum);
-        const hi = isHi(id);
-
-        const bot = iso(x, y, z0 + dz, cam, layerNum);
-        const top = iso(x, y, z0 + h + dz, cam, layerNum);
-        const rx = r * AX_X * cam.S * 1.15;
-        const ry = r * AX_Y * cam.S * 1.35;
-
-        ctx.save();
-        ctx.globalAlpha = a;
-
-        const grad = ctx.createLinearGradient(bot.x - rx, bot.y, bot.x + rx, bot.y);
-        grad.addColorStop(0, style.side);
-        grad.addColorStop(0.5, style.top);
-        grad.addColorStop(1, style.sideDark);
-
-        ctx.beginPath();
-        ctx.ellipse(bot.x, bot.y, rx, ry, 0, 0, Math.PI);
-        ctx.lineTo(top.x - rx, top.y);
-        ctx.ellipse(top.x, top.y, rx, ry, 0, Math.PI, 0, true);
-        ctx.closePath();
-        ctx.fillStyle = grad;
-        ctx.fill();
-
-        // Disk platter rings
-        const rings = opts.rings || 3;
-        ctx.strokeStyle = 'rgba(255,255,255,0.34)';
-        ctx.lineWidth = 0.9;
-        for (let i = 1; i < rings; i++) {
-          const pr = iso(x, y, z0 + (h * i) / rings + dz, cam, layerNum);
-          ctx.beginPath();
-          ctx.ellipse(pr.x, pr.y, rx, ry, 0, 0.06 * Math.PI, 0.94 * Math.PI);
-          ctx.stroke();
+        document.querySelector(".example-host svg").innerHTML = vm;
+        const overview = document.querySelector("#overview");
+        const detail = document.querySelector("#detail");
+        const drawing = detail.querySelector(".drawing");
+        const notes = detail.querySelector(".notes");
+        const controls = detail.querySelector(".sim");
+        const floors = overview.querySelector(".floors");
+        const reduced = matchMedia("(prefers-reduced-motion: reduce)");
+        let layer, selection, mode;
+        for (const item of layers) {
+          const link = document.getElementById("layer-" + item.id);
+          item.name = link.textContent;
+          link.setAttribute("href", "#" + link.id);
+          link.innerHTML = `
+    <span class="tag"><span class="level">L${item.id}</span><span><b>${item.name}</b><small>${item.example}</small></span></span>
+    ${deck(item)}
+    <span class="question">${item.question}</span>
+    <svg class="arrow" aria-hidden="true" viewBox="0 0 24 24">${line("M4 12H20M14 6l6 6-6 6", "currentColor", 1.9)}</svg>
+    `;
         }
 
-        // Top cap
-        ctx.beginPath();
-        ctx.ellipse(top.x, top.y, rx, ry, 0, 0, Math.PI * 2);
-        ctx.fillStyle = style.top;
-        ctx.fill();
-        ctx.strokeStyle = hi ? (opts.hiStroke || '#FFFFFF') : style.stroke;
-        ctx.lineWidth = hi ? 2.1 : 1.15;
-        ctx.stroke();
-
-        // Side outline
-        ctx.beginPath();
-        ctx.moveTo(top.x - rx, top.y);
-        ctx.lineTo(bot.x - rx, bot.y);
-        ctx.ellipse(bot.x, bot.y, rx, ry, 0, Math.PI, 0, true);
-        ctx.lineTo(top.x + rx, top.y);
-        ctx.stroke();
-
-        ctx.restore();
-
-        if (id && a > 0.12) {
-          hitRegions.push({
-            id,
-            pts: [
-              { x: top.x - rx, y: top.y - ry },
-              { x: top.x + rx, y: top.y - ry },
-              { x: bot.x + rx, y: bot.y + ry },
-              { x: bot.x - rx, y: bot.y + ry }
-            ]
-          });
+        // One coordinate system for the drawings. Text stays outside the illustrations.
+        const label = (x, y, value, tone = "") => `<text x="${x}" y="${y}" class="${tone}">${value}</text>`;
+        const area = (x, y, w, h, fill = "#ffffff78", stroke = "#b2c9bb", dash = "") =>
+          `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="15" fill="${fill}" stroke="${stroke}" stroke-width="1.5" stroke-dasharray="${dash}"/>`;
+        function part(key, x, y, w, h, art, style = "") {
+          return `<g class="part ${style}" role="button" tabindex="0" data-part="${key}" aria-pressed="${key === selection}" aria-label="${facts[key][0]}">
+      <rect x="${x}" y="${y}" width="${w}" height="${h}" rx="12" class="box"/>
+      ${art}<circle class="cue" cx="${x + w - 11}" cy="${y + 11}" r="3.8"/>
+    </g>`;
         }
-        return top;
-      }
-
-      // Isometric Concentric Ring (Manim Venn/Set Nesting for Multi-Tenancy!)
-      function drawIsoRing(cam, layerNum, cx, cy, z, rxUnits, ryUnits, color, fillAlpha, id, hiStroke) {
-        const a = layerAlpha(layerNum, id);
-        if (a <= 0.01) return;
-        const dz = layerLift(layerNum);
-        const hi = isHi(id);
-        const c = iso(cx, cy, z + dz, cam, layerNum);
-        const rx = rxUnits * AX_X * cam.S;
-        const ry = ryUnits * AX_Y * cam.S;
-
-        ctx.save();
-        ctx.globalAlpha = a;
-        if (hi) {
-          ctx.shadowColor = color;
-          ctx.shadowBlur = 14;
+        function tile(key, x, y, w, h, icon, text, scale = 0.84) {
+          return part(
+            key,
+            x - w / 2,
+            y - h / 2,
+            w,
+            h,
+            group(x, y - 13, icon, scale) + label(x, y + h / 2 - 12, text),
+          );
         }
-        ctx.beginPath();
-        ctx.ellipse(c.x, c.y, rx, ry, 0, 0, Math.PI * 2);
-        ctx.fillStyle = color;
-        ctx.globalAlpha = a * fillAlpha;
-        ctx.fill();
-        ctx.globalAlpha = a;
-        ctx.strokeStyle = hi ? hiStroke : color;
-        ctx.lineWidth = hi ? 2.4 : 1.6;
-        ctx.stroke();
-        ctx.restore();
+        const strip = (key, x, y, w, h, text) => part(key, x, y, w, h, label(x + w / 2, y + h / 2 + 7, text));
+        function route(d, color = teal, animate = true) {
+          const marker = color === rust ? "amber" : "green";
+          return (
+            `<path d="${d}" class="route" stroke="${color}" marker-end="url(#${marker})"/>` +
+            (animate ? travel(d) : "")
+          );
+        }
+        function travel(d) {
+          return !reduced.matches
+            ? `<circle class="packet" r="6"><animateMotion dur="2.6s" path="${d}" fill="freeze"/><animate attributeName="opacity" values="1;1;0" keyTimes="0;.88;1" dur="2.6s" fill="freeze"/></circle>`
+            : "";
+        }
+        const markers = `<defs>${[teal, rust].map((color, i) => `<marker id="${i ? "amber" : "green"}" markerWidth="6" markerHeight="6" refX="5" refY="3" orient="auto"><path d="M0 0 6 3 0 6 1.5 3Z" fill="${color}"/></marker>`).join("")}</defs>`;
+        function tenantMap() {
+          return [
+            510,
+            area(24, 20, 512, 466, "#cae2d5", "#91b9a4") +
+              part(
+                "vdc",
+                42,
+                39,
+                476,
+                77,
+                group(106, 76, folder(), 0.88) +
+                  label(308, 74, "专用虚拟数据中心", "strong") +
+                  label(308, 100, "团队账号与配额", "dim"),
+              ) +
+              area(43, 134, 474, 333, "#eef3dc", "#a3bc95") +
+              part(
+                "project",
+                62,
+                152,
+                436,
+                81,
+                group(121, 193, project, 0.93) +
+                  label(322, 187, "企业项目 · 新核心", "strong") +
+                  label(322, 215, "按系统归集资源", "dim"),
+              ) +
+              label(280, 268, "同一套系统，不同的资源空间", "dim") +
+              part(
+                "test",
+                61,
+                288,
+                210,
+                158,
+                label(165, 324, "开发测试云") +
+                  group(165, 368, screen, 0.91) +
+                  label(165, 428, "开发、验收等", "dim"),
+              ) +
+              part(
+                "env",
+                289,
+                288,
+                210,
+                158,
+                label(394, 324, "生产云") + group(394, 370, vm, 1.05) + label(394, 428, "生产云主机", "warm"),
+              ),
+          ];
+        }
 
-        if (id && a > 0.12) {
-          const pts = [];
-          for (let i = 0; i < 12; i++) {
-            const ang = (i / 12) * Math.PI * 2;
-            pts.push({ x: c.x + Math.cos(ang) * rx, y: c.y + Math.sin(ang) * ry });
+        function operationsMap() {
+          const tracks = [
+            ["release", "应用团队发版", "版本包", "ServiceStage", "云主机", project, screen, vm],
+            ["control", "平台配置网络", "虚拟网络", "网络控制器", "交换机", screen, nodeSwitch, nodeSwitch],
+            ["bridge", "应用调用老系统", "新应用", "ROMA", "旧系统", vm, nodeSwitch, legacy],
+          ];
+          return [
+            534,
+            part("portal", 18, 17, 524, 62, label(280, 56, "ManageOne　·　租户门户与运维门户")) +
+              tracks
+                .map(([key, title, src, middle, dest, start, icon, end], i) => {
+                  const y = 91 + i * 145;
+                  const active = selection === key;
+                  return part(
+                    key,
+                    18,
+                    y,
+                    524,
+                    132,
+                    label(280, y + 29, title, active ? "warm" : "mint") +
+                      route(`M135 ${y + 68}H208`, teal, active) +
+                      route(`M352 ${y + 68}H425`, teal, active) +
+                      group(82, y + 67, start, 0.79) +
+                      group(280, y + 68, icon, 0.84) +
+                      group(476, y + 67, end, 0.78) +
+                      label(82, y + 118, src) +
+                      label(280, y + 118, middle) +
+                      label(476, y + 118, dest),
+                  );
+                })
+                .join(""),
+          ];
+        }
+
+        function networkMap() {
+          const groups = [
+            ["entry", "接入层", ["互联网 Web", "外联"]],
+            ["app", "应用层", ["互联网业务", "办公"]],
+            ["inside", "内网层", ["内网", "运维", "研发管理"]],
+          ];
+          const zones = groups
+            .map(([key, name, networks], index) => {
+              const y = 54 + index * 72,
+                width = 390 / networks.length;
+              const boxes = networks
+                .map((name, i) => {
+                  const x = 134 + i * width;
+                  const picked = i === 0 && (index === 1 || (!mode && index === 2));
+                  return (
+                    area(x, y + 9, width - 8, 44, picked ? "#f9dda6" : "#eef4eb", picked ? "#bf8241" : "#cbdbd0") +
+                    label(x + width / 2 - 4, y + 39, name, picked ? "warm" : "")
+                  );
+                })
+                .join("");
+              return part(key, 18, y, 524, 62, label(76, y + 38, name) + boxes);
+            })
+            .join("");
+          const gate = (key, x, number, title) =>
+            part(
+              key,
+              x - 45,
+              349,
+              90,
+              106,
+              group(x, 386, shield(number), 0.85) + label(x, 441, title, "warm mini"),
+              "gate",
+            );
+          const routeMap = mode
+            ? group(280, 384, nodeSwitch, 1.04) + label(280, 441, "同域网关 · tz", "mint")
+            : gate("source", 175, 1, "源端出站") +
+              gate("destination", 385, 2, "对端入站") +
+              group(280, 385, nodeSwitch, 0.83) +
+              label(280, 441, "三层网关", "dim");
+          return [
+            503,
+            label(280, 36, "机房甲 · 七个虚拟私有云", "strong") +
+              zones +
+              area(18, 278, 524, 209, "#fffdf395") +
+              strip(
+                mode ? "same" : "policy",
+                32,
+                289,
+                496,
+                49,
+                mode ? "同安全域 · 访问机房乙的同类应用" : "跨安全域 · 两侧网关都要检查 · ftz",
+              ) +
+              group(73, 386, screen, 0.79) +
+              group(487, 386, mode ? screen : vm, 0.84) +
+              label(73, 441, "甲 · 应用", "mini") +
+              label(487, 441, mode ? "乙 · 应用" : "甲 · 内网", "mini") +
+              route("M105 385H450", mode ? teal : rust, false) +
+              routeMap +
+              travel("M105 385H450"),
+          ];
+        }
+
+        function regionMap() {
+          const pools = [
+            ["admin", "管理区", "云管节点", screen],
+            ["shared", "AZ1", "公共服务", nodeSwitch],
+            ["general", "AZ2", "一般应用", host],
+            ["core", "AZ3", "核心业务", vm],
+            ["chip", "AZ4", "海光池", array],
+          ];
+          function room(index) {
+            const down = !index && mode,
+              x = index ? 288 : 18;
+            const rows = pools
+              .map(([key, zone, name, icon], i) => {
+                const y = 102 + 64 * i;
+                if (index && key === "general")
+                  return (
+                    area(x + 10, y, 234, 55, "#ebf0e9", "#b3c4b5", "5 5") +
+                    label(x + 127, y + 35, "没有 AZ2", "dim")
+                  );
+                return part(
+                  key,
+                  x + 10,
+                  y,
+                  234,
+                  55,
+                  group(x + 44, y + 28, icon, 0.56) +
+                    label(x + 104, y + 34, zone, "dim") +
+                    label(x + 179, y + 35, name),
+                );
+              })
+              .join("");
+            return (
+              area(x, 17, 254, 417, down ? "#dbdfd9" : "#ffffff7f") +
+              part(
+                index ? "east" : down ? "power" : "west",
+                x + 10,
+                29,
+                234,
+                62,
+                label(
+                  x + 127,
+                  68,
+                  down ? "机房甲 · 停电" : index ? "机房乙 · Region 2" : "机房甲 · Region 1",
+                  down ? "warm" : "",
+                ),
+              ) +
+              `<g class="${down ? "offline" : ""}">${rows}</g>`
+            );
           }
-          hitRegions.push({ id, pts });
+          return [526, room(0) + room(1) + strip("other", 18, 450, 524, 57, "另有开发测试云和 VMware 资源池")];
         }
-      }
 
-      function drawFlow(cam, ptsWithLayer, opts = {}) {
-        const pts2D = ptsWithLayer.map(p => {
-          const ln = p[3] ?? 1;
-          return iso(p[0], p[1], p[2] + layerLift(ln), cam, ln);
+        function storageMap() {
+          return [
+            512,
+            label(280, 37, "机房甲 · 同一组内换宿主机", "strong") +
+              `<g class="${mode ? "offline" : ""}">${tile("host", 138, 120, 232, 132, host, mode ? "原主机已隔离" : "原主机运行", 1.1)}</g>` +
+              tile("standby", 422, 120, 232, 132, host, mode ? "备机接手" : "预留备机", 1.1) +
+              `<g pointer-events="none">${group(mode ? 475 : 191, 105, vm, 0.71)}</g>` +
+              line(`M${mode ? 138 : 422} 186V220H280`, pale, 2.8, "5 6") +
+              route(`M${mode ? 422 : 138} 186V220H280V258`) +
+              label(mode ? 140 : 420, 211, "存储专网", "dim") +
+              part(
+                "volume",
+                90,
+                266,
+                380,
+                96,
+                group(159, 313, array, 0.92) +
+                  group(199, 326, disk, 0.68) +
+                  label(354, 307, "同一块云硬盘", "strong") +
+                  label(354, 337, "OceanStor Pacific", "dim"),
+              ) +
+              part(
+                "object",
+                22,
+                388,
+                516,
+                104,
+                group(102, 426, disk, 0.74) +
+                  group(458, 426, disk, 0.74) +
+                  route("M147 425H406", rust, selection === "object") +
+                  label(102, 477, "甲 · 对象存储") +
+                  label(458, 477, "乙 · 对象存储") +
+                  label(280, 461, "异步复制", "warm"),
+              ),
+          ];
+        }
+
+        function physicalMap() {
+          const top = mode ? 390 : 170;
+          const alternate = mode ? 170 : 390;
+          const link = (x) => `M108 306V231L${x} 115 452 231V302`;
+          return [
+            532,
+            label(280, 39, "机房甲 · 两个机柜之间的一条路径", "strong") +
+              line(link(alternate), pale, 3.5, "6 7") +
+              route(link(top)) +
+              group(108, 333, cluster, 0.88) +
+              group(452, 333, cluster, 0.88) +
+              label(108, 395, "机柜 A") +
+              label(452, 395, "机柜 B") +
+              part("leaf", 36, 196, 144, 83, group(108, 222, nodeSwitch, 0.83) + label(108, 265, "接入 Leaf")) +
+              part("leaf", 380, 196, 144, 83, group(452, 222, nodeSwitch, 0.83) + label(452, 265, "接入 Leaf")) +
+              [170, 390]
+                .map(
+                  (x, i) =>
+                    `<g class="${i === mode ? "" : "quiet"}">${part(
+                      i ? "alternate" : "spine",
+                      x - 85,
+                      59,
+                      170,
+                      90,
+                      group(x, 88, nodeSwitch, 0.94) + label(x, 132, "脊 Spine " + (i + 1)),
+                    )}</g>`,
+                )
+                .join("") +
+              part("edge", 180, 303, 200, 84, label(280, 337, "出云另走") + label(280, 368, "三层网关", "mint")) +
+              line("M28 412H532", pale, 1.5, "4 6") +
+              [
+                [105, "west", "甲 · 生产云", home],
+                [280, "east", "乙 · 生产云", home],
+                [455, "legacy", "丙 · 老系统", legacy],
+              ]
+                .map(([x, key, name, art]) => tile(key, x, 468, 160, 88, art, name, 0.73))
+                .join(""),
+          ];
+        }
+
+        // Each diagram has its own reading notes. Keep figures tied to their deployment.
+        const facts = {
+          vdc: [
+            "专用虚拟数据中心",
+            "团队最多能用多少资源？",
+            "虚拟数据中心（Virtual Data Center，VDC）给一组账号划定资源配额。先从这里看团队能用多少计算和存储资源。",
+            "给新同事开权限时，先看账号属于哪个团队。临时账号再约定到期时间。",
+          ],
+          project: [
+            "企业项目",
+            "这笔资源算给哪个系统？",
+            "一套业务系统对应一个企业项目。查新核心用了哪些主机、磁盘和负载均衡实例，就从新核心项目开始。",
+            "项目名能说明资源归谁。要找它在哪座机房，还要看这台主机所在的区域。",
+          ],
+          test: [
+            "开发测试资源空间",
+            "准生产环境为什么要单独分出来？",
+            "开发联调、业务验收、性能测试和准生产演练做的事不同。分开以后，每个环境能单独管理账号、配额和网络访问。",
+            "准生产尽量采用和生产相似的网络划分。切换前先在这里验证应用之间的访问关系，避免演练干扰真实交易。",
+          ],
+          env: [
+            "生产资源空间",
+            "同一套代码，准备发到哪儿？",
+            "沿着外框往里读。团队有自己的配额，新核心有独立的企业项目。项目里再用资源空间分开开发、验收、性能测试、准生产和生产。",
+            "图里的金色方块是生产云主机。选对了新核心项目，也得再核对一次发布环境。",
+          ],
+          portal: [
+            "ManageOne",
+            "同一个平台，为什么有两个入口？",
+            "应用团队在运营门户（ServiceCenter）看自己的资源。平台管理员在运维门户（OperationCenter）看宿主机、主机组和告警。",
+            "比如应用团队看见一台虚机告警，平台管理员能接着找到宿主机，确认同一台机器上的其他虚机有没有受影响。",
+          ],
+          release: [
+            "应用发布",
+            "能发版，就能登录生产机吗？",
+            "开发团队把版本包上传到对象存储，发布平台 ServiceStage 再把新版逐批部署到绑定的云主机。这个过程用的是发布权限。",
+            "新版启动后，服务向 ServiceComb 注册。应用网关按路由转发调用。开发可以查看云主机状态，登录机器排障得另行授权。",
+          ],
+          control: [
+            "网络配置",
+            "在页面上建了一张网，谁去改设备？",
+            "网络控制器把配置变成宿主机里虚拟交换机的转发规则。路由代理 BGP Broker 再告诉三层网关，哪些地址归哪个网络。",
+            "跨虚拟网络互访时，还要核对两边的路由和安全策略。控制台上看得见子网，只能说明配置已经建好。",
+          ],
+          bridge: [
+            "新旧系统互调",
+            "新应用怎么找机房丙的老系统？",
+            "新应用发出 HTTP 请求，老系统从消息队列里收报文。ROMA Connect 负责转换格式，再把消息交给机房丙的企业服务总线（IBM ESB）。",
+            "这次调用经过转接服务。上面两行画的发布和网络配置，发生在处理这笔交易之前。",
+          ],
+          entry: [
+            "接入层",
+            "互联网和外部专线从哪里进？",
+            "面向公众的请求先到互联网 Web 区。外部机构的专线有单独的外联区。两边各用一个虚拟私有云（VPC），各自划分子网。",
+            "入口分开，两个来源就可以分别约定能访问哪些服务。图下方只画从应用发起的那一段调用。",
+          ],
+          app: [
+            "应用层",
+            "为什么一个应用区要有两种网关？",
+            "互联网业务和办公系统各用一张网。拿互联网业务举例，它既要找另一座机房的同类应用，也要调用内网服务。",
+            "这套部署按目的网络选择网关。切换下面两条路线，留意终点、经过的检查和标记一起变了。",
+          ],
+          inside: [
+            "内网层",
+            "新核心也在运维网里吗？",
+            "内网、运维和研发管理分别用三张网。新核心在第一张网的核心子网里，和运维人员使用的网络分开。",
+            "下图跨区路线的终点是内网服务。画在同一层的几个网络，仍然各自有访问边界。",
+          ],
+          policy: [
+            "跨安全区 · ftz",
+            "为什么同一笔请求要查两次？",
+            "机房甲的应用调用甲的内网服务。按这套部署，流量离开应用网络时要检查一次，进内网时再检查一次。两次检查分别对应两侧标为 ftz 的跨域虚拟网关。",
+            "这里数的是检查次数。两端都要放行，具体可以由同一套云防火墙处理。三层网关负责在两张网之间转发。",
+          ],
+          source: [
+            "第 1 次 · 源端出站",
+            "应用能发出这笔请求吗？",
+            "假设应用要查一笔账。先看应用侧网关的出站策略，发起方、内网服务地址、协议和服务端口要和申请的访问关系一致。",
+            "源端允许发出以后，三层网关还要把请求送到目标网络。接着点第二面盾牌，看看谁决定它能不能进去。",
+          ],
+          destination: [
+            "第 2 次 · 对端入站",
+            "内网服务愿意接这笔请求吗？",
+            "轮到内网侧的虚拟网关检查入站策略。它确认来自这个应用的请求，能不能进到指定服务和端口。两侧看的还是同一笔请求。",
+            "假如只有源端放行，请求到这里仍然会被挡住。这第二次检查发生在去程，还没走到服务回包那一步。",
+          ],
+          same: [
+            "同安全域 · tz",
+            "机房变了，为什么少了两次检查？",
+            "现在终点改成机房乙的同类应用。两个应用网络在这里属于同一安全域，走标为 tz 的同域网关，不经过刚才的两次云防火墙检查。",
+            "决定这条路径的是两端业务的安全域。跨机房仍要靠物理链路和路由，应用自身的访问控制也继续生效。",
+          ],
+          admin: [
+            "管理可用区",
+            "谁在维护云平台自己？",
+            "两个生产区域都留了一组机器，承载 OpenStack 控制节点和云管组件。创建云主机、分配磁盘等操作要用到它们。",
+            "排障时先问清现象。建不出新主机和已运行的应用互相访问失败，各自要看不同的组件。",
+          ],
+          shared: [
+            "AZ1 · 公共服务",
+            "应用都在 AZ3，为什么还要看 AZ1？",
+            "每个生产区域都把网络服务集中在自己的 AZ1。这里有六台网络节点，承担转发和负载均衡等工作，云防火墙的引流组件也在这一组。",
+            "业务主机分散到不同的可用区，仍会用到同一组公共服务。判断故障范围时要把这条依赖算进去。",
+          ],
+          general: [
+            "AZ2 · 一般应用",
+            "为什么右边空了一格？",
+            "这套生产云只在甲设了一般应用池。乙有核心业务池，却没有对应的 AZ2。在甲运行的一般应用要迁去乙，得先落实接手的资源。",
+            "甲的容器主机组也在这里。早期用四台物理机划出 38 台虚拟机，主要跑网关、注册中心等平台组件。",
+          ],
+          core: [
+            "AZ3 · 核心业务",
+            "只知道 AZ3，找得到机房吗？",
+            "甲、乙各有一个 AZ3。区域（Region）在这里对应一座机房，可用区（Availability Zone，AZ）在机房内划分主机池。看主机详情时得把两个字段连起来。",
+            "示例主机在区域 1 的 AZ3，落在机房甲。区域 2 里也有一个 AZ3，它在乙。试着让机房甲停电，看看哪些资源会一起消失。",
+          ],
+          power: [
+            "机房级故障",
+            "甲的几个区一起停了，乙能接多少？",
+            "甲的公共网络、一般应用和核心业务同时受影响。乙的核心业务池还在，但乙没有部署一般应用池。",
+            "示例主机在甲，此时它已经停机。乙能不能接住请求，还得看那边有没有部署应用、读不读得到数据，以及入口能不能切过去。",
+          ],
+          chip: [
+            "AZ4 · 海光池",
+            "为什么另划一组机器？",
+            "这里按处理器架构分组。原来适配 x86 的软件可以放到海光池，适配 ARM 的软件可以放到鲲鹏主机组。",
+            "核对接手能力时，还得看操作系统镜像和应用依赖能不能在目标机器上运行。",
+          ],
+          other: [
+            "其他资源池",
+            "开发测试和备用环境放在哪？",
+            "上面两列只画生产云。开发测试云也分布在甲、乙，两边可用区的用途和生产云有差别。",
+            "平台还纳管了使用 VMware 虚拟化的另一套资源，给部分核心业务留出另一种部署选择。",
+          ],
+          host: [
+            "宿主机",
+            "程序跑在什么地方？",
+            "宿主机是实际执行程序的物理服务器。KVM 虚拟化把它的处理器、内存分给多台云主机，磁盘读写再走存储专网。",
+            "规划容量时要同时看处理器和内存。例如这里一组 512 GB 主机的内存先紧张，处理器还有余量。",
+          ],
+          standby: [
+            "预留备机",
+            "怎样避免两台机器同时写一块盘？",
+            "先确认旧主机已经断电或被可靠隔离。平台再在同组备机上启动这台云主机，重新挂载原盘、恢复网络。只丢了管理心跳时，旧机还可能在写数据。",
+            "这里的接手发生在同一机房内，前提是存储和连接它的网络仍然可用。",
+          ],
+          volume: [
+            "云硬盘 · 块存储",
+            "云主机换了地方，为什么文件还在？",
+            "业务数据写进云硬盘（EVS）。宿主机上的存储客户端 VBS 通过专网读写后端的 OceanStor Pacific 存储集群。",
+            "切到「备机接手」，看金色方块和磁盘的位置。换的是执行程序的机器，备机仍然挂回原来那块盘。",
+          ],
+          object: [
+            "对象存储 · OBS",
+            "下方那条线在复制什么？",
+            "对象存储服务（OBS）把文件按对象放在桶里。甲的主集群异步复制到乙的备用集群，两边短时间内可以有差异。",
+            "上面的云硬盘有自己的保护机制。对象复制完成，不能据此推断乙已经有一块可以挂载的同名云硬盘。",
+          ],
+          spine: [
+            "脊交换机 · Spine",
+            "从一个机柜到另一个机柜要过几站？",
+            "沿实线从 A 走到 B。服务器先交给本柜的接入交换机（Leaf），再经脊交换机（Spine）到另一侧的接入交换机，最后交给服务器。",
+            "每台接入交换机都上联两台脊交换机。切到另一条路径，数一数经过的交换机有没有变多。",
+          ],
+          alternate: [
+            "第二条路径",
+            "换一台脊交换机，距离变了吗？",
+            "起点和终点没变，还是经过两端的接入交换机，中间换成另一台脊交换机。两条路线经过的交换机数量一样。",
+            "实线只标出一种转发选择。平时两条链路都能承载流量，具体走哪条由网络设备决定。",
+          ],
+          leaf: [
+            "接入交换机 · Leaf",
+            "服务器的网线插在哪里？",
+            "机柜里的服务器先接到接入交换机。图中每侧只画一台，实际部署里接入交换机成对设置，计算、存储和管理设备分组接入。",
+            "图里选择了跨接入交换机的例子。如果收发双方都在同一台接入交换机下，路径可以更短。",
+          ],
+          edge: [
+            "三层网关 · L3GW",
+            "去云外也沿实线走吗？",
+            "实线只表示机房内部的跨柜转发。业务要去行内生产网络，还得经过硬件三层网关，把流量送到云外的汇聚网络。",
+            "虚拟网络的路由可以由控制器同步到网关。网关再往外走，还要和行内网络交换路由。",
+          ],
+          west: [
+            "机房甲 · Region 1",
+            "甲里放了多少生产主机？",
+            "2026 年 1 月中旬的生产租户统计里，甲有 1,891 台业务虚机。新核心和一般应用都在这里有部署。",
+            "甲还承载开发测试和其他资源池。图中的生产区域只占整座机房的一部分。",
+          ],
+          east: [
+            "机房乙 · Region 2",
+            "乙平时也跑业务吗？",
+            "同一份统计里，乙有 655 台生产业务虚机。核心业务在两边都有部署，两个区域的容量和用途并不对称。",
+            "应用可以两边同时工作，对象存储却按主备复制。谈到双活时，得先说明指的是哪项服务。",
+          ],
+          legacy: [
+            "机房丙 · 存量系统",
+            "为什么还有第三座机房？",
+            "甲和乙承载这套生产云。机房丙保留着老系统和企业服务总线，云上的新应用还要调用它们。",
+            "要判断跨机房的影响，除了检查应用部署在哪里，还要看它调用的服务在哪里。云管与发布那张图画了这段转接。",
+          ],
+        };
+
+        const bridges = {
+          6: "选好了项目和环境，谁来把新版送上这台主机？",
+          5: "服务发完了，应用能连到内网吗？",
+          4: "网络服务和新核心放在一起吗？",
+          3: "如果只坏了一台机器，原来的数据怎么办？",
+          2: "再往下，看看机柜之间怎么连。",
+          1: "从机柜回到云主机，把六层放在一起看。",
+        };
+        const stepLink = (id) => (id ? "#layer-" + id : "#overview");
+        function explainPart(key) {
+          selection = key;
+          for (const button of drawing.querySelectorAll("[data-part]")) {
+            button.setAttribute("aria-pressed", String(button.dataset.part === key));
+          }
+          const [name, question, first, second] = facts[key];
+          notes.innerHTML = `<div class="context">${name}</div><h3>${question}</h3><p>${first}</p><p>${second}</p>
+      <p class="connect"><a href="${stepLink(layer.id - 1)}"><b>${layer.id > 1 ? "下一层" : "全景"}</b>${bridges[layer.id]}&nbsp;→</a></p>`;
+        }
+        function renderMap() {
+          const [height, html] = layer.draw();
+          drawing.setAttribute("viewBox", `0 0 560 ${height}`);
+          drawing.innerHTML = markers + html;
+          if (!reduced.matches) drawing.setCurrentTime(0);
+          explainPart(selection);
+        }
+        function chooseMode(index) {
+          mode = index;
+          selection = layer.select[index];
+          for (const button of controls.querySelectorAll("button")) {
+            button.setAttribute("aria-pressed", String(Number(button.value) === mode));
+          }
+          renderMap();
+        }
+        controls.addEventListener("click", (event) => {
+          const button = event.target.closest("button");
+          if (button) chooseMode(Number(button.value));
         });
-        if (pts2D.length < 2) return null;
-
-        ctx.save();
-        ctx.globalAlpha = opts.alpha ?? 1;
-        ctx.lineCap = 'round';
-        ctx.lineJoin = 'round';
-
-        if (opts.glow) {
-          ctx.strokeStyle = opts.color;
-          ctx.globalAlpha = (opts.alpha ?? 1) * 0.30;
-          ctx.lineWidth = (opts.width || 2) + 4.5;
-          ctx.beginPath();
-          ctx.moveTo(pts2D[0].x, pts2D[0].y);
-          for (let i = 1; i < pts2D.length; i++) ctx.lineTo(pts2D[i].x, pts2D[i].y);
-          ctx.stroke();
-        }
-
-        ctx.globalAlpha = opts.alpha ?? 1;
-        ctx.strokeStyle = opts.color;
-        ctx.lineWidth = opts.width || 2.0;
-        if (opts.dash) ctx.setLineDash(opts.dash);
-        ctx.beginPath();
-        ctx.moveTo(pts2D[0].x, pts2D[0].y);
-        for (let i = 1; i < pts2D.length; i++) ctx.lineTo(pts2D[i].x, pts2D[i].y);
-        ctx.stroke();
-        ctx.setLineDash([]);
-
-        if (opts.arrow !== false) {
-          const a = pts2D[pts2D.length - 2];
-          const b = pts2D[pts2D.length - 1];
-          const ang = Math.atan2(b.y - a.y, b.x - a.x);
-          const sz = Math.max(5.5, cam.S * 0.20);
-          ctx.fillStyle = opts.color;
-          ctx.beginPath();
-          ctx.moveTo(b.x, b.y);
-          ctx.lineTo(b.x - sz * Math.cos(ang - 0.45), b.y - sz * Math.sin(ang - 0.45));
-          ctx.lineTo(b.x - sz * Math.cos(ang + 0.45), b.y - sz * Math.sin(ang + 0.45));
-          ctx.closePath();
-          ctx.fill();
-        }
-
-        let lastBeadFrac = 0;
-        if (opts.beads) {
-          let total = 0;
-          const segs = [];
-          for (let i = 1; i < pts2D.length; i++) {
-            const len = Math.hypot(pts2D[i].x - pts2D[i - 1].x, pts2D[i].y - pts2D[i - 1].y);
-            segs.push({ a: pts2D[i - 1], b: pts2D[i], len, start: total });
-            total += len;
-          }
-          const count = opts.beadCount || 2;
-          const speed = opts.speed || 0.24;
-          for (let k = 0; k < count; k++) {
-            const frac = ((state.time * speed + k / count) % 1 + 1) % 1;
-            if (k === 0) lastBeadFrac = frac;
-            const d = frac * total;
-            for (const s of segs) {
-              if (d >= s.start && d <= s.start + s.len && s.len > 0) {
-                const u = (d - s.start) / s.len;
-                const bx = s.a.x + (s.b.x - s.a.x) * u;
-                const by = s.a.y + (s.b.y - s.a.y) * u;
-                ctx.fillStyle = opts.color;
-                ctx.shadowColor = opts.color;
-                ctx.shadowBlur = 8;
-                ctx.beginPath();
-                ctx.arc(bx, by, Math.max(3.4, cam.S * 0.11), 0, Math.PI * 2);
-                ctx.fill();
-                ctx.shadowBlur = 0;
-                ctx.fillStyle = '#FFFFFF';
-                ctx.beginPath();
-                ctx.arc(bx, by, Math.max(1.5, cam.S * 0.05), 0, Math.PI * 2);
-                ctx.fill();
-                break;
-              }
-            }
-          }
-        }
-        ctx.restore();
-        return lastBeadFrac;
-      }
-
-      function drawArch(cam, pA, pB, archH, opts = {}) {
-        const steps = 22;
-        const pts = [];
-        for (let i = 0; i <= steps; i++) {
-          const t = i / steps;
-          const x = pA[0] + (pB[0] - pA[0]) * t;
-          const y = pA[1] + (pB[1] - pA[1]) * t;
-          const z = pA[2] + (pB[2] - pA[2]) * t + Math.sin(Math.PI * t) * archH;
-          const ln = t < 0.5 ? (pA[3] ?? 1) : (pB[3] ?? 1);
-          // Smoothly blend layer horizontal stair shift across cross-layer arches
-          const sA = layerShiftX(pA[3] ?? 1);
-          const sB = layerShiftX(pB[3] ?? 1);
-          const sLerp = sA + (sB - sA) * t;
-          const pt = {
-            x: cam.cx + ((x - y) * AX_X + sLerp) * cam.S,
-            y: cam.cy + (x + y) * AX_Y * cam.S - (z + layerLift(ln)) * cam.S
-          };
-          pts.push(pt);
-        }
-        // Render projected 2D arch directly
-        ctx.save();
-        ctx.globalAlpha = opts.alpha ?? 1;
-        ctx.lineCap = 'round';
-        if (opts.glow) {
-          ctx.strokeStyle = opts.color;
-          ctx.globalAlpha = (opts.alpha ?? 1) * 0.28;
-          ctx.lineWidth = (opts.width || 2.2) + 4.5;
-          ctx.beginPath();
-          ctx.moveTo(pts[0].x, pts[0].y);
-          for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i].x, pts[i].y);
-          ctx.stroke();
-        }
-        ctx.globalAlpha = opts.alpha ?? 1;
-        ctx.strokeStyle = opts.color;
-        ctx.lineWidth = opts.width || 2.1;
-        if (opts.dash) ctx.setLineDash(opts.dash);
-        ctx.beginPath();
-        ctx.moveTo(pts[0].x, pts[0].y);
-        for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i].x, pts[i].y);
-        ctx.stroke();
-        ctx.setLineDash([]);
-
-        if (opts.arrow !== false) {
-          const a = pts[pts.length - 2];
-          const b = pts[pts.length - 1];
-          const ang = Math.atan2(b.y - a.y, b.x - a.x);
-          const sz = Math.max(5.5, cam.S * 0.20);
-          ctx.fillStyle = opts.color;
-          ctx.beginPath();
-          ctx.moveTo(b.x, b.y);
-          ctx.lineTo(b.x - sz * Math.cos(ang - 0.45), b.y - sz * Math.sin(ang - 0.45));
-          ctx.lineTo(b.x - sz * Math.cos(ang + 0.45), b.y - sz * Math.sin(ang + 0.45));
-          ctx.closePath();
-          ctx.fill();
-        }
-
-        if (opts.beads) {
-          const count = opts.beadCount || 2;
-          const speed = opts.speed || 0.24;
-          for (let k = 0; k < count; k++) {
-            const f = ((state.time * speed + k / count) % 1 + 1) % 1;
-            const idx = Math.min(pts.length - 2, Math.floor(f * (pts.length - 1)));
-            const u = f * (pts.length - 1) - idx;
-            const bx = pts[idx].x + (pts[idx + 1].x - pts[idx].x) * u;
-            const by = pts[idx].y + (pts[idx + 1].y - pts[idx].y) * u;
-            ctx.fillStyle = opts.color;
-            ctx.beginPath();
-            ctx.arc(bx, by, Math.max(3.2, cam.S * 0.105), 0, Math.PI * 2);
-            ctx.fill();
-            ctx.fillStyle = '#FFFFFF';
-            ctx.beginPath();
-            ctx.arc(bx, by, Math.max(1.4, cam.S * 0.048), 0, Math.PI * 2);
-            ctx.fill();
-          }
-        }
-        ctx.restore();
-      }
-
-      // Ultra-minimal Manim Typography Tag (zero bulky clutter!)
-      function drawMicroTag(x, y, text, pal, opts = {}) {
-        const a = opts.alpha ?? 1;
-        if (a <= 0.04) return;
-        ctx.save();
-        ctx.globalAlpha = a;
-        const fs = Math.max(10.5, Math.min(12.5, opts.size || 11));
-        ctx.font = `600 ${fs}px -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif`;
-        const w = ctx.measureText(text).width + (opts.dot ? 19 : 12);
-        const h = fs + 7;
-        const align = opts.align || 'center';
-        let rx = align === 'left' ? x : (align === 'right' ? x - w : x - w / 2);
-        rx = Math.max(8, Math.min(canvasW - w - 8, rx));
-        const ry = Math.max(8, Math.min(canvasH - h - 8, y - h / 2));
-        const cyTag = ry + h / 2;
-
-        ctx.beginPath();
-        ctx.roundRect(rx, ry, w, h, 5);
-        ctx.fillStyle = pal.tagBg;
-        ctx.fill();
-        ctx.strokeStyle = opts.border || pal.tagBorder;
-        ctx.lineWidth = opts.borderWidth || 1;
-        ctx.stroke();
-
-        if (opts.dot) {
-          ctx.fillStyle = opts.dot;
-          ctx.beginPath();
-          ctx.arc(rx + 7, cyTag, 2.5, 0, Math.PI * 2);
-          ctx.fill();
-        }
-
-        ctx.fillStyle = opts.color || pal.ink;
-        ctx.textAlign = 'left';
-        ctx.textBaseline = 'middle';
-        ctx.fillText(text, rx + (opts.dot ? 13 : 6), cyTag + 0.5);
-        ctx.restore();
-      }
-
-      function drawRayLabel(cam, layerNum, pt3D, dx, dy, text, pal, opts = {}) {
-        const a = (opts.alpha ?? 1) * layerAlpha(layerNum, opts.id);
-        if (a <= 0.05) return;
-        const p = iso(pt3D[0], pt3D[1], pt3D[2] + layerLift(layerNum), cam, layerNum);
-        const tx = p.x + dx;
-        const ty = p.y + dy;
-        ctx.save();
-        ctx.globalAlpha = a * 0.85;
-        ctx.strokeStyle = opts.dot || pal.muted;
-        ctx.lineWidth = 1;
-        ctx.beginPath();
-        ctx.moveTo(p.x, p.y);
-        ctx.lineTo(tx, ty);
-        ctx.stroke();
-        ctx.fillStyle = opts.dot || pal.teal;
-        ctx.beginPath();
-        ctx.arc(p.x, p.y, 2.5, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.restore();
-        drawMicroTag(tx, ty, text, pal, {
-          ...opts,
-          alpha: a,
-          align: dx >= 0 ? 'left' : 'right'
-        });
-      }
-
-      // ============================================================
-      // 5. Render the Complete 6-Layer 3b1b Cutaway Scene
-      // ============================================================
-      function draw() {
-        const pal = getPalette();
-        const cam = getCamera();
-        const e = state.explode;
-        hitRegions = [];
-
-        // Deep Manim blackboard backdrop
-        const bg = ctx.createLinearGradient(0, 0, 0, canvasH);
-        bg.addColorStop(0, pal.bgTop);
-        bg.addColorStop(1, pal.bgBottom);
-        ctx.fillStyle = bg;
-        ctx.fillRect(0, 0, canvasW, canvasH);
-
-        // Subtle Manim coordinate dot field on ground plane
-        ctx.save();
-        ctx.fillStyle = pal.gridDot;
-        for (let gx = -7; gx <= 10; gx += 1.4) {
-          for (let gy = -8; gy <= 7; gy += 1.4) {
-            const gp = iso(gx, gy, -0.35, cam, 1);
-            ctx.fillRect(gp.x - 0.8, gp.y - 0.8, 1.6, 1.6);
-          }
-        }
-        ctx.restore();
-
-        // Generous Z coordinates (with low pitch 0.245, ~50px pure air gap between all 6 strata!)
-        const Z1 = 0.0;
-        const Z2 = 3.8 * e;
-        const Z3 = 7.7 * e;
-        const Z4 = 11.6 * e;
-        const Z5 = 15.1 * e;
-        const Z6 = 18.0 * e;
-
-        // Vertical Containment Light-Beams proving Region 1 == 机房甲, Region 2 == 机房乙
-        if (state.layerReveal[3] > 0.05 && state.stairAmount < 0.35) {
-          const beamTop = state.layerReveal[4] > 0.2 ? Z4 : Z3;
-          const beamAlpha = Math.min(1, state.layerReveal[3]) * (1 - state.stairAmount * 2.5);
-          const fdMode = state.lens === 'failure-domain';
-          const yCorners = [[-5.4, 1.2], [-1.2, 1.2], [-1.2, 5.4], [-5.4, 5.4]];
-          const qCorners = [[1.2, -5.0], [5.0, -5.0], [5.0, -1.2], [1.2, -1.2]];
-
-          ctx.save();
-          ctx.setLineDash(fdMode ? [5, 3] : [2, 5]);
-          ctx.lineWidth = fdMode ? 1.8 : 1.0;
-
-          ctx.strokeStyle = fdMode ? pal.coral : pal.teal;
-          ctx.globalAlpha = beamAlpha * (fdMode ? 0.78 : 0.32);
-          for (const [cx, cy] of yCorners) {
-            const p0 = iso(cx, cy, Z1 + 0.1, cam, 1);
-            const p1 = iso(cx, cy, beamTop, cam, 3);
-            ctx.beginPath(); ctx.moveTo(p0.x, p0.y); ctx.lineTo(p1.x, p1.y); ctx.stroke();
-          }
-
-          ctx.strokeStyle = pal.green;
-          ctx.globalAlpha = beamAlpha * (fdMode ? 0.78 : 0.32);
-          for (const [cx, cy] of qCorners) {
-            const p0 = iso(cx, cy, Z1 + 0.1, cam, 1);
-            const p1 = iso(cx, cy, beamTop, cam, 3);
-            ctx.beginPath(); ctx.moveTo(p0.x, p0.y); ctx.lineTo(p1.x, p1.y); ctx.stroke();
-          }
-          ctx.setLineDash([]);
-          ctx.restore();
-        }
-
-        // --------------------------------------------------------
-        // LAYER 1: Three Physical Datacenters + Spine-Leaf + L3GW
-        // --------------------------------------------------------
-        if (state.layerReveal[1] > 0.01) {
-          // 机房甲
-          drawPrism(cam, 1, -5.4, 1.2, Z1 - 0.34, -1.2, 5.4, Z1 + 0.06, pal.tealPlate, {
-            id: 'dc-primary-secondary', hiStroke: pal.hiStroke, lineWidth: 1.5
-          });
-          // 机房乙
-          drawPrism(cam, 1, 1.2, -5.0, Z1 - 0.34, 5.0, -1.2, Z1 + 0.06, pal.greenPlate, {
-            id: 'dc-primary-secondary', hiStroke: pal.hiStroke, lineWidth: 1.5
-          });
-          // 机房丙
-          drawPrism(cam, 1, 6.4, -7.2, Z1 - 0.34, 8.4, -5.2, Z1 + 0.06, pal.goldPlate, {
-            id: 'dc-legacy', hiStroke: pal.hiStroke, lineWidth: 1.5
-          });
-
-          // 机房丙内部: IBM 小型机 + IBM ESB 队列柱
-          drawPrism(cam, 1, 6.65, -6.9, Z1 + 0.06, 7.3, -6.15, Z1 + 1.15, pal.solidDark, {
-            id: 'dc-legacy', blade: true, slots: 4, ledColor: pal.gold, hiStroke: pal.hiStroke
-          });
-          drawCylinder(cam, 1, 7.85, -5.85, Z1 + 0.06, 0.40, 1.15, pal.cylGold, {
-            id: 'dc-legacy', rings: 4, hiStroke: pal.hiStroke
-          });
-
-          // 机房甲内部: Spine × 2, Leaf × 3, L3GW (带路由十字标), 管理防火墙小闸
-          const netA = layerAlpha(1, 'spine-leaf-l3gw');
-          drawPrism(cam, 1, -4.6, 1.7, Z1 + 0.06, -3.7, 2.35, Z1 + 0.62, pal.solidDark, { id: 'spine-leaf-l3gw', hiStroke: pal.hiStroke });
-          drawPrism(cam, 1, -3.3, 1.7, Z1 + 0.06, -2.4, 2.35, Z1 + 0.62, pal.solidDark, { id: 'spine-leaf-l3gw', hiStroke: pal.hiStroke });
-          for (const lx of [-4.8, -3.7, -2.6]) {
-            drawPrism(cam, 1, lx, 3.6, Z1 + 0.06, lx + 0.7, 4.15, Z1 + 0.42, pal.solidDark, { id: 'spine-leaf-l3gw', hiStroke: pal.hiStroke });
-            drawFlow(cam, [[lx + 0.35, 3.6, Z1 + 0.42, 1], [-4.15, 2.35, Z1 + 0.56, 1]], { color: pal.teal, width: 0.9, alpha: netA * 0.5, arrow: false });
-            drawFlow(cam, [[lx + 0.35, 3.6, Z1 + 0.42, 1], [-2.85, 2.35, Z1 + 0.56, 1]], { color: pal.teal, width: 0.9, alpha: netA * 0.5, arrow: false });
-          }
-          // 机房甲 L3GW
-          drawPrism(cam, 1, -2.05, 1.7, Z1 + 0.06, -1.3, 2.85, Z1 + 0.78, pal.tealPlate, {
-            id: 'spine-leaf-l3gw', routerGlyph: true, hiStroke: pal.hiStroke
-          });
-          // 机房甲管理防火墙小墙
-          drawPrism(cam, 1, -1.85, 4.25, Z1 + 0.06, -1.35, 5.05, Z1 + 0.65, pal.shield, {
-            id: 'spine-leaf-l3gw', hiStroke: pal.hiStroke
-          });
-
-          // 机房乙内部: Spine × 2, Leaf × 2, L3GW, 管理防火墙小闸
-          drawPrism(cam, 1, 2.3, -4.5, Z1 + 0.06, 3.15, -3.85, Z1 + 0.62, pal.solidDark, { id: 'spine-leaf-l3gw', hiStroke: pal.hiStroke });
-          drawPrism(cam, 1, 3.55, -4.5, Z1 + 0.06, 4.4, -3.85, Z1 + 0.62, pal.solidDark, { id: 'spine-leaf-l3gw', hiStroke: pal.hiStroke });
-          for (const lx of [2.4, 3.6]) {
-            drawPrism(cam, 1, lx, -2.75, Z1 + 0.06, lx + 0.7, -2.2, Z1 + 0.42, pal.solidDark, { id: 'spine-leaf-l3gw', hiStroke: pal.hiStroke });
-            drawFlow(cam, [[lx + 0.35, -2.75, Z1 + 0.42, 1], [2.72, -3.85, Z1 + 0.56, 1]], { color: pal.green, width: 0.9, alpha: netA * 0.5, arrow: false });
-            drawFlow(cam, [[lx + 0.35, -2.75, Z1 + 0.42, 1], [3.98, -3.85, Z1 + 0.56, 1]], { color: pal.green, width: 0.9, alpha: netA * 0.5, arrow: false });
-          }
-          // 机房乙 L3GW
-          drawPrism(cam, 1, 1.3, -4.5, Z1 + 0.06, 2.05, -3.35, Z1 + 0.78, pal.greenPlate, {
-            id: 'spine-leaf-l3gw', routerGlyph: true, hiStroke: pal.hiStroke
-          });
-          // 机房乙管理墙
-          drawPrism(cam, 1, 1.35, -2.15, Z1 + 0.06, 1.85, -1.35, Z1 + 0.65, pal.shield, {
-            id: 'spine-leaf-l3gw', hiStroke: pal.hiStroke
-          });
-
-          // 同城双中心骨干光纤 (OSPF /16)
-          drawFlow(cam, [[-1.3, 2.28, Z1 + 0.38, 1], [0.0, -0.7, Z1 + 0.38, 1], [1.3, -3.9, Z1 + 0.38, 1]], {
-            color: pal.teal, width: 2.0, alpha: netA * 0.9, beads: true, beadCount: 2, speed: 0.22, arrow: false
-          });
-
-          // Clean ground labels strictly BELOW the front edges (zero overlap!)
-          const yL = iso(-3.3, 5.95, Z1 - 0.45, cam, 1);
-          drawMicroTag(yL.x, yL.y, '机房甲', pal, { dot: pal.teal, alpha: layerAlpha(1, 'dc-primary-secondary') });
-          const qL = iso(3.1, -0.65, Z1 - 0.45, cam, 1);
-          drawMicroTag(qL.x, qL.y, '机房乙', pal, { dot: pal.green, alpha: layerAlpha(1, 'dc-primary-secondary') });
-          const hL = iso(7.5, -4.6, Z1 - 0.45, cam, 1);
-          drawMicroTag(hL.x, hL.y, '机房丙 (无新云 · IBM ESB)', pal, { dot: pal.gold, alpha: layerAlpha(1, 'dc-legacy') });
-          const oL = iso(0.0, -0.5, Z1 - 0.1, cam, 1);
-          drawMicroTag(oL.x, oL.y, 'L3GW · OSPF /16', pal, { size: 10.5, alpha: netA });
-        }
-
-        // --------------------------------------------------------
-        // LAYER 2: Compute-Storage Disaggregation + OBS Bypass Arc
-        // --------------------------------------------------------
-        if (state.layerReveal[2] > 0.01) {
-          // Sleek wafer floorplates
-          drawPrism(cam, 2, -5.3, 1.3, Z2 - 0.08, -1.3, 5.3, Z2, pal.tealPlate, { alpha: 0.45 });
-          drawPrism(cam, 2, 1.3, -4.9, Z2 - 0.08, 4.9, -1.3, Z2, pal.greenPlate, { alpha: 0.45 });
-
-          // 机房甲: Left = 3 blade compute nodes (NO local disk!), Right = OceanStor Pacific Cylinders
-          for (let i = 0; i < 3; i++) {
-            const bx = -5.0 + i * 0.72;
-            drawPrism(cam, 2, bx, 1.75, Z2, bx + 0.52, 2.85, Z2 + 0.96, pal.solidDark, {
-              id: 'compute-storage', blade: true, slots: 3, ledColor: pal.teal, hiStroke: pal.hiStroke
-            });
-          }
-          // Glowing storage_dataX dedicated network trench separating compute & storage!
-          drawFlow(cam, [[-4.0, 2.95, Z2 + 0.25, 2], [-4.0, 3.85, Z2 + 0.25, 2]], {
-            color: pal.gold, width: 2.4, dash: [4, 3], alpha: layerAlpha(2, 'compute-storage'),
-            beads: state.lens === 'storage-legacy' || state.act === 2, beadCount: 2, speed: 0.38
-          });
-          drawCylinder(cam, 2, -4.45, 4.35, Z2, 0.42, 0.85, pal.cylTeal, { id: 'compute-storage', rings: 3, hiStroke: pal.hiStroke });
-          drawCylinder(cam, 2, -3.45, 4.35, Z2, 0.42, 0.85, pal.cylTeal, { id: 'compute-storage', rings: 3, hiStroke: pal.hiStroke });
-          // 机房甲 OBS 主集群高柱
-          drawCylinder(cam, 2, -1.95, 4.25, Z2, 0.44, 1.15, pal.cylLav, { id: 'obs-replication', rings: 4, hiStroke: pal.hiStroke });
-
-          // 机房乙: Compute blades + OceanStor Cylinders + OBS 备集群高柱
-          for (let i = 0; i < 2; i++) {
-            const bx = 2.8 + i * 0.82;
-            drawPrism(cam, 2, bx, -4.5, Z2, bx + 0.56, -3.4, Z2 + 0.96, pal.solidDark, {
-              id: 'compute-storage', blade: true, slots: 3, ledColor: pal.green, hiStroke: pal.hiStroke
-            });
-          }
-          drawFlow(cam, [[3.6, -3.3, Z2 + 0.25, 2], [3.6, -2.35, Z2 + 0.25, 2]], {
-            color: pal.gold, width: 2.4, dash: [4, 3], alpha: layerAlpha(2, 'compute-storage'),
-            beads: state.lens === 'storage-legacy' || state.act === 2, beadCount: 2, speed: 0.38
-          });
-          drawCylinder(cam, 2, 3.35, -1.85, Z2, 0.42, 0.85, pal.cylTeal, { id: 'compute-storage', rings: 3, hiStroke: pal.hiStroke });
-          drawCylinder(cam, 2, 4.3, -1.85, Z2, 0.42, 0.85, pal.cylTeal, { id: 'compute-storage', rings: 3, hiStroke: pal.hiStroke });
-          drawCylinder(cam, 2, 1.9, -1.95, Z2, 0.44, 1.15, pal.cylLav, { id: 'obs-replication', rings: 4, hiStroke: pal.hiStroke });
-
-          // OBS Cross-DC Replication Arch (Visibly arching over & bypassing the red Mgmt FW!)
-          const obsA = layerAlpha(2, 'obs-replication');
-          drawArch(cam, [-1.95, 4.25, Z2 + 1.15, 2], [1.9, -1.95, Z2 + 1.15, 2], 1.15, {
-            color: pal.lavender, width: 2.3, dash: [5, 3], alpha: obsA,
-            glow: state.lens === 'storage-legacy' || state.act === 2,
-            beads: true, beadCount: 3, speed: 0.22
-          });
-
-          // Clean L2 callout labels in open margins/canyon
-          const obsMid = iso(0.0, 1.1, Z2 + 1.75, cam, 2);
-          drawMicroTag(obsMid.x, obsMid.y, 'OBS 复制绕管理墙 (RPO<10m)', pal, { dot: pal.lavender, alpha: obsA });
-          drawRayLabel(cam, 2, [-5.0, 4.2, Z2 + 0.55], -14, 2, '存算分离 · OceanStor', pal, { id: 'compute-storage', dot: pal.gold });
-        }
-
-        // --------------------------------------------------------
-        // LAYER 3: Region & AZ Resource Pools (Clean Alley Gaps!)
-        // --------------------------------------------------------
-        // Compute shield bounce ripple phase synchronized with red ftz packet!
-        const ftzCycle = (state.time * 0.20) % 1;
-        const ripple1 = (state.lens === 'traffic-cfw' || state.act === 4) && ftzCycle > 0.34 && ftzCycle < 0.56
-          ? (ftzCycle - 0.34) / 0.22 : 0;
-        const ripple2 = (state.lens === 'traffic-cfw' || state.act === 4) && ftzCycle > 0.66 && ftzCycle < 0.88
-          ? (ftzCycle - 0.66) / 0.22 : 0;
-
-        if (state.layerReveal[3] > 0.01) {
-          // Subtle back side-wing for Dev/Test & VMware 异构栈
-          drawPrism(cam, 3, -5.2, -0.3, Z3, -2.2, 0.55, Z3 + 0.38, pal.lavPlate, {
-            id: 'dev-hetero', dashed: true, hiStroke: pal.hiStroke
-          });
-          drawRayLabel(cam, 3, [-5.2, 0.1, Z3 + 0.25], -16, -6, '测试云(2 RG) + 异构 VMware', pal, {
-            id: 'dev-hetero', dot: pal.lavender
-          });
-
-          // Region 1 Translucent Bounding Slab (机房甲)
-          drawPrism(cam, 3, -5.4, 1.2, Z3 - 0.09, -1.2, 5.4, Z3, pal.tealPlate, {
-            alpha: 0.82,
-            dashed: state.lens === 'failure-domain',
-            lineWidth: state.lens === 'failure-domain' ? 2.2 : 1.3
-          });
-
-          // Region 1 AZs — cleanly spaced with alley gaps!
-          // 管理 AZ (back-left) & AZ4 海光池 (back-right, hatched)
-          drawPrism(cam, 3, -5.15, 1.45, Z3, -3.55, 2.35, Z3 + 0.48, pal.solidDark, { id: 'region1-az4', hiStroke: pal.hiStroke });
-          drawPrism(cam, 3, -3.25, 1.45, Z3, -1.45, 2.35, Z3 + 0.42, pal.lavPlate, { id: 'region1-az4', hatched: true, hiStroke: pal.hiStroke });
-          // AZ3 新核心 (mid-left, luminous gold!)
-          drawPrism(cam, 3, -5.15, 2.65, Z3, -3.35, 3.95, Z3 + 0.88, pal.goldSolid, {
-            id: 'region1-az3', blade: true, slots: 3, ledColor: '#FFF5CC', glow: state.lens === 'vertical-slice', hiStroke: pal.hiStroke
-          });
-          // AZ2 一般应用 + 38 CCE (front-left, ONLY in Region1!)
-          drawPrism(cam, 3, -5.15, 4.25, Z3, -3.35, 5.18, Z3 + 0.54, pal.tealPlate, { id: 'region1-az2', hiStroke: pal.hiStroke });
-          // AZ1 公共服务 base (mid/front-right) + 6 net micro-towers + 3 sculpted hexagonal shield walls!
-          drawPrism(cam, 3, -3.05, 2.65, Z3, -1.4, 5.18, Z3 + 0.16, pal.coralPlate, { id: 'region1-az1', hiStroke: pal.hiStroke });
-          for (let r = 0; r < 2; r++) {
-            for (let c = 0; c < 3; c++) {
-              const nx = -2.9 + c * 0.46;
-              const ny = 2.85 + r * 0.54;
-              drawPrism(cam, 3, nx, ny, Z3 + 0.16, nx + 0.30, ny + 0.32, Z3 + 0.62, pal.solidDark, {
-                id: 'region1-az1', hiStroke: pal.hiStroke
-              });
-            }
-          }
-          // 3 Iconic Hexagonal Shield Firewalls (CFW 01/02/03)
-          drawFirewallShield(cam, 3, -2.65, 4.65, Z3 + 0.16, 0.82, pal, { id: 'region1-az1', ripplePhase: ripple1 });
-          drawFirewallShield(cam, 3, -2.18, 4.65, Z3 + 0.16, 0.88, pal, { id: 'region1-az1', ripplePhase: ripple2 });
-          drawFirewallShield(cam, 3, -1.72, 4.65, Z3 + 0.16, 0.82, pal, { id: 'region1-az1' });
-
-          // Region 2 Translucent Bounding Slab (机房乙)
-          drawPrism(cam, 3, 1.2, -5.0, Z3 - 0.09, 5.0, -1.2, Z3, pal.greenPlate, {
-            id: 'region2-pool',
-            alpha: 0.82,
-            dashed: state.lens === 'failure-domain',
-            lineWidth: state.lens === 'failure-domain' ? 2.2 : 1.3,
-            hiStroke: pal.hiStroke
-          });
-          // Region 2 AZs: 管理 AZ, AZ4 海光, AZ3 核心, AZ1 护盾 — + dashed ghost slot showing "无 AZ2"!
-          drawPrism(cam, 3, 1.45, -4.75, Z3, 2.85, -3.9, Z3 + 0.45, pal.solidDark, { id: 'region2-pool', hiStroke: pal.hiStroke });
-          drawPrism(cam, 3, 3.15, -4.75, Z3, 4.75, -3.9, Z3 + 0.40, pal.lavPlate, { id: 'region2-pool', hatched: true, hiStroke: pal.hiStroke });
-          drawPrism(cam, 3, 3.15, -3.6, Z3, 4.75, -2.4, Z3 + 0.84, pal.goldSolid, {
-            id: 'region2-pool', blade: true, slots: 3, ledColor: '#FFF5CC', hiStroke: pal.hiStroke
-          });
-          // Ghost empty outline where AZ2 would be -> visually teaches asymmetric active-active!
-          drawPrism(cam, 3, 3.15, -2.15, Z3, 4.75, -1.4, Z3 + 0.12, pal.greenPlate, {
-            id: 'region2-pool', dashed: true, alpha: 0.45, hiStroke: pal.hiStroke
-          });
-          // Region 2 AZ1 + shields
-          drawPrism(cam, 3, 1.45, -3.6, Z3, 2.85, -1.4, Z3 + 0.16, pal.coralPlate, { id: 'region2-pool', hiStroke: pal.hiStroke });
-          drawFirewallShield(cam, 3, 1.9, -2.9, Z3 + 0.16, 0.78, pal, { id: 'region2-pool' });
-          drawFirewallShield(cam, 3, 2.4, -2.1, Z3 + 0.16, 0.78, pal, { id: 'region2-pool' });
-
-          // Clean non-overlapping micro-tags around L3 margins
-          drawRayLabel(cam, 3, [-5.15, 3.3, Z3 + 0.7], -14, -8, 'AZ3 核心(1TB)', pal, { id: 'region1-az3', dot: pal.gold });
-          drawRayLabel(cam, 3, [-5.15, 4.85, Z3 + 0.35], -14, 12, 'AZ2 一般(仅R1)', pal, { id: 'region1-az2', dot: pal.teal });
-          const az1Tag = iso(-1.45, 5.15, Z3 + 1.1, cam, 3);
-          drawMicroTag(az1Tag.x + 8, az1Tag.y, 'AZ1 公共(6网元+3云墙)', pal, { align: 'left', dot: pal.coral, alpha: layerAlpha(3, 'region1-az1') });
-          drawRayLabel(cam, 3, [4.75, -1.75, Z3 + 0.15], 14, 10, 'Region2 无 AZ2 (655虚机)', pal, { id: 'region2-pool', dot: pal.green });
-          drawRayLabel(cam, 3, [4.75, -3.0, Z3 + 0.75], 14, -8, 'Region2 AZ3 核心双活', pal, { id: 'region2-pool', dot: pal.gold });
-        }
-
-        // --------------------------------------------------------
-        // LAYER 4: 3-Tier Security VPC Ribbons + Twice-CFW Choreography
-        // --------------------------------------------------------
-        if (state.layerReveal[4] > 0.01) {
-          // Slim translucent glass ribbons over Region 1 (clear air between tiers!)
-          drawPrism(cam, 4, -5.25, 1.35, Z4, -1.35, 2.35, Z4 + 0.28, pal.tealPlate, { id: 'vpc-inner', hiStroke: pal.hiStroke });
-          drawPrism(cam, 4, -5.25, 2.8, Z4, -1.35, 3.8, Z4 + 0.28, pal.goldPlate, { id: 'vpc-app', hiStroke: pal.hiStroke });
-          drawPrism(cam, 4, -5.25, 4.25, Z4, -1.35, 5.25, Z4 + 0.28, pal.coralPlate, { id: 'vpc-dmz', hiStroke: pal.hiStroke });
-
-          // Symmetrical 3-tier VPC ribbons over Region 2
-          drawPrism(cam, 4, 1.35, -4.85, Z4, 4.85, -3.85, Z4 + 0.28, pal.tealPlate, { id: 'vpc-inner', hiStroke: pal.hiStroke });
-          drawPrism(cam, 4, 1.35, -3.45, Z4, 4.85, -2.45, Z4 + 0.28, pal.goldPlate, { id: 'vpc-app', hiStroke: pal.hiStroke });
-          drawPrism(cam, 4, 1.35, -2.05, Z4, 4.85, -1.25, Z4 + 0.28, pal.coralPlate, { id: 'vpc-dmz', hiStroke: pal.hiStroke });
-
-          // Green solid arch: tz 同质免墙双活 (rg1_app <-> rg2_app)
-          const showFlow = state.lens === 'traffic-cfw' || state.act === 4;
-          const tzA = showFlow ? 1.0 : layerAlpha(4, 'vpc-app') * 0.85;
-          drawArch(cam, [-1.35, 3.3, Z4 + 0.26, 4], [1.35, -2.95, Z4 + 0.26, 4], 0.72, {
-            color: pal.green, width: showFlow ? 2.8 : 1.9, alpha: tzA,
-            glow: showFlow, beads: true, beadCount: showFlow ? 3 : 1, speed: 0.28
-          });
-
-          // Iconic 3b1b Red Dashed Bounce Loop: ftz 两次过墙!
-          if (showFlow || state.lens === 'overview') {
-            const ftzA = showFlow ? 1.0 : layerAlpha(4, 'vpc-app') * 0.55;
-            const bouncePts = [
-              [-3.3, 3.3, Z4 + 0.28, 4],     // APP VPC 起点
-              [-1.65, 2.25, Z1 + 0.80, 1],   // 下潜 L3GW (ftz VRF 1)
-              [-2.65, 4.65, Z3 + 0.75, 3],   // 撞击 AZ1 防火墙盾牌 ①
-              [-1.65, 2.55, Z1 + 0.80, 1],   // 折返 L3GW (inner VRF 2)
-              [-2.18, 4.65, Z3 + 0.78, 3],   // 撞击 AZ1 防火墙盾牌 ②
-              [-3.2, 1.85, Z4 + 0.28, 4]     // 进入 内网 VPC
-            ];
-            drawFlow(cam, bouncePts, {
-              color: pal.coral, width: showFlow ? 2.6 : 1.4, dash: [6, 4],
-              alpha: ftzA, glow: showFlow, beads: true, beadCount: showFlow ? 3 : 1, speed: 0.20
-            });
-          }
-
-          // Crisp margin labels (ZERO text dumped on top of ribbons!)
-          drawRayLabel(cam, 4, [-5.25, 1.85, Z4 + 0.2], -14, -14, '内网 VPC (inner/op/研发)', pal, { id: 'vpc-inner', dot: pal.teal });
-          drawRayLabel(cam, 4, [-5.25, 3.3, Z4 + 0.2], -14, 0, 'APP VPC (tz+ftz)', pal, { id: 'vpc-app', dot: pal.gold });
-          drawRayLabel(cam, 4, [-5.25, 4.75, Z4 + 0.2], -14, 14, '接入 VPC (Web/外联)', pal, { id: 'vpc-dmz', dot: pal.coral });
-
-          const midCanyon = iso(0.0, 0.2, Z4 + 1.05, cam, 4);
-          drawMicroTag(midCanyon.x, midCanyon.y, showFlow ? '绿: tz 免墙双活 ｜ 红: ftz 两次过墙' : 'tz 同质免墙双活', pal, {
-            dot: showFlow ? pal.coral : pal.green, alpha: tzA
-          });
-          drawRayLabel(cam, 4, [4.85, -3.0, Z4 + 0.2], 16, 0, 'Region2 同构 7 VPC', pal, { id: 'vpc-app', dot: pal.green });
-        }
-
-        // --------------------------------------------------------
-        // LAYER 5: ManageOne Command Bridge + Laser Knife + ROMA Arc
-        // --------------------------------------------------------
-        if (state.layerReveal[5] > 0.01) {
-          // Left bridge: ManageOne SC + PaaS pipeline
-          drawPrism(cam, 5, -4.6, 1.6, Z5, -1.0, 3.3, Z5 + 0.42, pal.tealPlate, {
-            id: 'manageone-sc', hiStroke: pal.hiStroke
-          });
-          // Glowing Crimson Laser Barrier ("云主机只读权限") underneath SC!
-          const scA = layerAlpha(5, 'manageone-sc');
-          drawFlow(cam, [[-4.6, 3.3, Z5 - 0.06, 5], [-1.0, 3.3, Z5 - 0.06, 5]], {
-            color: pal.coral, width: 3.4, alpha: scA, glow: true, arrow: false
-          });
-
-          // Right bridge: ManageOne OC + SDN Controller
-          drawPrism(cam, 5, 0.8, -3.4, Z5, 4.2, -1.7, Z5 + 0.42, pal.lavPlate, {
-            id: 'manageone-oc', hiStroke: pal.hiStroke
-          });
-          // Delicate SDN control threads dropping down to L3GW
-          drawFlow(cam, [[1.65, -3.2, Z5, 5], [1.65, -3.9, Z1 + 0.82, 1]], {
-            color: pal.lavender, width: 1.3, dash: [2, 4], alpha: layerAlpha(5, 'manageone-oc') * 0.72
-          });
-
-          // Center slender bridge link
-          drawPrism(cam, 5, -1.0, -1.2, Z5 + 0.08, 0.8, 1.0, Z5 + 0.28, pal.solidDark, { alpha: 0.55 });
-
-          // ROMA Connect Pier (Right wing) + Golden Rainbow Bridge to 机房丙 IBM ESB!
-          drawPrism(cam, 5, 4.7, -4.2, Z5 - 0.05, 6.0, -2.9, Z5 + 0.48, pal.goldPlate, {
-            id: 'roma-bridge', hiStroke: pal.hiStroke
-          });
-          const romaA = layerAlpha(5, 'roma-bridge');
-          drawArch(cam, [6.0, -3.55, Z5 + 0.25, 5], [7.85, -5.85, Z1 + 1.25, 1], 1.4, {
-            color: pal.gold, width: state.lens === 'storage-legacy' ? 3.0 : 2.1,
-            dash: [5, 3], alpha: romaA,
-            glow: state.lens === 'storage-legacy' || state.act === 5,
-            beads: true, beadCount: 3, speed: 0.24
-          });
-
-          // Crisp margin labels for L5
-          drawRayLabel(cam, 5, [-4.6, 2.45, Z5 + 0.25], -14, -6, 'ManageOne SC (ECS只读刀)', pal, {
-            id: 'manageone-sc', dot: pal.coral
-          });
-          const ocP = iso(2.5, -2.55, Z5 + 0.85, cam, 5);
-          drawMicroTag(ocP.x, ocP.y, 'ManageOne OC + SDN', pal, { dot: pal.lavender, alpha: layerAlpha(5, 'manageone-oc') });
-          drawRayLabel(cam, 5, [6.0, -3.55, Z5 + 0.45], 14, -6, 'ROMA (连机房丙 ESB)', pal, {
-            id: 'roma-bridge', dot: pal.gold
-          });
-        }
-
-        // --------------------------------------------------------
-        // LAYER 6: Top Apex — 3 Concentric Manim Tenant Rings
-        // --------------------------------------------------------
-        if (state.layerReveal[6] > 0.01) {
-          const tA = layerAlpha(6, 'tenant-pyramid');
-          // Three concentric luminous isometric rings representing strict set inclusion!
-          drawIsoRing(cam, 6, 0, 0, Z6, 4.4, 4.4, pal.teal, 0.10, 'tenant-pyramid', pal.hiStroke);
-          drawIsoRing(cam, 6, 0, 0, Z6 + 0.22, 2.95, 2.95, pal.lavender, 0.14, 'tenant-pyramid', pal.hiStroke);
-          drawIsoRing(cam, 6, 0, 0, Z6 + 0.44, 1.55, 1.55, pal.gold, 0.26, 'tenant-pyramid', pal.hiStroke);
-
-          // Glowing golden core crystal representing 新一代核心
-          drawPrism(cam, 6, -0.52, -0.52, Z6 + 0.44, 0.52, 0.52, Z6 + 1.02, pal.goldSolid, {
-            id: 'tenant-pyramid', glow: state.lens === 'vertical-slice', hiStroke: pal.hiStroke
-          });
-
-          // Vertical spotlight beams in 'vertical-slice' lens (新核心纵切!)
-          if (state.lens === 'vertical-slice') {
-            drawFlow(cam, [
-              [0, 0, Z6 + 0.44, 6],
-              [-2.8, 2.4, Z5 + 0.42, 5],
-              [-3.3, 1.85, Z4 + 0.28, 4],
-              [-4.2, 3.3, Z3 + 0.88, 3],
-              [-4.2, 2.3, Z2 + 0.96, 2],
-              [-4.2, 3.3, Z1 + 0.2, 1]
-            ], { color: pal.gold, width: 2.8, glow: true, beads: true, beadCount: 5, speed: 0.24 });
-            drawFlow(cam, [
-              [0, 0, Z6 + 0.44, 6],
-              [2.5, -2.5, Z5 + 0.42, 5],
-              [3.1, -4.3, Z4 + 0.28, 4],
-              [3.9, -3.0, Z3 + 0.84, 3],
-              [3.6, -3.9, Z2 + 0.96, 2]
-            ], { color: pal.green, width: 2.4, glow: true, beads: true, beadCount: 4, speed: 0.24 });
-          }
-
-          // Top clean labels for the 3 nested rings
-          const topLbl = iso(0, 0, Z6 + 1.48, cam, 6);
-          drawMicroTag(topLbl.x, topLbl.y, '外环 专用 VDC  ⊃  中环 企业项目(8域)  ⊃  内核 资源空间 / 新核心', pal, {
-            dot: pal.gold, size: 11.5, alpha: tA
-          });
-        }
-
-        // --------------------------------------------------------
-        // Left Margin Clean Elevation Ruler (Exact Y-Aligned!)
-        // --------------------------------------------------------
-        const rulerItems = [
-          { n: 6, z: Z6 + 0.3, title: 'L6 多租户', sub: '纯逻辑' },
-          { n: 5, z: Z5 + 0.2, title: 'L5 云管/PaaS', sub: '控制面' },
-          { n: 4, z: Z4 + 0.15, title: 'L4 7 VPC', sub: 'Overlay' },
-          { n: 3, z: Z3 + 0.3, title: 'L3 Region/AZ', sub: '故障域' },
-          { n: 2, z: Z2 + 0.35, title: 'L2 存算分离', sub: 'IaaS引擎' },
-          { n: 1, z: Z1 + 0.0, title: 'L1 物理机房', sub: 'Underlay' }
-        ];
-
-        ctx.save();
-        for (const item of rulerItems) {
-          const a = Math.max(0.22, state.layerReveal[item.n]);
-          const isFocus = state.act < 6 && state.act === item.n;
-          const pt = iso(-5.4, 5.4, item.z, cam, item.n);
-          const rx = 14;
-          ctx.globalAlpha = a;
-          ctx.fillStyle = isFocus ? pal.teal : pal.ink;
-          ctx.font = `${isFocus ? 700 : 600} 11px -apple-system, BlinkMacSystemFont, "PingFang SC", sans-serif`;
-          ctx.textAlign = 'left';
-          ctx.textBaseline = 'middle';
-          ctx.fillText(item.title, rx, pt.y - 6);
-          ctx.fillStyle = pal.muted;
-          ctx.font = '500 10px ui-monospace, SFMono-Regular, Menlo, sans-serif';
-          ctx.fillText(item.sub, rx, pt.y + 7);
-        }
-        ctx.restore();
-      }
-
-      // ============================================================
-      // 6. Hit-Testing, Subtitle & Inspector Updates
-      // ============================================================
-      function pointInPoly(px, py, pts) {
-        let inside = false;
-        for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) {
-          const xi = pts[i].x, yi = pts[i].y;
-          const xj = pts[j].x, yj = pts[j].y;
-          if (((yi > py) !== (yj > py)) && (px < ((xj - xi) * (py - yi)) / (yj - yi + 1e-9) + xi)) {
-            inside = !inside;
-          }
-        }
-        return inside;
-      }
-
-      function hitTest(px, py) {
-        for (let i = hitRegions.length - 1; i >= 0; i--) {
-          if (pointInPoly(px, py, hitRegions[i].pts)) return hitRegions[i].id;
-        }
-        return null;
-      }
-
-      function updateSubtitle() {
-        const el = document.getElementById('subtitle-text');
-        const lensMeta = LENS_META[state.lens];
-        if (lensMeta && lensMeta.subtitle) {
-          el.textContent = lensMeta.subtitle;
-        } else {
-          el.textContent = ACTS[state.act].subtitle;
-        }
-      }
-
-      function renderInspector(id) {
-        const mod = MODULES[id] || MODULES['lens-overview'];
-        const select = document.getElementById('component-select');
-        if (select.value !== id) select.value = id;
-
-        const box = document.getElementById('inspector-body');
-        box.innerHTML = '';
-
-        const head = document.createElement('div');
-        head.className = 'space-y-1';
-        const badge = document.createElement('span');
-        badge.className = 'inline-block text-[11px] px-2 py-0.5 rounded-md border border-[var(--border)] bg-[var(--background)] text-[var(--primary)] font-medium';
-        badge.textContent = mod.layerTag;
-        const h2 = document.createElement('h2');
-        h2.className = 'text-sm font-semibold text-[var(--foreground)] m-0 pt-1';
-        h2.textContent = mod.title;
-        const sub = document.createElement('p');
-        sub.className = 'text-xs text-[var(--muted-foreground)] m-0';
-        sub.textContent = mod.subtitle;
-        head.append(badge, h2, sub);
-        box.appendChild(head);
-
-        const sWrap = document.createElement('div');
-        sWrap.className = 'space-y-1.5';
-        const sH3 = document.createElement('h3');
-        sH3.className = 'text-xs font-semibold text-[var(--foreground)] m-0';
-        sH3.textContent = '部署细节';
-        const ul = document.createElement('ul');
-        ul.className = 'list-disc pl-4 space-y-1 text-[var(--muted-foreground)] m-0';
-        for (const s of mod.specs) {
-          const li = document.createElement('li');
-          li.textContent = s;
-          ul.appendChild(li);
-        }
-        sWrap.append(sH3, ul);
-        box.appendChild(sWrap);
-
-        const whyCard = document.createElement('div');
-        whyCard.className = 'rounded-lg border border-[var(--border)] bg-[var(--background)] p-2.5 space-y-1';
-        const wH3 = document.createElement('h3');
-        wH3.className = 'text-xs font-semibold text-[var(--foreground)] m-0';
-        wH3.textContent = '为什么这样设计';
-        const wP = document.createElement('p');
-        wP.className = 'text-xs text-[var(--muted-foreground)] m-0';
-        wP.textContent = mod.why;
-        whyCard.append(wH3, wP);
-        box.appendChild(whyCard);
-
-        const pitCard = document.createElement('div');
-        pitCard.className = 'rounded-lg border border-[var(--border)] bg-[var(--background)] p-2.5 space-y-1';
-        const pH3 = document.createElement('h3');
-        pH3.className = 'text-xs font-semibold text-[var(--foreground)] m-0';
-        pH3.textContent = '用起来有什么麻烦';
-        const pP = document.createElement('p');
-        pP.className = 'text-xs text-[var(--muted-foreground)] m-0';
-        pP.textContent = mod.pitfall;
-        pitCard.append(pH3, pP);
-        box.appendChild(pitCard);
-
-        const src = document.createElement('p');
-        src.className = 'text-[11px] text-[var(--muted-foreground)] m-0 pt-1 border-t border-[var(--border)]';
-        src.textContent = '出处：' + mod.source;
-        box.appendChild(src);
-      }
-
-      // ============================================================
-      // 7. Act Switcher, Controls & Animation Loop
-      // ============================================================
-      function setAct(actNum, immediate = false) {
-        state.act = actNum;
-        document.querySelectorAll('.act-btn').forEach(b => {
-          b.setAttribute('aria-pressed', String(Number(b.dataset.act) === actNum));
-        });
-        // If animation is off or reduced motion is active, snap immediately to final state (keep final state rule!)
-        if (immediate || !state.animating) {
-          for (let i = 1; i <= 6; i++) state.layerReveal[i] = i <= actNum ? 1 : 0;
-        }
-        const defMod = ACTS[actNum].mod;
-        if (state.lens === 'overview') {
-          state.selectedId = defMod;
-          renderInspector(defMod);
-        }
-        updateSubtitle();
-        draw();
-      }
-
-      function resizeCanvas() {
-        const rect = canvas.getBoundingClientRect();
-        const dpr = Math.min(window.devicePixelRatio || 1, 2.5);
-        canvasW = Math.max(320, Math.round(rect.width));
-        canvasH = Math.max(460, Math.round(rect.height));
-        canvas.width = Math.round(canvasW * dpr);
-        canvas.height = Math.round(canvasH * dpr);
-        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-        draw();
-      }
-
-      function initControls() {
-        // Component dropdown
-        const select = document.getElementById('component-select');
-        for (const id of MODULE_ORDER) {
-          const opt = document.createElement('option');
-          opt.value = id;
-          opt.textContent = `[${MODULES[id].layer}] ${MODULES[id].title}`;
-          select.appendChild(opt);
-        }
-        select.addEventListener('change', () => {
-          state.selectedId = select.value;
-          renderInspector(state.selectedId);
-          draw();
-        });
-
-        // 6-Act buttons
-        document.querySelectorAll('.act-btn').forEach(btn => {
-          btn.addEventListener('click', () => {
-            state.storyPlaying = false;
-            syncPlayStoryBtn();
-            state.lens = 'overview';
-            document.querySelectorAll('[data-lens]').forEach(b => {
-              b.setAttribute('aria-pressed', String(b.dataset.lens === 'overview'));
-            });
-            setAct(Number(btn.dataset.act));
-          });
-        });
-
-        // Auto-play 6-Act 3b1b sequence button (no aria-pressed since label swaps Play/Pause)
-        const playStoryBtn = document.getElementById('btn-play-story');
-        function syncPlayStoryBtn() {
-          playStoryBtn.textContent = state.storyPlaying ? '⏸ 暂停逐幕' : '▶ 自动逐幕搭建';
-        }
-        playStoryBtn.addEventListener('click', () => {
-          state.storyPlaying = !state.storyPlaying;
-          if (state.storyPlaying) {
-            state.lens = 'overview';
-            document.querySelectorAll('[data-lens]').forEach(b => {
-              b.setAttribute('aria-pressed', String(b.dataset.lens === 'overview'));
-            });
-            if (!state.animating) {
-              state.animating = true;
-              syncAnimBtn();
-              requestAnimationFrame(tick);
-            }
-            state.storyTimer = 0;
-            for (let i = 2; i <= 6; i++) state.layerReveal[i] = 0;
-            setAct(1, false);
-          }
-          syncPlayStoryBtn();
-        });
-
-        // Layout switcher: Vertical Stack vs Diagonal Stair Fan (zero overlap!)
-        document.querySelectorAll('[data-layout]').forEach(btn => {
-          btn.addEventListener('click', () => {
-            state.layout = btn.dataset.layout;
-            state.targetStair = state.layout === 'stair' ? 1 : 0;
-            if (!state.animating) state.stairAmount = state.targetStair;
-            document.querySelectorAll('[data-layout]').forEach(b => {
-              b.setAttribute('aria-pressed', String(b === btn));
-            });
-            draw();
-          });
-        });
-
-        // 5 Focused Lenses
-        document.querySelectorAll('[data-lens]').forEach(btn => {
-          btn.addEventListener('click', () => {
-            state.storyPlaying = false;
-            syncPlayStoryBtn();
-            state.lens = btn.dataset.lens;
-            document.querySelectorAll('[data-lens]').forEach(b => {
-              b.setAttribute('aria-pressed', String(b === btn));
-            });
-            if (state.act < 6) setAct(6, !state.animating);
-            updateSubtitle();
-            draw();
-          });
-        });
-
-        // Explode spacing slider
-        const explodeRange = document.getElementById('explode-range');
-        const explodeReadout = document.getElementById('explode-readout');
-        explodeRange.addEventListener('input', () => {
-          state.explode = parseFloat(explodeRange.value);
-          explodeReadout.textContent = state.explode.toFixed(2) + '×';
-          draw();
-        });
-
-        // Zoom / Reset / Pause motion
-        document.getElementById('btn-zoom-in').addEventListener('click', () => {
-          state.zoom = Math.min(2.2, state.zoom * 1.15);
-          draw();
-        });
-        document.getElementById('btn-zoom-out').addEventListener('click', () => {
-          state.zoom = Math.max(0.65, state.zoom / 1.15);
-          draw();
-        });
-        document.getElementById('btn-reset-view').addEventListener('click', () => {
-          state.zoom = 1.0;
-          state.panX = 0;
-          state.panY = 0;
-          state.explode = 1.05;
-          explodeRange.value = '1.05';
-          explodeReadout.textContent = '1.05×';
-          draw();
-        });
-
-        const animBtn = document.getElementById('btn-toggle-anim');
-        function syncAnimBtn() {
-          animBtn.textContent = state.animating ? '暂停动效' : '恢复动效';
-        }
-        syncAnimBtn();
-        animBtn.addEventListener('click', () => {
-          state.animating = !state.animating;
-          if (!state.animating) {
-            state.storyPlaying = false;
-            syncPlayStoryBtn();
-            // Keep final visual state immediately when paused!
-            state.stairAmount = state.targetStair;
-            for (let i = 1; i <= 6; i++) state.layerReveal[i] = i <= state.act ? 1 : 0;
-            draw();
+        function selectPart(event) {
+          const element = event.target.closest("[data-part]");
+          if (!element) return;
+          const key = element.dataset.part;
+          if (layer.id === 1 && (key === "spine" || key === "alternate")) {
+            chooseMode(Number(key === "alternate"));
+            drawing.querySelector(`[data-part="${key}"]`).focus({ preventScroll: true });
+          } else if (layer.id === 5 || key === "object") {
+            selection = key;
+            renderMap();
+            drawing.querySelector(`[data-part="${key}"]`).focus({ preventScroll: true });
           } else {
-            lastTs = 0;
-            requestAnimationFrame(tick);
+            explainPart(key);
           }
-          syncAnimBtn();
+        }
+        drawing.addEventListener("click", selectPart);
+        drawing.addEventListener("keydown", (event) => {
+          if (event.key === "Enter" || event.key === " ") {
+            event.preventDefault();
+            selectPart(event);
+          }
         });
-
-        // Pointer drag, wheel zoom & hit-test click
-        canvas.addEventListener('pointerdown', ev => {
-          state.dragging = true;
-          state.dragMoved = false;
-          state.dragStartX = ev.clientX;
-          state.dragStartY = ev.clientY;
-          state.dragOrigPanX = state.panX;
-          state.dragOrigPanY = state.panY;
-          canvas.setPointerCapture(ev.pointerId);
-          canvas.classList.add('dragging');
-        });
-        canvas.addEventListener('pointermove', ev => {
-          const rect = canvas.getBoundingClientRect();
-          const px = ev.clientX - rect.left;
-          const py = ev.clientY - rect.top;
-          if (state.dragging) {
-            const dx = ev.clientX - state.dragStartX;
-            const dy = ev.clientY - state.dragStartY;
-            if (Math.hypot(dx, dy) > 4) state.dragMoved = true;
-            state.panX = state.dragOrigPanX + dx;
-            state.panY = state.dragOrigPanY + dy;
-            draw();
+        function showLocation() {
+          const previous = layer;
+          layer = layers.find((item) => location.hash === stepLink(item.id));
+          overview.hidden = Boolean(layer);
+          detail.hidden = !layer;
+          if (!layer) {
+            if (previous) {
+              const link = floors.querySelector(`[href="#layer-${previous.id}"]`);
+              link.focus({ preventScroll: true });
+              window.scrollTo(0, 0);
+              link.scrollIntoView({ block: "nearest" });
+            }
             return;
           }
-          const hit = hitTest(px, py);
-          if (hit !== state.hoveredId) {
-            state.hoveredId = hit;
-            canvas.classList.toggle('hovering', Boolean(hit));
-            draw();
+          const { id, name, question, modes, first } = layer;
+          for (const field of detail.querySelectorAll("[data-layers]")) {
+            field.classList.toggle("here", field.dataset.layers.includes(id));
           }
+          const next = layers.find((item) => item.id === id - 1);
+          detail.querySelector(".paging").innerHTML = `<a href="#overview">← 六层全景</a>
+      <span class="ref">金融云　/　华为云 Stack 8.5</span>
+      ${next ? `<a href="${stepLink(id - 1)}">下一层 · ${next.name} →</a>` : `<a href="${document.querySelector(".fold-links a:last-child").href}">断电演练 →</a>`}`;
+          const heading = detail.querySelector("h2");
+          heading.textContent = question;
+          detail.querySelector(".cabin-kicker").textContent = "L" + id + "　" + name;
+          controls.hidden = !modes;
+          controls.innerHTML = modes
+            ? `<div class="switch" role="group" aria-label="切换示例">${modes
+                .map((text, i) => `<button type="button" value="${i}" aria-pressed="${i === 0}">${text}</button>`)
+                .join("")}</div>`
+            : "";
+          mode = 0;
+          selection = first;
+          renderMap();
+          window.scrollTo(0, 0);
+          heading.focus({ preventScroll: true });
+        }
+        if (location.protocol === "file:") {
+          for (const link of document.querySelectorAll('a[href^="/"]')) {
+            link.href = "https://tianyuantong.github.io" + link.getAttribute("href");
+          }
+        }
+        window.addEventListener("hashchange", showLocation);
+        window.addEventListener("keydown", (event) => {
+          if (event.key === "Escape" && layer) location.hash = "overview";
         });
-        canvas.addEventListener('pointerup', ev => {
-          if (!state.dragging) return;
-          state.dragging = false;
-          canvas.classList.remove('dragging');
-          if (!state.dragMoved) {
-            const rect = canvas.getBoundingClientRect();
-            const hit = hitTest(ev.clientX - rect.left, ev.clientY - rect.top);
-            if (hit) {
-              state.selectedId = hit;
-              renderInspector(hit);
-              draw();
-            }
-          }
-        });
-        canvas.addEventListener('wheel', ev => {
-          ev.preventDefault();
-          state.zoom = Math.max(0.65, Math.min(2.2, state.zoom * (ev.deltaY < 0 ? 1.08 : 0.925)));
-          draw();
-        }, { passive: false });
-
-        window.addEventListener('themechange', draw);
-        new ResizeObserver(resizeCanvas).observe(canvas);
-      }
-
-      let lastTs = 0;
-      function tick(ts) {
-        if (!state.animating || !detail.open) return;
-        if (!lastTs) lastTs = ts;
-        const dt = Math.min(0.05, (ts - lastTs) / 1000);
-        lastTs = ts;
-        state.time += dt;
-
-        // Smooth Manim-style easing for stair morph & layer reveals
-        state.stairAmount += (state.targetStair - state.stairAmount) * Math.min(1, dt * 6.5);
-        for (let i = 1; i <= 6; i++) {
-          const target = i <= state.act ? 1 : 0;
-          state.layerReveal[i] += (target - state.layerReveal[i]) * Math.min(1, dt * 5.2);
-          if (Math.abs(target - state.layerReveal[i]) < 0.005) state.layerReveal[i] = target;
-        }
-
-        // Auto-advance 6-act story every 3.4s
-        if (state.storyPlaying) {
-          state.storyTimer += dt;
-          if (state.storyTimer >= 3.4) {
-            state.storyTimer = 0;
-            if (state.act < 6) {
-              setAct(state.act + 1, false);
-            } else {
-              state.storyPlaying = false;
-              document.getElementById('btn-play-story').textContent = '▶ 自动逐幕搭建';
-            }
-          }
-        }
-
-        draw();
-        requestAnimationFrame(tick);
-      }
-
-      const detail = document.querySelector(".canvas-detail");
-      let initialized = false;
-      detail.addEventListener("toggle", () => {
-        if (!detail.open) return;
-        if (!initialized) {
-          initControls();
-          renderInspector('lens-overview');
-          updateSubtitle();
-          initialized = true;
-        }
-        resizeCanvas();
-        if (state.animating) requestAnimationFrame(tick);
-      });
-    })();
-  </script>
-</body>
+        showLocation();
+      })();
+    </script>
+  </body>
 </html>

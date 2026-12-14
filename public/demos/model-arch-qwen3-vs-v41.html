@@ -49,12 +49,6 @@
       border-color: var(--primary);
       font-weight: 600;
     }
-    .act-btn[aria-pressed="true"] {
-      border-color: var(--primary);
-      background: color-mix(in srgb, var(--primary) 16%, var(--card));
-      color: var(--foreground);
-      font-weight: 600;
-    }
     .mono-num {
       font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
       font-variant-numeric: tabular-nums;
@@ -77,9 +71,99 @@
     </div>
   </section>
   <p class="cabin-tip">图里只画出几层，方便比较两种记法。具体层数和参数在下方的完整图里。</p>
-  <details class="canvas-detail">
-    <summary>展开完整模型图与参数</summary>
-    <p class="cabin-tip">完整图可以左右滑动，点图里的部件看细节。</p>
+  <details class="canvas-detail" id="technical">
+    <summary>打开模型分层图</summary>
+    <div class="chapter-strip">
+      <button type="button" id="prev-act" aria-label="上一幕">←</button>
+      <select id="act" aria-label="选择详图步骤">
+          <option value="1">1 / 6　每层留一份缓存</option>
+          <option value="2">2 / 6　读输入和写答案</option>
+          <option value="3">3 / 6　选择专家</option>
+          <option value="4">4 / 6　查主机内存</option>
+          <option value="5">5 / 6　保留长距离信息</option>
+          <option value="6">6 / 6　两种模型对照</option>
+      </select>
+      <button type="button" id="next-act" aria-label="下一幕">→</button>
+      <button type="button" id="btn-play-story">自动演示</button>
+    </div>
+    <div class="space-y-3">
+      <div class="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_350px] gap-4 items-start">
+        <figure class="m-0 bg-[var(--card)] border border-[var(--border)] rounded-xl overflow-hidden">
+          <div class="pan-area" tabindex="0" aria-label="图面，窄屏可以左右滑动"><canvas
+            id="arch-canvas"
+            class="stage-canvas"
+            role="img"
+            aria-label="模型分层图，可以通过步骤和下方的部件列表阅读。"
+          ></canvas></div>
+
+          <!-- 3b1b Subtitle Strip -->
+          <div aria-live="polite" class="px-4 py-2.5 border-t border-[var(--border)] bg-[var(--background)] text-xs leading-relaxed flex flex-wrap items-center justify-between gap-2">
+            <span id="subtitle-text" class="text-[var(--foreground)] font-medium"></span>
+          </div>
+
+          <small class="pan-tip">左右滑动看全图</small>
+        </figure>
+
+        <!-- Right-Side Technical Spec Inspector -->
+        <aside class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 space-y-3" aria-label="架构构件详情与字节算账">
+          <div class="space-y-1.5">
+            <label for="component-select">点图或选择部件</label>
+            <select id="component-select" class="w-full min-h-9 px-2.5 py-1.5 text-xs rounded-lg border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)] cursor-pointer"></select>
+          </div>
+          <p id="component-note" aria-live="polite"></p>
+          <details id="component-more">
+            <summary>原理与实现</summary>
+            <div id="inspector-body"></div>
+          </details>
+        </aside>
+      </div>
+
+      <!-- Accessible Semantic Side-by-Side Table -->
+      <details class="view-settings">
+        <summary>调视角、选路径</summary>
+          <div class="flex flex-wrap items-center gap-2 text-xs">
+            <div class="flex items-center gap-1" role="group" aria-label="排布方式">
+              <button type="button" class="pill-btn min-h-8 px-2.5 py-1 rounded-lg border border-[var(--border)] bg-[var(--background)] cursor-pointer" data-layout="stack" aria-pressed="true">低倾角立体</button>
+              <button type="button" class="pill-btn min-h-8 px-2.5 py-1 rounded-lg border border-[var(--border)] bg-[var(--background)] cursor-pointer" data-layout="stair" aria-pressed="false">阶梯摊开</button>
+            </div>
+            <label for="explode-range" class="flex items-center gap-1.5 text-[var(--muted-foreground)]">
+              <span>层距</span>
+              <input id="explode-range" type="range" min="0.82" max="1.32" step="0.01" value="1.05" class="w-20 accent-[var(--primary)] cursor-pointer">
+              <span id="explode-readout" class="mono-num text-[var(--foreground)] w-9">1.05×</span>
+            </label>
+            <div class="flex items-center gap-1">
+              <button type="button" id="btn-zoom-out" class="min-h-8 min-w-8 px-2 py-1 rounded-lg border border-[var(--border)] bg-[var(--background)] cursor-pointer" aria-label="缩小视图">−</button>
+              <button type="button" id="btn-zoom-in" class="min-h-8 min-w-8 px-2 py-1 rounded-lg border border-[var(--border)] bg-[var(--background)] cursor-pointer" aria-label="放大视图">+</button>
+              <button type="button" id="btn-reset-view" class="min-h-8 px-2 py-1 rounded-lg border border-[var(--border)] bg-[var(--background)] cursor-pointer">重置</button>
+              <button type="button" id="btn-toggle-anim" class="min-h-8 px-2.5 py-1 rounded-lg border border-[var(--border)] bg-[var(--background)] cursor-pointer">暂停动效</button>
+            </div>
+          </div>
+
+        <div class="flex flex-wrap items-center gap-1.5 pt-2 border-t border-[var(--border)] text-xs" role="group" aria-label="推理阶段与数据流透视">
+          <span class="text-[var(--muted-foreground)] mr-1">数据流透视：</span>
+          <button type="button" class="pill-btn min-h-7 px-2.5 py-0.5 rounded-md border border-[var(--border)] bg-[var(--background)] cursor-pointer" data-lens="overview" aria-pressed="true">全部路径</button>
+          <button type="button" class="pill-btn min-h-7 px-2.5 py-0.5 rounded-md border border-[var(--border)] bg-[var(--background)] cursor-pointer" data-lens="prefill" aria-pressed="false">读输入</button>
+          <button type="button" class="pill-btn min-h-7 px-2.5 py-0.5 rounded-md border border-[var(--border)] bg-[var(--background)] cursor-pointer" data-lens="decode" aria-pressed="false">生成回答</button>
+          <button type="button" class="pill-btn min-h-7 px-2.5 py-0.5 rounded-md border border-[var(--border)] bg-[var(--background)] cursor-pointer" data-lens="kv-anatomy" aria-pressed="false">比较缓存</button>
+        </div>
+        <p>拖动画面平移，用加减号缩放。按住 Alt 滚动也能缩放。</p>
+      </details>
+      <details class="map-key">
+        <summary>读图例与参数说明</summary>
+        <figure><figcaption class="px-4 py-2 border-t border-[var(--border)] flex flex-wrap items-center gap-4 text-[11px] text-[var(--muted-foreground)]">
+            <span class="inline-flex items-center gap-1.5">
+              <span class="inline-block w-4 h-0.5 bg-[#58C4DD]"></span>Prefill 8B 截断流 / 主干数据流
+            </span>
+            <span class="inline-flex items-center gap-1.5">
+              <span class="inline-block w-4 h-0.5 bg-[#83C167]"></span>Decode 16B 全链路 / 跨层 KV 复用射线
+            </span>
+            <span class="inline-flex items-center gap-1.5">
+              <span class="inline-block w-4 h-0 border-t-2 border-dashed border-[#F0AC5F]"></span>4 层全局 KV 锚点 (L2/8/14/20) / CED L20 投影
+            </span>
+            <span class="inline-flex items-center gap-1.5">
+              <span class="inline-block w-4 h-0 border-t-2 border-dotted border-[#C792EA]"></span>Engram PCIe 5.0 异步预取 / DSpark 草稿特征
+            </span>
+          </figcaption></figure>
     <header class="bg-[var(--card)] border border-[var(--border)] rounded-xl px-4 py-3 space-y-2.5">
       <div class="flex flex-wrap items-center justify-between gap-2">
         <div class="flex flex-wrap items-center gap-2.5">
@@ -106,98 +190,9 @@
         </li>
       </ul>
     </header>
-
-    <div class="space-y-3">
-      <!-- Story Mode Scrubber + Lenses -->
-      <section aria-label="3b1b 分镜剧本与视角控制" class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-3 space-y-2.5">
-        <div class="flex flex-wrap items-center justify-between gap-2">
-          <div class="flex flex-wrap items-center gap-1.5" role="group" aria-label="6 幕分镜演进">
-            <button type="button" id="btn-play-story" class="min-h-8 px-3 py-1 text-xs rounded-lg border border-[var(--primary)] bg-[var(--primary)] text-[var(--primary-foreground)] font-medium cursor-pointer">
-              ▶ 自动逐幕演进
-            </button>
-            <button type="button" class="act-btn min-h-8 px-2.5 py-1 text-xs rounded-lg border border-[var(--border)] bg-[var(--background)] cursor-pointer" data-act="1" aria-pressed="false">1 Qwen3-8B 基线</button>
-            <button type="button" class="act-btn min-h-8 px-2.5 py-1 text-xs rounded-lg border border-[var(--border)] bg-[var(--background)] cursor-pointer" data-act="2" aria-pressed="false">2 CED 双塔拆分</button>
-            <button type="button" class="act-btn min-h-8 px-2.5 py-1 text-xs rounded-lg border border-[var(--border)] bg-[var(--background)] cursor-pointer" data-act="3" aria-pressed="false">3 MoE &amp; mHC</button>
-            <button type="button" class="act-btn min-h-8 px-2.5 py-1 text-xs rounded-lg border border-[var(--border)] bg-[var(--background)] cursor-pointer" data-act="4" aria-pressed="false">4 Engram 卸载</button>
-            <button type="button" class="act-btn min-h-8 px-2.5 py-1 text-xs rounded-lg border border-[var(--border)] bg-[var(--background)] cursor-pointer" data-act="5" aria-pressed="false">5 4层KV &amp; SWA</button>
-            <button type="button" class="act-btn min-h-8 px-2.5 py-1 text-xs rounded-lg border border-[var(--border)] bg-[var(--background)] cursor-pointer" data-act="6" aria-pressed="true">6 双模型同屏对照</button>
-          </div>
-
-          <div class="flex flex-wrap items-center gap-2 text-xs">
-            <div class="flex items-center gap-1" role="group" aria-label="排布方式">
-              <button type="button" class="pill-btn min-h-8 px-2.5 py-1 rounded-lg border border-[var(--border)] bg-[var(--background)] cursor-pointer" data-layout="stack" aria-pressed="true">低倾角立体</button>
-              <button type="button" class="pill-btn min-h-8 px-2.5 py-1 rounded-lg border border-[var(--border)] bg-[var(--background)] cursor-pointer" data-layout="stair" aria-pressed="false">阶梯摊开</button>
-            </div>
-            <label for="explode-range" class="flex items-center gap-1.5 text-[var(--muted-foreground)]">
-              <span>层距</span>
-              <input id="explode-range" type="range" min="0.82" max="1.32" step="0.01" value="1.05" class="w-20 accent-[var(--primary)] cursor-pointer">
-              <span id="explode-readout" class="mono-num text-[var(--foreground)] w-9">1.05×</span>
-            </label>
-            <div class="flex items-center gap-1">
-              <button type="button" id="btn-zoom-out" class="min-h-8 min-w-8 px-2 py-1 rounded-lg border border-[var(--border)] bg-[var(--background)] cursor-pointer" aria-label="缩小视图">−</button>
-              <button type="button" id="btn-zoom-in" class="min-h-8 min-w-8 px-2 py-1 rounded-lg border border-[var(--border)] bg-[var(--background)] cursor-pointer" aria-label="放大视图">+</button>
-              <button type="button" id="btn-reset-view" class="min-h-8 px-2 py-1 rounded-lg border border-[var(--border)] bg-[var(--background)] cursor-pointer">重置</button>
-              <button type="button" id="btn-toggle-anim" class="min-h-8 px-2.5 py-1 rounded-lg border border-[var(--border)] bg-[var(--background)] cursor-pointer">暂停动效</button>
-            </div>
-          </div>
-        </div>
-
-        <div class="flex flex-wrap items-center gap-1.5 pt-2 border-t border-[var(--border)] text-xs" role="group" aria-label="推理阶段与数据流透视">
-          <span class="text-[var(--muted-foreground)] mr-1">数据流透视：</span>
-          <button type="button" class="pill-btn min-h-7 px-2.5 py-0.5 rounded-md border border-[var(--border)] bg-[var(--background)] cursor-pointer" data-lens="overview" aria-pressed="true">全景均衡</button>
-          <button type="button" class="pill-btn min-h-7 px-2.5 py-0.5 rounded-md border border-[var(--border)] bg-[var(--background)] cursor-pointer" data-lens="prefill" aria-pressed="false">Prefill 路径（仅 8B + 尾 140 截断）</button>
-          <button type="button" class="pill-btn min-h-7 px-2.5 py-0.5 rounded-md border border-[var(--border)] bg-[var(--background)] cursor-pointer" data-lens="decode" aria-pressed="false">Decode 路径（16B + Engram 预取 + DSpark）</button>
-          <button type="button" class="pill-btn min-h-7 px-2.5 py-0.5 rounded-md border border-[var(--border)] bg-[var(--background)] cursor-pointer" data-lens="kv-anatomy" aria-pressed="false">KV 压缩解剖（144 KiB → 890 B）</button>
-        </div>
-      </section>
-
-      <!-- Main 2.5D Canvas + Right Inspector -->
-      <div class="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_350px] gap-4 items-start">
-        <figure class="m-0 bg-[var(--card)] border border-[var(--border)] rounded-xl overflow-hidden">
-          <canvas
-            id="arch-canvas"
-            class="stage-canvas"
-            role="img"
-            aria-label="3Blue1Brown 风格 2.5D 模型架构对比剖面图：左侧展示 Qwen3-8B（36 层稠密 GQA+QK-Norm、每层产出 BF16 KV 合计 144 KiB/tok、512K 需 72 GiB），右侧展示 DeepSeek-V4.1-Flash（40 层 CED 前 20 编码器与后 20 解码器、MoE 384 选 6+1、mHC 4 流残差、Host DRAM 卸载 Engram 196.6B 经 PCIe 异步预取、仅 L2/8/14/20 产出全局 FP4+MXFP4 KV 约 890 B/tok、512K 仅 445 MiB 与每层定长 SWA 环形缓冲）。"
-          ></canvas>
-
-          <!-- 3b1b Subtitle Strip -->
-          <div aria-live="polite" class="px-4 py-2.5 border-t border-[var(--border)] bg-[var(--background)] text-xs leading-relaxed flex flex-wrap items-center justify-between gap-2">
-            <span id="subtitle-text" class="text-[var(--foreground)] font-medium"></span>
-            <span class="text-[11px] text-[var(--muted-foreground)] shrink-0">拖拽平移 · 滚轮缩放 · 点击任意立体块查公式与字节账</span>
-          </div>
-
-          <figcaption class="px-4 py-2 border-t border-[var(--border)] flex flex-wrap items-center gap-4 text-[11px] text-[var(--muted-foreground)]">
-            <span class="inline-flex items-center gap-1.5">
-              <span class="inline-block w-4 h-0.5 bg-[#58C4DD]"></span>Prefill 8B 截断流 / 主干数据流
-            </span>
-            <span class="inline-flex items-center gap-1.5">
-              <span class="inline-block w-4 h-0.5 bg-[#83C167]"></span>Decode 16B 全链路 / 跨层 KV 复用射线
-            </span>
-            <span class="inline-flex items-center gap-1.5">
-              <span class="inline-block w-4 h-0 border-t-2 border-dashed border-[#F0AC5F]"></span>4 层全局 KV 锚点 (L2/8/14/20) / CED L20 投影
-            </span>
-            <span class="inline-flex items-center gap-1.5">
-              <span class="inline-block w-4 h-0 border-t-2 border-dotted border-[#C792EA]"></span>Engram PCIe 5.0 异步预取 / DSpark 草稿特征
-            </span>
-          </figcaption>
-        </figure>
-
-        <!-- Right-Side Technical Spec Inspector -->
-        <aside class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 space-y-3" aria-label="架构构件详情与字节算账">
-          <div class="space-y-1.5">
-            <label for="component-select" class="block text-xs font-medium text-[var(--muted-foreground)]">点击立体构件，或快速切换检视模块：</label>
-            <select id="component-select" class="w-full min-h-9 px-2.5 py-1.5 text-xs rounded-lg border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)] cursor-pointer"></select>
-          </div>
-          <div id="inspector-body" aria-live="polite" class="space-y-3 pt-2 border-t border-[var(--border)] text-xs leading-relaxed"></div>
-        </aside>
-      </div>
-
-      <!-- Accessible Semantic Side-by-Side Table -->
-      <details class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-4">
-        <summary class="text-sm font-medium cursor-pointer select-none">
-          展开查看：Qwen3-8B vs DeepSeek-V4.1-Flash 核心参数、精度与显存硬底账对照表
-        </summary>
+      </details>
+      <details>
+        <summary>对照两种模型的参数和缓存</summary>
         <div class="mt-3 overflow-x-auto">
           <table class="w-full border-collapse text-xs text-left">
             <caption class="text-left text-[var(--muted-foreground)] pb-2">
@@ -273,39 +268,40 @@
         1: {
           mode: 'qwen-solo',
           mod: 'qwen-block',
-          subtitle: '第 1 幕 · 起点 Qwen3-8B：36 层完全同构的稠密单塔（GQA 32Q:8KV + QK-Norm + SwiGLU），单路残差直上直下，但 36 层每层都吐出 BF16 KV（合计 144 KiB/tok）。'
+          subtitle: 'Qwen3 每层都保存自己的键和值。读一个新词时，各层都要取回前文留下的记录。'
         },
         2: {
           mode: 'v41-ced',
           mod: 'v41-ced',
-          subtitle: '第 2 幕 · 破局① CED 因果编码器-解码器：40 层从中间劈成左塔 Encoder（L0–19）与右塔 Decoder（L20–39）；Prefill 大部分 token 止步 L19（仅激活 8B），L20 一次性投影全局 KV！'
+          subtitle: '左边先处理输入，右边接着生成。看两组层之间的连接，哪些结果会交给下一组？'
         },
         3: {
           mode: 'v41-moe',
           mod: 'v41-moe',
-          subtitle: '第 3 幕 · 破局② MoE 384 选 6+1 & mHC：主干扩到 ~552B 但每步只亮 6 个路由专家（MXFP4）+ 1 个共享专家（FP8），总主干仅 320–330 GB；残差通道由 1 路扩为 4 路双随机流形（mHC）。'
+          subtitle: '每个位置只用到一小部分专家。看同一层中被选中的几组参数。'
         },
         4: {
           mode: 'v41-engram',
           mod: 'v41-engram',
-          subtitle: '第 4 幕 · 破局③ Engram 196.6B 条件记忆：静态 N-gram 查找表（FP8 183–189 GiB）整表卸载到 CPU 锁页内存，靠 token ID 确定性哈希提前走 PCIe 5.0 异步预取，门控注入早期层！'
+          subtitle: '模型先按文字组合查表，再把用到的记录从主机内存送到显卡。'
         },
         5: {
           mode: 'v41-kv',
           mod: 'v41-kv-anchors',
-          subtitle: '第 5 幕 · 破局④ 仅 4 层产出全局 KV（L2, 8, 14, 20）：前 3 层再做 2× token 压缩 + FP4 Main KV（720B）+ MXFP4 Indexer K（170B）= 仅 ~890 B/tok！每层 SWA 128+6 环形缓冲留内存池做有界重放。'
+          subtitle: '沿着标记找出保留长距离信息的层。其余层可以只记最近的一段。'
         },
         6: {
           mode: 'compare',
           mod: 'compare-overview',
-          subtitle: '第 6 幕 · 双模型同屏对照：左塔 Qwen3-8B（512K 吃掉 72 GiB KV）对比右侧 DeepSeek-V4.1-Flash（主干 552B + Engram 196.6B，512K 全局 KV 却只有 445 MiB — 整整小了 166 倍！）。'
+          subtitle: '比较两边长期保存的记录。短窗口和查表用的内存要另算。'
         }
       };
 
       const MODULES = {
         'compare-overview': {
           tag: '全景对比 · Qwen3-8B vs DeepSeek-V4.1-Flash',
-          title: '从经典稠密单塔到极致稀疏记忆双塔',
+          title: '两种缓存布局',
+          note: '先看哪几层留下历史。即使两边处理的是同一句话，每个位置需要保存的数据量也会不同。',
           subtitle: '为什么 748B 巨兽的 KV Cache 反而是 8B 小模型的 1/166？',
           specs: [
             'Qwen3-8B（左）：36 层均匀稠密，每层 8 个 KV 头 × 128 维 × BF16 → 144 KiB/tok；512K 上下文单条 KV 高达 72 GiB。',
@@ -318,7 +314,8 @@
         },
         'qwen-block': {
           tag: 'Qwen3-8B · 单层微架构 (nanovllm/models/qwen3.py)',
-          title: '36 层均匀稠密块：GQA (32:8) + QK-Norm + SwiGLU',
+          title: 'Qwen3 的计算层',
+          note: '这些层的计算结构一样，但各有自己的参数。一个词要逐层传递，每层都留下供后续查询的记录。',
           subtitle: 'hidden_size=4096 · intermediate=12288 · head_dim=128 · vocab=151,936',
           specs: [
             '注意力子层：qkv_proj 拆出 32 个 Q 头和 8 个 KV 头（4:1 GQA），先对 Q、K 分别过头维 RMSNorm（QK-Norm，去掉 QKV bias），再加 RoPE（base=1e6）进 FlashAttention。',
@@ -331,7 +328,8 @@
         },
         'qwen-kv': {
           tag: 'Qwen3-8B · 巨型 BF16 KV 储罐',
-          title: '36/36 全层产出 BF16 KV：144 KiB/token',
+          title: 'Qwen3 的历史记录',
+          note: '对话越长，每层保留的键和值就越多。算总量时，要乘上层数和历史长度。',
           subtitle: '512K 单条请求吃掉 72 GiB 显存（快塞满整张 96G H20）',
           specs: [
             '虽然 GQA 把 KV 头从 32 压到了 8（比 MHA 省 4×），但 36 层每一层都必须独立计算并缓存完整序列长度的 K 和 V。',
@@ -344,7 +342,8 @@
         },
         'v41-ced': {
           tag: 'DeepSeek-V4.1-Flash · CED 非对称双塔（40 层）',
-          title: 'Causal Encoder（L0–19）+ Decoder（L20–39）',
+          title: '编码和生成',
+          note: '输入可以一起读，生成时却要接着上一个词往下写。两条路径经过的计算层不同。',
           subtitle: 'Prefill 激活 8B / Decode 激活 16B · 受 YOCO 启发',
           specs: [
             '前 20 层（L0–L19）是因果编码器：每个位置仍只看前文，负责消化百万级超长输入并产出顶层隐状态 H_19。',
@@ -357,7 +356,8 @@
         },
         'v41-moe': {
           tag: 'DeepSeek-V4.1-Flash · 稀疏条件计算主干',
-          title: 'MoE 384 路由专家选 6 + 1 共享专家（~552B 主干）',
+          title: '路由与专家',
+          note: '路由决定这个位置交给哪几组参数。一次用得少，不代表整套模型需要存放的参数也少。',
           subtitle: '原生路由专家 MXFP4 + 稠密 FP8 ≈ 320–330 GB',
           specs: [
             '每层 MoE 含 384 个细粒度路由专家（每个 token 经路由器选 Top-6 激活）外加 1 个常驻共享专家（n_routed_experts=384, top_k=6, n_shared=1）。',
@@ -370,7 +370,8 @@
         },
         'v41-mhc': {
           tag: 'DeepSeek-V4.1-Flash · 新一代残差高速公路',
-          title: 'mHC（流形约束超连接）：4 路并行双随机残差流',
+          title: '多路残差',
+          note: '保留多路中间结果，下一层再对这些结果做组合。可以沿着图里的平行线看它们怎么汇合。',
           subtitle: 'Birkhoff 多面体约束（Sinkhorn-Knopp）+ Mega-mHC 单趟融合核',
           specs: [
             '把标准 Transformer 单条 hidden_size=5120 的残差公路扩宽为 4 条并行隐状态流，层间用动态混合矩阵交互信息，大幅增强表征容量而不成倍增加线性层 FLOPs。',
@@ -383,7 +384,8 @@
         },
         'v41-engram': {
           tag: 'DeepSeek-V4.1-Flash · 独立条件记忆轴（CPU 卸载）',
-          title: 'Engram 196.6B 查找表（FP8 约 183–189 GiB）',
+          title: '主机上的查找表',
+          note: '常见片段可以按编号查表。表放在主机上能省显存，查到的内容还要及时传回来。',
           subtitle: '确定性多头 N-gram O(1) 哈希查表 · Host Pinned DRAM + PCIe 异步预取',
           specs: [
             '与 MoE（条件计算）平行的条件记忆轴：先做词表压缩合并大小写/形态等价词，再对局部 2/3/4-gram 做确定性多头哈希，O(1) 查表取出静态语义向量，经上下文感知门控（α_t）压制哈希碰撞噪声后注入早期/中层残差流（如 L1、L14）。',
@@ -396,7 +398,8 @@
         },
         'v41-kv-anchors': {
           tag: 'DeepSeek-V4.1-Flash · CSA2 全局 KV 四大锚点',
-          title: '仅 L2, L8, L14, L20 共 4 层产出全局 KV（~890 B/tok）',
+          title: '长期保留的记录',
+          note: '图中标出的层负责留下长距离信息。对照短窗口，看哪些数据会随对话长度一起增长。',
           subtitle: 'FP4 Main KV (720 B) + MXFP4 Indexer K (170 B) · Top-512 稀疏读',
           specs: [
             '40 层里只有 kv_source_layer_ids = [2, 8, 14, 20] 真正计算并存储全局 KV；其余全局注意力层按 CSA2 静态模式运行 Reindex（复用 KV、重算 Top-512 索引）或 Reuse（连 KV 带 Top-512 索引一起直接复用）。',
@@ -409,7 +412,8 @@
         },
         'v41-swa': {
           tag: 'DeepSeek-V4.1-Flash · 全层局部滑窗与有界重放',
-          title: '全 40 层 SWA（W=128+6 环形缓冲）+ Bounded Replay',
+          title: '滑动窗口',
+          note: '只留下最近的一段。写入新词时，最旧的位置可以循环使用。',
           subtitle: 'FP8 528 B/tok · 常数体积不随上下文增长 · 严禁落 SSD',
           specs: [
             'L0–L1 纯 SWA，L2–L39 每层并行配 SWA（看最近 W=128 个 token + 6 个投机回退位 = 134 槽环形缓冲）；对量化敏感故保留 FP8（512 B 数据 + 16 B 缩放 = 528 B/tok）。',
@@ -422,7 +426,8 @@
         },
         'v41-dspark': {
           tag: 'DeepSeek-V4.1-Flash · 原生投机解码引擎',
-          title: 'DSpark（读 L37–L39 隐状态 + 置信度变长验证）',
+          title: '草稿与验证',
+          note: '用已有的中间结果先猜几个词，再请大模型一起检查。猜得越准，越可能少跑几轮。',
           subtitle: 'block_size=5 · Markov 低秩串行头 · 突破高并发 Decode 带宽墙',
           specs: [
             '直接读取 Decoder 末三层（dspark_target_layer_ids = [37, 38, 39]）的隐状态，一次并行草拟最多 5 个 token，并叠加轻量 Markov 头补回相邻 token 依赖。',
@@ -893,7 +898,7 @@
         if (a <= 0.04) return;
         ctx.save();
         ctx.globalAlpha = a;
-        const fs = Math.max(10.5, Math.min(12.5, opts.size || 11));
+        const fs = Math.max(12, Math.min(14, opts.size || 12));
         ctx.font = `600 ${fs}px -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif`;
         const w = ctx.measureText(text).width + (opts.dot ? 19 : 12);
         const h = fs + 7;
@@ -925,6 +930,7 @@
       }
 
       function drawRay(cam, p3D, dx, dy, text, pal, opts = {}) {
+        if (state.act === 6 && state.lens === 'overview') return;
         const a = modAlpha(opts.id, opts.alpha ?? 1);
         if (a <= 0.05) return;
         const p = iso(p3D[0], p3D[1], p3D[2], cam, p3D[3] || 0);
@@ -1039,21 +1045,21 @@
 
           // Clean labels for Qwen3-8B
           const qTop = iso((qx0 + qx1) * 0.5, (qy0 + qy1) * 0.5, 0.7 + 5 * zStepQ + 1.55, cam, 4.5);
-          drawTag(qTop.x, qTop.y, 'Qwen3-8B · 36 层均匀稠密 (8.2B)', pal, { dot: pal.teal, size: 11.5, alpha: qa });
+          drawTag(qTop.x, qTop.y, 'Qwen3-8B · 36 层', pal, { dot: pal.teal, size: 11.5, alpha: qa });
 
           const qBot = iso((qx0 + qx1) * 0.5, qy1 + 1.1, -0.55, cam, 0);
-          drawTag(qBot.x, qBot.y, 'BF16 权重 16.4 GB · 全层全算', pal, { size: 10.5, alpha: modAlpha('qwen-block', qa) });
+          drawTag(qBot.x, qBot.y, '每层都算', pal, { size: 10.5, alpha: modAlpha('qwen-block', qa) });
 
           const qKvTop = iso(-5.0, 5.1, 5.85, cam, 0);
-          drawTag(qKvTop.x, qKvTop.y, '36层全存: 144 KiB/tok', pal, { dot: pal.coral, size: 10.5, alpha: modAlpha('qwen-kv', qa) });
+          drawTag(qKvTop.x, qKvTop.y, '每词 144 KiB', pal, { dot: pal.coral, size: 10.5, alpha: modAlpha('qwen-kv', qa) });
           const qKvBot = iso(-5.0, 5.1, -0.55, cam, 0);
-          drawTag(qKvBot.x, qKvBot.y, '512K 需 72 GiB!', pal, { color: pal.coral, size: 10.5, alpha: modAlpha('qwen-kv', qa) });
+          drawTag(qKvBot.x, qKvBot.y, '512K 需 72 GiB', pal, { color: pal.coral, size: 10.5, alpha: modAlpha('qwen-kv', qa) });
 
           // Extra anatomy labels in Act 1 solo mode
           if (state.act === 1) {
-            drawRay(cam, [qx0, (qy0 + qy1) * 0.5, 0.7 + 3 * zStepQ + 0.25, 2.7], -18, 0, 'GQA 32Q:8KV + QK-Norm + RoPE', pal, { id: 'qwen-block', dot: pal.teal, alpha: qa });
-            drawRay(cam, [qx0, (qy0 + qy1) * 0.5, 0.7 + 2 * zStepQ + 0.25, 1.8], -18, 0, 'SwiGLU (4096 → 12288 → 4096)', pal, { id: 'qwen-block', dot: pal.gold, alpha: qa });
-            drawRay(cam, [qx0, (qy0 + qy1) * 0.5, 0.7 + 1 * zStepQ + 0.25, 0.9], -18, 0, '单路残差流 (1×)', pal, { id: 'qwen-block', dot: pal.green, alpha: qa });
+            drawRay(cam, [qx0, (qy0 + qy1) * 0.5, 0.7 + 3 * zStepQ + 0.25, 2.7], -18, 0, '分组注意力', pal, { id: 'qwen-block', dot: pal.teal, alpha: qa });
+            drawRay(cam, [qx0, (qy0 + qy1) * 0.5, 0.7 + 2 * zStepQ + 0.25, 1.8], -18, 0, '前馈网络', pal, { id: 'qwen-block', dot: pal.gold, alpha: qa });
+            drawRay(cam, [qx0, (qy0 + qy1) * 0.5, 0.7 + 1 * zStepQ + 0.25, 0.9], -18, 0, '残差连接', pal, { id: 'qwen-block', dot: pal.green, alpha: qa });
           }
         }
 
@@ -1091,7 +1097,7 @@
             id: 'v41-moe', alpha: va * 0.72, hiStroke: pal.hiStroke
           });
           const hbmLbl = iso(4.8, -3.2, -0.68, cam, 0);
-          drawTag(hbmLbl.x, hbmLbl.y, 'GPU HBM · 主干 ~552B (MXFP4 路由 + FP8 稠密 ≈ 320–330 GB)', pal, {
+          drawTag(hbmLbl.x, hbmLbl.y, '主干权重', pal, {
             dot: pal.teal, size: 10.5, alpha: modAlpha('v41-moe', va)
           });
 
@@ -1126,9 +1132,9 @@
 
             // Host Engram Labels
             const engTop = iso(-1.7, 2.15, 6.95, cam, 0);
-            drawTag(engTop.x, engTop.y, 'Engram 196.6B (Host DRAM)', pal, { dot: pal.lavender, size: 11, alpha: pcieA });
+            drawTag(engTop.x, engTop.y, '主机查表', pal, { dot: pal.lavender, size: 11, alpha: pcieA });
             const engSub = iso(-1.7, 2.15, -0.75, cam, 0);
-            drawTag(engSub.x, engSub.y, 'FP8 183–189 GiB · PCIe 预取', pal, { size: 10, alpha: pcieA });
+            drawTag(engSub.x, engSub.y, '按需预取', pal, { size: 10, alpha: pcieA });
           }
 
           // --- Col 2: Causal Encoder Tower (L0–L19 · 6 clean grouped strata, zero overlap!) ---
@@ -1288,7 +1294,7 @@
             });
 
             const vKvLbl = iso(4.75, -2.55, 1.55, cam, 0);
-            drawTag(vKvLbl.x, vKvLbl.y, '4层全局KV: ~890 B/tok (512K仅445MiB)', pal, {
+            drawTag(vKvLbl.x, vKvLbl.y, '4 层保留全局记录', pal, {
               dot: pal.gold, size: 10.5, alpha: kvA
             });
           }
@@ -1317,35 +1323,35 @@
 
           // --- Clean Non-Overlapping Column Headers & Margin Callouts for V4.1-Flash ---
           const encTop = iso((ex0 + ex1) * 0.5, (ey0 + ey1) * 0.5, 0.7 + 5 * zStep + 1.55, cam, 4.25);
-          drawTag(encTop.x, encTop.y, 'Causal Encoder L0–19 (Prefill 8B)', pal, {
+          drawTag(encTop.x, encTop.y, '编码 0–19 层', pal, {
             dot: pal.teal, size: 11, alpha: modAlpha('v41-ced', va)
           });
 
           const decTop = iso((dx0 + dx1) * 0.5, (dy0 + dy1) * 0.5, 0.7 + 5 * zStep + 1.55, cam, 4.25);
-          drawTag(decTop.x, decTop.y, 'Decoder L20–39 (Decode 16B)', pal, {
+          drawTag(decTop.x, decTop.y, '生成 20–39 层', pal, {
             dot: pal.green, size: 11, alpha: modAlpha('v41-ced', va)
           });
 
           const brMid = iso(4.8, -3.2, 0.7 + 3.1 * zStep, cam, 2.0);
-          drawTag(brMid.x, brMid.y, state.lens === 'prefill' ? 'Prefill: 99%止步H₁₉ · 仅尾140进Decoder' : 'H₁₉ → L20 一次性投影全局 KV', pal, {
+          drawTag(brMid.x, brMid.y, '传递记录', pal, {
             dot: pal.gold, size: 10.5, alpha: bridgeA
           });
 
           const dsTag = iso(dx1 + 1.65, (dy0 + dy1) * 0.5, dsZ + 0.98, cam, 4.25);
-          drawTag(dsTag.x, dsTag.y, 'DSpark (L37–39)', pal, {
+          drawTag(dsTag.x, dsTag.y, 'DSpark 草稿', pal, {
             dot: pal.lavender, size: 10.5, alpha: modAlpha('v41-dspark', va)
           });
 
           // Focused right-margin ray callouts (cleanly inside open right margin, zero overlap!)
           if (state.act === 5 || state.lens === 'kv-anatomy') {
-            drawRay(cam, [dx1, dy0 + 0.5, 0.7 + 0.3, 0], 10, 0, 'L20 投影288B · 后19层全复用', pal, { id: 'v41-kv-anchors', dot: pal.gold, alpha: va });
-            drawRay(cam, [dx1, dy0 + 0.5, 0.7 + 2.5 * zStep, 2.1], 10, 0, '全层SWA 128+6 (不落盘)', pal, { id: 'v41-swa', dot: pal.green, alpha: va });
+            drawRay(cam, [dx1, dy0 + 0.5, 0.7 + 0.3, 0], 10, 0, '共用第 20 层记录', pal, { id: 'v41-kv-anchors', dot: pal.gold, alpha: va });
+            drawRay(cam, [dx1, dy0 + 0.5, 0.7 + 2.5 * zStep, 2.1], 10, 0, '局部窗口', pal, { id: 'v41-swa', dot: pal.green, alpha: va });
           } else if (state.act === 3) {
-            drawRay(cam, [dx1, dy0 + 0.5, 0.7 + 2 * zStep + 0.2, 1.7], 10, 0, 'MoE 384选6+1 (MXFP4)', pal, { id: 'v41-moe', dot: pal.coral, alpha: va });
-            drawRay(cam, [ex0, ey1, 0.7 + 3 * zStep + 0.2, 2.55], -14, 0, 'mHC 4路双随机残差', pal, { id: 'v41-mhc', dot: pal.lavender, alpha: va });
+            drawRay(cam, [dx1, dy0 + 0.5, 0.7 + 2 * zStep + 0.2, 1.7], 10, 0, '选 6 位专家', pal, { id: 'v41-moe', dot: pal.coral, alpha: va });
+            drawRay(cam, [ex0, ey1, 0.7 + 3 * zStep + 0.2, 2.55], -14, 0, '四路残差', pal, { id: 'v41-mhc', dot: pal.lavender, alpha: va });
           } else {
-            drawRay(cam, [dx1, dy0 + 0.5, 0.7 + 2 * zStep + 0.2, 1.7], 10, 0, 'L21–39 复用KV + SWA', pal, { id: 'v41-kv-anchors', dot: pal.green, alpha: va });
-            drawRay(cam, [dx1, dy0 + 0.5, 0.7 + 0.3, 0], 10, 4, '4源层: L2/8/14/20', pal, { id: 'v41-kv-anchors', dot: pal.gold, alpha: va });
+            drawRay(cam, [dx1, dy0 + 0.5, 0.7 + 2 * zStep + 0.2, 1.7], 10, 0, '复用记录', pal, { id: 'v41-kv-anchors', dot: pal.green, alpha: va });
+            drawRay(cam, [dx1, dy0 + 0.5, 0.7 + 0.3, 0], 10, 4, '第 2、8、14、20 层', pal, { id: 'v41-kv-anchors', dot: pal.gold, alpha: va });
           }
         }
       }
@@ -1375,7 +1381,7 @@
       function setActTargets(actNum) {
         if (actNum === 1) {
           state.targetQwen = 1; state.targetCed = 0; state.targetMoe = 0; state.targetEngram = 0; state.targetKv = 0;
-          state.targetCamShiftX = 14.5; state.targetCamZoomAct = 1.28;
+          state.targetCamShiftX = 14.5; state.targetCamZoomAct = 1.16;
         } else if (actNum === 2) {
           state.targetQwen = 0; state.targetCed = 1; state.targetMoe = 0; state.targetEngram = 0; state.targetKv = 0.25;
           state.targetCamShiftX = -6.8; state.targetCamZoomAct = 1.22;
@@ -1432,6 +1438,7 @@
         sub.textContent = mod.subtitle;
         head.append(badge, h2, sub);
         box.appendChild(head);
+        document.getElementById('component-note').textContent = mod.note;
 
         const sWrap = document.createElement('div');
         sWrap.className = 'space-y-1.5';
@@ -1478,9 +1485,7 @@
 
       function setAct(actNum, immediate = false) {
         state.act = actNum;
-        document.querySelectorAll('.act-btn').forEach(b => {
-          b.setAttribute('aria-pressed', String(Number(b.dataset.act) === actNum));
-        });
+        syncAct();
         setActTargets(actNum);
         if (immediate || !state.animating) snapTransitions();
         if (state.lens === 'overview') {
@@ -1499,7 +1504,24 @@
         canvas.width = Math.round(canvasW * dpr);
         canvas.height = Math.round(canvasH * dpr);
         ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        centerStage();
         draw();
+      }
+
+      const act = document.getElementById('act');
+      const prevAct = document.getElementById('prev-act');
+      const nextAct = document.getElementById('next-act');
+      function centerStage() {
+        const pane = canvas.parentElement;
+        const anchor = [.48, .49, .68, .28, .78, .5][state.act - 1];
+        pane.scrollLeft = canvas.offsetWidth * anchor - pane.clientWidth / 2;
+      }
+
+      function syncAct() {
+        centerStage();
+        act.value = String(state.act);
+        prevAct.disabled = state.act === 1;
+        nextAct.disabled = state.act === 6;
       }
 
       function initControls() {
@@ -1518,19 +1540,23 @@
 
         const playStoryBtn = document.getElementById('btn-play-story');
         const syncPlayBtn = () => {
-          playStoryBtn.textContent = state.storyPlaying ? '⏸ 暂停演进' : '▶ 自动逐幕演进';
+          playStoryBtn.textContent = state.storyPlaying ? '暂停演示' : '自动演示';
         };
 
-        document.querySelectorAll('.act-btn').forEach(btn => {
-          btn.addEventListener('click', () => {
-            state.storyPlaying = false;
-            syncPlayBtn();
-            state.lens = 'overview';
-            document.querySelectorAll('[data-lens]').forEach(b => {
-              b.setAttribute('aria-pressed', String(b.dataset.lens === 'overview'));
-            });
-            setAct(Number(btn.dataset.act));
+        function pickAct(n) {
+          state.storyPlaying = false;
+          syncPlayBtn();
+          state.lens = 'overview';
+          document.querySelectorAll('[data-lens]').forEach(b => {
+            b.setAttribute('aria-pressed', String(b.dataset.lens === state.lens));
           });
+          setAct(n);
+        }
+        act.onchange = () => pickAct(Number(act.value));
+        prevAct.onclick = () => pickAct(state.act - 1);
+        nextAct.onclick = () => pickAct(state.act + 1);
+        detail.addEventListener('guide-step', () => {
+          pickAct(Number(detail.dataset.step));
         });
 
         playStoryBtn.addEventListener('click', () => {
@@ -1623,6 +1649,10 @@
           syncAnimBtn();
         });
 
+        canvas.addEventListener('pointercancel', () => {
+          state.dragging = false;
+          canvas.classList.remove('dragging');
+        });
         canvas.addEventListener('pointerdown', ev => {
           state.dragging = true;
           state.dragMoved = false;
@@ -1634,6 +1664,7 @@
           canvas.classList.add('dragging');
         });
         canvas.addEventListener('pointermove', ev => {
+          if (ev.pointerType === 'touch' && canvas.parentElement.clientWidth < canvas.offsetWidth) return;
           const rect = canvas.getBoundingClientRect();
           const px = ev.clientX - rect.left;
           const py = ev.clientY - rect.top;
@@ -1668,6 +1699,7 @@
           }
         });
         canvas.addEventListener('wheel', ev => {
+          if (!ev.altKey) return;
           ev.preventDefault();
           state.zoom = Math.max(0.65, Math.min(2.2, state.zoom * (ev.deltaY < 0 ? 1.08 : 0.925)));
           draw();
@@ -1703,7 +1735,7 @@
               setAct(state.act + 1, false);
             } else {
               state.storyPlaying = false;
-              document.getElementById('btn-play-story').textContent = '▶ 自动逐幕演进';
+              document.getElementById('btn-play-story').textContent = '自动演示';
             }
           }
         }
@@ -1718,10 +1750,13 @@
         if (!detail.open) return;
         if (!initialized) {
           initControls();
-          setAct(6, true);
+          setAct(Number(detail.dataset.step || 1), true);
           initialized = true;
         }
         resizeCanvas();
+        if (detail.getBoundingClientRect().top > innerHeight / 3) {
+          detail.scrollIntoView({block: 'start'});
+        }
         if (state.animating) requestAnimationFrame(tick);
       });
     })();

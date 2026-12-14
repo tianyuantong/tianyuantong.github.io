@@ -733,3 +733,95 @@ html[data-theme="light"] .cabin-code {
 		margin-top: 12px;
 	}
 }
+
+/* Keep the detailed view at the same step as the short illustrated guide. */
+.canvas-detail { scroll-margin-top: 14px }
+.canvas-detail .chapter-strip { display: flex; align-items: center; gap: 8px; margin: 19px 0 12px }
+.canvas-detail .chapter-strip select { width: auto; min-width: 0; font-weight: 600; font-size: 16px }
+.canvas-detail .chapter-strip button { flex-shrink: 0; min-height: 42px }
+.canvas-detail .chapter-strip :is(#prev-act, #next-act) { min-width: 42px; font-size: 17px }
+.canvas-detail .chapter-strip #btn-play-story { margin-left: auto; background: transparent; border: 0; color: var(--primary) }
+.canvas-detail .chapter-strip button:disabled { opacity: .45; cursor: default }
+.canvas-detail #component-note { margin-top: 14px; line-height: 1.8; text-wrap: pretty }
+.canvas-detail :is(label, summary, button, select) { font-family: var(--cabin-sans) }
+.canvas-detail aside label { display: block; color: var(--muted-foreground); margin-bottom: 7px }
+.canvas-detail :is(#component-more, .space-y-3 > details) {
+  padding: 0; margin: 0; background: none; border: none; border-radius: 0; border-top: 1px solid var(--cabin-rule);
+}
+.canvas-detail #component-more { margin-top: 15px }
+.canvas-detail details[open] { padding-bottom: 16px }
+.canvas-detail details > summary {
+  display: flex; align-items: center; justify-content: space-between; list-style: none; padding: 13px 0; gap: 12px;
+}
+.canvas-detail details > summary::after { content: "+"; font-size: 18px; line-height: 1 }
+.canvas-detail details[open] > summary::after { content: "−" }
+.canvas-detail #component-more:not([open]) summary { padding-bottom: 0 }
+.canvas-detail #inspector-body :is(h2,h3) { font-size: 17px; line-height: 1.6 }
+.canvas-detail #inspector-body ul { padding-left: 20px }
+.canvas-detail #inspector-body li + li { margin-top: 10px }
+.canvas-detail #inspector-body code { font-size: 13px; color: var(--muted-foreground) }
+.cabin-page .canvas-detail .pan-area { padding: 0; overflow-x: auto; position: relative; border-radius: 12px 12px 0 0 }
+.cabin-page .canvas-detail .stage-canvas { height: clamp(460px,62svh,630px) }
+.cabin-page .canvas-detail .pan-tip { display: none; color: var(--muted-foreground); margin: 0 16px 9px }
+.canvas-detail figure > div:has(#subtitle-text) { display: block; background: var(--cabin-soft); padding: 14px 18px; text-wrap: pretty }
+.canvas-detail .view-settings [role=group] { flex-wrap: wrap }
+.canvas-detail .view-settings [role=group] > span { margin-right: 4px }
+.canvas-detail .view-settings :is(label,p) { color: var(--muted-foreground); font-size: 14px }
+.canvas-detail .view-settings > div { gap: 12px; margin-bottom: 12px }
+.canvas-detail .grid:has(> figure) { margin-bottom: 16px }
+.canvas-detail .grid:has(> figure) > :is(aside,figure) { margin: 0 }
+.cabin-page .cabin-story h1 { text-wrap: balance }
+@media (max-width: 1100px) {
+  .cabin-page .canvas-detail .grid:has(> figure) { grid-template-columns: minmax(0,1fr) }
+  .cabin-page .canvas-detail .stage-canvas { height: 470px; min-width: 805px }
+  .cabin-page .canvas-detail .pan-tip { display: block; padding-top: 6px }
+  .canvas-detail .map-key ul.grid { grid-template-columns: minmax(0,1fr) }
+}
+@media (max-width: 640px) {
+  .canvas-detail .chapter-strip { gap: 5px }
+  .canvas-detail .chapter-strip select { flex: 1; font-size: 14px; padding-inline: 5px }
+  .canvas-detail .chapter-strip #btn-play-story { font-size: 13px; padding: 5px 1px 5px 5px }
+  .canvas-detail .chapter-strip :is(#prev-act, #next-act) { min-width: 32px; padding-inline: 5px }
+  .canvas-detail .view-settings { overflow-wrap: anywhere }
+  .cabin-guide .cabin-controls { gap: 10px }
+  .cabin-guide .guide-next { padding-inline: 13px }
+}
+
+.cabin-code .source-story .source-tools { margin: 0 0 12px }
+.cabin-code #find-scheduler {
+  background: none;
+  border: 0;
+  color: var(--cabin-green);
+  font: inherit;
+  font-weight: 600;
+  padding: 6px;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+  cursor: pointer;
+}
+.cabin-code .reading-notes {
+  display: block;
+  margin: 22px 0;
+  font: 16px/1.8 var(--cabin-sans);
+  color: var(--text);
+}
+.reading-notes details { border-top: 1px solid var(--panel-border) }
+.reading-notes summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 16px 0;
+  gap: 16px;
+  color: var(--cabin-green);
+  cursor: pointer;
+  font-weight: 600;
+}
+.reading-notes summary::after { content: "+" }
+.reading-notes details[open] summary::after { content: "−" }
+.reading-notes p { max-width: 46em; margin: 0 0 18px }
+:is([data-present="true"], [data-embed="true"]) .cabin-code .reading-notes { display: none }
+
+@media (max-width: 805px) {
+  .cabin-page .canvas-detail .compare-cards .stage-canvas { min-width: 0; height: 460px }
+  .cabin-page .canvas-detail .compare-cards ~ .pan-tip { display: none }
+}

@@ -1,580 +1,201 @@
 <!DOCTYPE html>
 <html lang="zh-CN">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>离硬件能跑到的上限还有多远？ · nano-vLLM 性能上限 · 远垌的木屋</title>
+  <link rel="icon" href="../cabin.svg">
+  <link rel="stylesheet" href="./cabin.css">
+  <link rel="stylesheet" href="./experiment.css">
   <style>
-    :root {
-      --bg: #0f172a;
-      --card: #1e293b;
-      --secondary: #0f172a;
-      --fg: #f8fafc;
-      --muted: #94a3b8;
-      --border: #334155;
-      --primary: #3b82f6;
-      --primary-fg: #ffffff;
-      --emerald: #10b981;
-      --sky: #0ea5e9;
-      --amber: #f59e0b;
-      --indigo: #6366f1;
-      --rose: #f43f5e;
+    .pick .choices { display: flex; gap: 6px }
+    .choices button { min-width: 50px }
+    #plot { margin: 27px var(--pad) 30px; display: grid; gap: 22px; grid-template-columns: minmax(0, 1fr) }
+    .trial { display: grid; grid-template-columns: 6em 1fr 5.4em; align-items: center; gap: 12px }
+    .trial .measure { font: 600 16px ui-monospace, monospace; text-align: right }
+    .track { height: 38px; background: #ebf0e8; border-radius: 7px; overflow: hidden }
+    .track span { height: 100%; display: block; background: #197567; border-radius: inherit; transition: width .42s ease }
+    .track.limit span { background: repeating-linear-gradient(118deg,#bc712e55 0 2px,transparent 2px 7px),#faebcc; border: 1px solid #c58341 }
+    #delta { color: #13675d; text-align: right; font-size: 15px; margin-top: -10px }
+    #delta::before { content: "↳"; padding-right: 7px }
+    .experiment .result h2 { max-width: 40em }
+    .experiment .result p { max-width: 50em }
+    .experiment .read h3 { margin-top: 16px }
+    .experiment .read .picked { background: #e0f1e9; color: #135d50; font-weight: 600 }
+    .picked td:first-child { background: #e0f1e9 }
+    @media (max-width: 640px) {
+      .pick { justify-content: space-between }
+      .choices button { min-width: 39px; min-height: 41px; padding: 7px }
+      .trial { font-size: 14px; gap: 6px 10px; grid-template-columns: 1fr auto }
+      .trial .measure { font-size: 14px }
+      .track { grid-column: 1 / -1; grid-row: 2; height: 28px }
+      #plot { margin-block: 22px; gap: 18px }
+      #delta { font-size: 14px }
     }
-    @media (prefers-color-scheme: light) {
-      :root {
-        --bg: #f8fafc;
-        --card: #ffffff;
-        --secondary: #f1f5f9;
-        --fg: #0f172a;
-        --muted: #475569;
-        --border: #cbd5e1;
-        --primary: #2563eb;
-        --primary-fg: #ffffff;
-      }
-    }
-    * { box-sizing: border-box; margin: 0; padding: 0; }
-    body {
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "PingFang SC", "Microsoft YaHei", sans-serif;
-      background: var(--bg);
-      color: var(--fg);
-      padding: 18px;
-      line-height: 1.55;
-    }
-    .container {
-      max-width: 1120px;
-      margin: 0 auto;
-      background: var(--card);
-      border: 1px solid var(--border);
-      border-radius: 14px;
-      padding: 20px;
-      box-shadow: 0 8px 24px rgba(0,0,0,0.18);
-    }
-    .header {
-      display: flex;
-      flex-wrap: wrap;
-      justify-content: space-between;
-      align-items: center;
-      gap: 12px;
-      border-bottom: 1px solid var(--border);
-      padding-bottom: 14px;
-      margin-bottom: 16px;
-    }
-    .header h1 { font-size: 16px; font-weight: 700; }
-    .header p { font-size: 12px; color: var(--muted); margin-top: 2px; }
-    .tabs {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 6px;
-      background: var(--secondary);
-      padding: 4px;
-      border-radius: 8px;
-      border: 1px solid var(--border);
-    }
-    .tab-btn {
-      border: none;
-      background: transparent;
-      color: var(--muted);
-      font-size: 12px;
-      font-weight: 600;
-      padding: 6px 12px;
-      border-radius: 6px;
-      cursor: pointer;
-      transition: all 0.15s;
-    }
-    .tab-btn.active {
-      background: var(--primary);
-      color: var(--primary-fg);
-    }
-    .toolbar {
-      display: flex;
-      flex-wrap: wrap;
-      justify-content: space-between;
-      align-items: center;
-      gap: 10px;
-      background: var(--secondary);
-      padding: 10px 14px;
-      border-radius: 8px;
-      border: 1px solid var(--border);
-      margin-bottom: 14px;
-    }
-    .btn-group { display: flex; flex-wrap: wrap; gap: 6px; }
-    .c-btn {
-      font-size: 12px;
-      font-weight: 600;
-      padding: 5px 12px;
-      border-radius: 6px;
-      border: 1px solid var(--border);
-      background: var(--card);
-      color: var(--fg);
-      cursor: pointer;
-    }
-    .c-btn.active {
-      background: var(--primary);
-      color: var(--primary-fg);
-      border-color: var(--primary);
-    }
-    .badge {
-      font-size: 12px;
-      font-weight: 600;
-      padding: 4px 10px;
-      border-radius: 6px;
-      background: var(--card);
-      border: 1px solid var(--border);
-    }
-    .grid-12 {
-      display: grid;
-      grid-template-columns: repeat(12, 1fr);
-      gap: 14px;
-    }
-    .col-7 { grid-column: span 7; }
-    .col-5 { grid-column: span 5; }
-    .col-6 { grid-column: span 6; }
-    @media (max-width: 820px) {
-      .col-7, .col-5, .col-6 { grid-column: span 12; }
-    }
-    .panel {
-      background: var(--secondary);
-      border: 1px solid var(--border);
-      border-radius: 10px;
-      padding: 14px;
-    }
-    .bar-row { margin-top: 12px; }
-    .bar-label {
-      display: flex;
-      justify-content: space-between;
-      font-size: 12px;
-      margin-bottom: 4px;
-    }
-    .bar-track {
-      width: 100%;
-      height: 18px;
-      background: var(--card);
-      border: 1px solid var(--border);
-      border-radius: 5px;
-      overflow: hidden;
-      display: flex;
-    }
-    .bar-seg { height: 100%; transition: width 0.25s ease; }
-    .legend {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 12px;
-      margin-top: 14px;
-      font-size: 11.5px;
-      color: var(--muted);
-    }
-    .dot {
-      display: inline-block;
-      width: 10px;
-      height: 10px;
-      border-radius: 2px;
-      margin-right: 4px;
-      vertical-align: middle;
-    }
-    .box {
-      background: var(--card);
-      border: 1px solid var(--border);
-      border-radius: 8px;
-      padding: 10px 12px;
-      margin-bottom: 10px;
-      font-size: 12.5px;
-    }
-    .box-title { font-weight: 700; margin-bottom: 4px; font-size: 12px; }
-    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
-    .hidden { display: none; }
   </style>
-
-<meta name="description" content="给计算和访存各算一笔账，再决定先优化哪一段。">
-<link rel="icon" href="/cabin.svg">
-<link rel="stylesheet" href="./cabin.css">
 </head>
-<body class="cabin-page">
+<body class="cabin-page experiment">
 <nav class="cabin-nav" aria-label="站内导航"><a href="/"><img src="/cabin.svg" width="40" height="40" alt="">远垌的木屋</a><a href="/demos/">所有图解 →</a></nav>
-
-  <div class="container">
-    <div class="header">
-      <div>
-        <div class="cabin-kicker" data-pagefind-body>nano-vLLM 性能上限</div>
-      <h1 data-pagefind-body data-pagefind-meta="title">离硬件能跑到的上限还有多远？</h1>
-        <p>给计算和访存各算一笔账，再决定先优化哪一段。 这里用的是 Colab G4 上的实测值，峰值算力 403 TFLOPS，带宽 1.52 TB/s。</p>
-      </div>
-      <div class="tabs">
-        <button onclick="switchTab('sol')" id="tab-sol" class="tab-btn active">看上限</button>
-        <button onclick="switchTab('deep')" id="tab-deep" class="tab-btn">性能瓶颈</button>
-        <button onclick="switchTab('arch')" id="tab-arch" class="tab-btn">架构取舍</button>
-        <button onclick="switchTab('agent')" id="tab-agent" class="tab-btn">实验复盘</button>
+<main>
+  <div class="cabin-kicker" data-pagefind-body>nano-vLLM 性能上限</div>
+  <h1 data-pagefind-body data-pagefind-meta="title">离硬件能跑到的上限还有多远？</h1>
+<figure class="demo" id="view-sol">
+    <div class="pick">
+      <span id="count">并发请求数</span>
+      <div class="choices" role="group" aria-labelledby="count">
+        <button type="button" data-count="1">1</button>
+        <button type="button" data-count="8">8</button>
+        <button type="button" data-count="32">32</button>
+        <button type="button" data-count="64">64</button>
       </div>
     </div>
-
-    <!-- TAB 1: SOL Evolution -->
-    <div id="view-sol">
-      <div class="toolbar">
-        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
-          <span style="font-size:12px;color:var(--muted);font-weight:600;">切换并发档位 C（K128b 确认集）：</span>
-          <div class="btn-group">
-            <button onclick="selectC(1)" id="btn-c-1" class="c-btn active">C = 1</button>
-            <button onclick="selectC(8)" id="btn-c-8" class="c-btn">C = 8</button>
-            <button onclick="selectC(32)" id="btn-c-32" class="c-btn">C = 32</button>
-            <button onclick="selectC(64)" id="btn-c-64" class="c-btn">C = 64</button>
-          </div>
-        </div>
-        <div id="sol-badge" class="badge">纯访存受限区（verify 8 行 ≪ 实测拐点 265 行）</div>
+    <div id="plot">
+      <div class="trial">
+        <strong>估算下限</strong><div class="track limit"><span id="limit"></span></div><b class="measure" id="floor"></b>
       </div>
-
-      <div class="grid-12">
-        <div class="col-7 panel">
-          <div style="display:flex;justify-content:space-between;font-size:12px;font-weight:700;">
-            <span>一轮耗时拆解 vs G4 实测权重纯读 SOL 下限 (10.17 ms @ 1.52 TB/s)</span>
-            <span id="sol-verify-tokens" style="color:var(--muted);font-weight:500;">每行验 8.00 → 8.00（总 8 行）</span>
-          </div>
-
-          <div class="bar-row">
-            <div class="bar-label">
-              <span>普通解码 <code class="mono">k0</code>（算 1 个位置，可达 MBU 82–84%）</span>
-              <span id="txt-k0-ms" class="mono" style="font-weight:700;">12.10 ms (1.00×)</span>
-            </div>
-            <div class="bar-track">
-              <div id="bar-k0-sol" class="bar-seg" style="width:20%;background:var(--emerald);" title="G4 可达带宽纯读下限 10.17ms"></div>
-              <div id="bar-k0-rest" class="bar-seg" style="width:4%;background:rgba(16,185,129,0.35);"></div>
-            </div>
-          </div>
-
-          <div class="bar-row">
-            <div class="bar-label">
-              <span>定长 <code class="mono">dspark_k7</code>（固定验 8 位置）</span>
-              <span id="txt-k7-ms" class="mono" style="font-weight:700;">16.10 ms (R = 2.08×, 2.05–2.18×)</span>
-            </div>
-            <div class="bar-track">
-              <div id="bar-k7-propose" class="bar-seg" style="width:7%;background:var(--sky);" title="propose"></div>
-              <div id="bar-k7-verify" class="bar-seg" style="width:24%;background:var(--amber);" title="verify"></div>
-              <div id="bar-k7-other" class="bar-seg" style="width:2%;background:var(--rose);" title="accept + ctx_store"></div>
-            </div>
-          </div>
-
-          <div class="bar-row">
-            <div class="bar-label">
-              <span>变长 <code class="mono">dspark_var</code>（STS 置信度跨请求分配）</span>
-              <span id="txt-var-ms" class="mono" style="font-weight:700;">16.51 ms (R = 2.02×, 2.00–2.12×)</span>
-            </div>
-            <div class="bar-track">
-              <div id="bar-var-propose" class="bar-seg" style="width:7.2%;background:var(--sky);" title="propose + schedule"></div>
-              <div id="bar-var-verify" class="bar-seg" style="width:24.5%;background:var(--indigo);" title="verify (varlen)"></div>
-              <div id="bar-var-other" class="bar-seg" style="width:2%;background:var(--rose);" title="accept + ctx_store"></div>
-            </div>
-          </div>
-
-          <div class="legend">
-            <span><i class="dot" style="background:var(--emerald);"></i>权重可达带宽下限 (10.17ms)</span>
-            <span><i class="dot" style="background:var(--sky);"></i>propose (5层+Markov)</span>
-            <span><i class="dot" style="background:var(--amber);"></i>定长 verify</span>
-            <span><i class="dot" style="background:var(--indigo);"></i>变长 verify</span>
-            <span><i class="dot" style="background:var(--rose);"></i>accept + ctx_store</span>
-          </div>
-        </div>
-
-        <div class="col-5 panel" style="display:flex;flex-direction:column;justify-content:space-between;">
-          <div>
-            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
-              <span id="sol-title" style="font-size:13px;font-weight:700;">C=1：为什么多验 7 个位置算力免费？</span>
-              <span id="sol-gain" class="badge mono">0.6B 基线: 1.50×</span>
-            </div>
-            <p id="sol-desc" style="font-size:12.5px;color:var(--muted);">
-              G4 实测可达读带宽 1.52 TB/s（标称 1.79 TB/s），读 15.1 GB 权重的纯读下限为 10.17 ms。C=1 时普通解码线性层 12.01 ms（可达 MBU 高达 84%），定长验 8 行（11.98 ms）远低于 265 行算术强度拐点，多验 7 个位置完全免费；变长每行仍验 8.00 个，输出逐 token 相同。
-            </p>
-          </div>
-          <div style="border-top:1px solid var(--border);padding-top:10px;margin-top:12px;font-size:12px;">
-            <strong>脱稿金句：</strong>
-            <span id="sol-quote" style="color:var(--muted);">“C=1 线性层已达可达带宽上限的 84%，8 行远低于 265 行拐点，定长 verify 11.98 ms 无需截断。”</span>
-          </div>
-        </div>
+      <div class="trial">
+        <strong>实际验证</strong><div class="track"><span id="actual"></span></div><b class="measure" id="ms"></b>
       </div>
+      <div id="delta"></div>
     </div>
-
-    <!-- TAB 2: M5/M6 4 Deep-Dive Breakthroughs -->
-    <div id="view-deep" class="hidden">
-      <div class="toolbar">
-        <div class="btn-group">
-          <button onclick="selectDeep(0)" id="btn-deep-0" class="c-btn active">破局 A：Attention 0.368ms/层与 GQA 折叠</button>
-          <button onclick="selectDeep(1)" id="btn-deep-1" class="c-btn">破局 B：Accept 3.57GB 流量与 84 稀疏契约</button>
-          <button onclick="selectDeep(2)" id="btn-deep-2" class="c-btn">破局 C：M4 跨请求分配 +17.39% 反事实</button>
-          <button onclick="selectDeep(3)" id="btn-deep-3" class="c-btn">破局 D：M6 Prefix Cache 双重对冲效应</button>
-        </div>
-      </div>
-      <div id="deep-card" class="panel grid-12"></div>
+    <figcaption class="result" aria-live="polite">
+      <h2 id="finding"></h2><p id="explain"></p>
+    </figcaption>
+  </figure>
+  <p class="byline">同一张显卡，同一把刻度。只看大模型验证草稿这一步，横条越短，用时越少。</p>
+  <details>
+    <summary>这条下限是怎么算的？</summary>
+    <div class="read">
+      <p>先用要读的数据量除以显存带宽，再用运算量除以峰值算力。即便读数据和计算完全重叠，也得等较慢的一边做完。上图把这个时间画成斜纹。</p>
+      <p>两条线之间的差值还包括小操作、等待和没有跑满的部分。要判断哪些能省，得把这一步再拆开。</p>
+      <div class="table-wrap"><table>
+        <thead><tr><th>并发</th><th>下限</th><th>实测</th><th>矩阵乘法</th><th>注意力</th><th>其他操作</th></tr></thead><tbody id="timings"></tbody>
+      </table></div>
+      <p><small>单位为毫秒。实测取关闭采集时 20 轮的中位数，三类操作取另一次采集的每轮均值。硬件上限取 Colab G4 上实测的每秒 403 万亿次浮点运算和 1.52 TB/s 读取带宽。上下文长 1,300，每条请求固定验证 8 个位置。</small></p>
+      <p><small>数据来自 nano-vLLM《2026-11-08 M5 卡点报告》的验证阶段和 <code>outputs/sol-g4-72f993c</code>。</small></p>
+      <a href="./pytorch-profiler-nsight.html">放大看一轮里的每次操作 →</a>
     </div>
-
-    <!-- TAB 3: Non-Consensus Decisions -->
-    <div id="view-arch" class="hidden">
-      <div class="toolbar">
-        <div class="btn-group">
-          <button onclick="selectArch(0)" id="btn-arch-0" class="c-btn active">决策 1：单块表共享 + 惰性 KV 回滚</button>
-          <button onclick="selectArch(1)" id="btn-arch-1" class="c-btn">决策 2：变长补满 CUDA Graph</button>
-          <button onclick="selectArch(2)" id="btn-arch-2" class="c-btn">决策 3：Top-84 + 指数竞赛采样入图</button>
-          <button onclick="selectArch(3)" id="btn-arch-3" class="c-btn">决策 4：砍掉 0.6B 与拒合 M5</button>
-        </div>
-      </div>
-      <div id="arch-card" class="panel grid-12"></div>
+  </details>
+  <details id="variable">
+    <summary>少验几个位置，最后能多写几个词？</summary>
+    <div class="read">
+      <p>换一组完整请求做对照。定长方案每条请求都验证 8 个位置。变长方案把机会留给更可能猜对的草稿。比较两者时，既要看每轮花了多久，也要数最后留下的词元。</p>
+      <h3 id="paired"></h3>
+      <p id="decision"></p>
+      <div class="table-wrap"><table>
+        <thead><tr><th>并发</th><th>定长每轮</th><th>变长每轮</th><th>平均验证位置</th><th>稳态吞吐变化</th></tr></thead>
+        <tbody id="paired-rows"></tbody>
+      </table></div>
+      <p><small>每轮时间为分阶段计时合计。吞吐变化取相同随机种子下的配对结果，再取三组的中位数。8 路时三组结果方向不一致。</small></p>
+      <details>
+        <summary>和普通解码相比呢？</summary>
+        <div class="table-wrap"><table>
+          <thead><tr><th>并发</th><th>定长</th><th>变长</th><th>独立小模型</th></tr></thead>
+          <tbody>
+            <tr><td>1</td><td>2.05–2.18×</td><td>2.00–2.12×</td><td>1.50×</td></tr>
+            <tr><td>8</td><td>1.71–1.80×</td><td>1.73–1.80×</td><td>1.21×</td></tr>
+            <tr><td>32</td><td>1.44×</td><td>1.48×</td><td>1.00×</td></tr>
+            <tr><td>64</td><td>1.14×</td><td>1.25×</td><td>0.85×</td></tr>
+          </tbody>
+        </table></div>
+        <p>每项都和相同并发下的普通解码比。三次测量跨度超过 0.05 时列出范围，其他格子列中位数。</p>
+      </details>
+      <p><small>本组来自《2026-11-05 M4 在 Colab G4 上的 Job D 结果》第 1 至 3 节。完整请求的长度会变，和首图固定上下文的测法不同。</small></p>
+      <a href="./nanovllm-speculative-decoding-3b1b.html">跟着一份草稿看验证和回退 →</a>
     </div>
-
-    <!-- TAB 4: Experiment notes -->
-    <div id="view-agent" class="hidden">
-      <div class="toolbar">
-        <div class="btn-group">
-          <button onclick="selectAgent(0)" id="btn-agent-0" class="c-btn active">事故 1：1.17× 虚高与重做协议</button>
-          <button onclick="selectAgent(1)" id="btn-agent-1" class="c-btn">事故 2：编译缓存改变了结果</button>
-          <button onclick="selectAgent(2)" id="btn-agent-2" class="c-btn">事故 3：诊断变量污染编译</button>
-          <button onclick="selectAgent(3)" id="btn-agent-3" class="c-btn">事故 4：Python 全量 GC 199ms 慢轮</button>
-        </div>
-      </div>
-      <div id="agent-card" class="panel grid-12"></div>
+  </details>
+  <details id="view-deep">
+    <summary>性能瓶颈还可能藏在哪里？</summary>
+    <div class="read">
+      <details><summary>为什么几个位置要反复读同一份历史？</summary>
+        <p>一次检查多个候选时，它们都要访问之前的记录。把请求合在一起提交后，还得看注意力算子能不能复用读进来的数据。可以固定并发，改变上下文长度，观察这一段用时增加多少。</p>
+      </details>
+      <details><summary>候选只有几十个，为什么还得搬整个词表？</summary>
+        <p>拟稿只保留了 84 个候选，后面的采样接口却还接收完整的概率向量。改成只传候选及其概率，可以少搬数据，但也要检查拒绝后的重新采样和输出分布。</p>
+      </details>
+      <details><summary>验证总量相同，分给谁有区别吗？</summary>
+        <p>把同一轮请求重新分配，一次平均分，一次优先给置信度高的草稿，再数连续通过的位置。离线回放能比较分配策略。上机时还得把做决定的时间加回来。</p>
+      </details>
+      <details><summary>缓存命中率高，为什么加速比反而小了？</summary>
+        <p>复用相同开头，普通解码和投机解码都能少做一些工作。对照组也变快了。先分别看两条线的绝对耗时，再比较它们的比值。</p>
+      </details>
     </div>
-  </div>
-
-  <script>
-    const solData = {
-      1: {
-        badge: "纯访存受限区（verify 8 行 ≪ 实测拐点 265 行）",
-        verifyTokens: "每行验 8.00 → 8.00（总共 8 行）",
-        k0Ms: "12.10 ms (1.00×)",
-        k7Ms: "16.10 ms (R = 2.08×, 2.05–2.18×)",
-        varMs: "16.51 ms (R = 2.02×, 2.00–2.12×)",
-        bars: { k0Sol: 20, k0Rest: 4, k7P: 7, k7V: 24, k7O: 1.5, varP: 7.2, varV: 24.5, varO: 1.5 },
-        title: "C=1：为什么多验 7 个位置几乎白送？",
-        gain: "0.6B: 1.50× · DFlash: 1.98×",
-        desc: "G4 实测可达读带宽 1.52 TB/s（标称 1.79 TB/s），读 15.1 GB 权重的纯读下限为 10.17 ms。C=1 时普通解码线性层 12.01 ms（可达 MBU 高达 84%），定长验 8 行（11.98 ms）远低于 265 行算术强度拐点，多验 7 个位置完全免费；变长每行仍验 8.00 个，输出逐 token 相同。",
-        quote: "“C=1 线性层已达可达带宽上限的 84%，8 行远低于 265 行拐点，定长 verify 11.98 ms 无需截断。”"
-      },
-      8: {
-        badge: "过渡区（verify 64 行 < 实测拐点 265 行）",
-        verifyTokens: "每行验 8.00 → 6.68（总共 64 → 53 行）",
-        k0Ms: "12.90 ms (1.00×)",
-        k7Ms: "19.26 ms (R = 1.76×, 1.71–1.80×)",
-        varMs: "19.21 ms (R = 1.79×, 1.73–1.80×)",
-        bars: { k0Sol: 20, k0Rest: 6, k7P: 8, k7V: 29, k7O: 1.6, varP: 8.4, varV: 28.5, varO: 1.5 },
-        title: "C=8：线性层开始抬头，变长与定长打平",
-        gain: "0.6B: 1.21× · DFlash: 1.66×",
-        desc: "定长一次验证 8×8=64 个 token，verify 从 11.98 ms 涨到 14.42 ms。变长把每行验证压到 6.68 个，verify 微降到 14.26 ms，每轮交付 token 2.81→2.87，但 3 个 seed 方向不一致（+4.51% / −3.96% / +2.23%），按预注册规则只报不判。",
-        quote: "“C=8 总验证 64 行仍低于 265 行拐点，少验 1.3 个位置省下的时间还在工作负载波动带内。”"
-      },
-      32: {
-        badge: "逼近算力拐点（定长 256 行 ≈ 实测拐点 265 行！）",
-        verifyTokens: "每行验 8.00 → 4.62（总共 256 → 148 行）",
-        k0Ms: "16.70 ms (1.00×)",
-        k7Ms: "29.43 ms (R = 1.44×)",
-        varMs: "26.30 ms (R = 1.48×, +2.21% 判快)",
-        bars: { k0Sol: 20, k0Rest: 13, k7P: 11, k7V: 43, k7O: 5, varP: 11, varV: 39, varO: 2.4 },
-        title: "C=32：触及 265 行拐点，0.6B 跌到盈亏线 1.00×",
-        gain: "0.6B: 1.00× · DFlash: 1.31×",
-        desc: "定长验证 32×8=256 行，触及 G4 实测算术强度拐点（265 FLOP/B，403 TFLOPS ÷ 1.52 TB/s），verify 涨到 21.41 ms（外加全词表 accept 2.22 ms）。更新 SOL 建模后：靠 STS 置信度把每行验证砍到 4.62 个（总行数拉回 148 行），一轮省 3.13 ms，确认集判快 +2.21%。",
-        quote: "“C=32 定长 256 行撞上 265 行实测拐点，0.6B 跌到 1.00×；变长把总验证行数从 256 砍回 148。”"
-      },
-      64: {
-        badge: "越过 265 行拐点：算力 + KV 带宽双重受限（512 行 → 284 行）",
-        verifyTokens: "每行验 8.00 → 4.43（总共 512 → 284 行）",
-        k0Ms: "21.10 ms (1.00×)",
-        k7Ms: "49.88 ms (R = 1.14×)",
-        varMs: "39.51 ms (R = 1.25×, +8.91% 判快)",
-        bars: { k0Sol: 20, k0Rest: 22, k7P: 17, k7V: 73, k7O: 9.7, varP: 17.4, varV: 56, varO: 5.6 },
-        title: "C=64：定长 verify 38.11 ms（GEMM 23.91 + Attn 13.26），变长砍 8.55 ms",
-        gain: "0.6B: 0.85× · DFlash: 1.02×",
-        desc: "G4 实测拆解 C=64 定长 verify（38.11 ms）：512 行矩阵乘占 23.91 ms（达 403 TFLOPS 峰值的 80%），36 层 Attention 占 13.26 ms（上下文 2600 时达 30.54 ms，仅达带宽 61%），accept 占 2.11–4.19 ms。M4 变长把总行数从 512 砍回 284（回到 265 拐点附近），verify 直降 8.55 ms，确认集净增 +8.91%。",
-        quote: "“C=64 下 512 行 GEMM 已达 403 TFLOPS 峰值的 80%，唯有按校准置信度砍掉低收益位置才能再推 +8.91%。”"
-      }
-    };
-
-    const deepData = [
-      {
-        fact: "已证实事实（outputs/sol-g4-72f993c/）：C=64 下同一条序列验 8 个位置读的是同一份 KV，但 36 层 verify attention 耗时 13.26 ms（有效带宽 923 GB/s，仅达可达带宽 61%），比同批 k0（7.64 ms，86%）慢 74%！更关键的是：propose（5 层走 flash_attn_with_kvcache）单层耗时 1.84/5 = 0.368 ms，与 verify（36 层走 flash_attn_varlen_func）单层 13.26/36 = 0.368 ms 精确吻合（长上下文 0.848 ms/层同样吻合），直接排除了接口差异！",
-        solution: "机制与破局方向：flash-attn v2.8.3 的 seqlenq_ngroups_swapped 仅在 seqlen_q == 1 时才将 GQA 同组 4 个查询头折进 M 维跑 Tensor Core；当 q_len = 7 或 8 时该分支关闭。将定长 verify 的 Q 从 [B, 8, 32, 128] 重排折叠为 [B, 8_kv, 32, 128]（同组 4 头 × 8 位置 = 32 行），即可让单 CTA 读一次 KV 算完 32 行。",
-        boundary: "严谨定界：单层 0.368 ms 吻合已由 G4 profile 钉死；具体 kernel 块大小与寄存器压力标 🔬 待 ncu 实测。"
-      },
-      {
-        fact: "已证实事实：M3 T6 虽将 propose 采样压到 84 候选，但为迁就 spec_sampler.py 全词表签名，在 speculative.py:239 留了 1.09 GB 的 _g_draft_probs，每轮在 :218 清零并 scatter 272.3 MB（C=64）；随后 accept 在 [64, 8, 151936] fp32 上跑 6 个 pass，耗 2.11–4.19 ms（隐含 3.57 GB 显存流量，有效带宽 1.69 TB/s 已顶满硬件上限）。",
-        solution: "稀疏 84 候选张量契约：删掉 _g_draft_probs，直接传 draft_cand_ids/probs [B, k, 84] 与 q_sampled [B, k]；因为残差 max(p - q, 0) 只在 p > 0 的位置（target top_k=20 存活槽位）才可能非零，只需在 target 的 84 候选集内用 scatter_add_ 扣减重叠 q 并做指数竞赛，把 3.57 GB 流量砍到 < 5 MB（数学 100% 严格等价）。",
-        boundary: "严谨定界：指数竞赛噪声从 151,936 维缩到 84 维会改变 RNG 随机流，上线前必须跑 G2-multi 与 G2-real 分布闸门。"
-      },
-      {
-        fact: "已证实事实（outputs/m4-g4-job-a-5bf4cbc/replay.json）：把 M4 算法 1 拆开做反事实对照——在 C=64 下，如果每轮把总预算锁死在固定桶 T=256、只在 64 条请求间按置信度分配名额，预期轮吞吐增益就是 +17.39%；而算法 1 每轮动态挑总预算 T（均值 283.8），预期增益是 +17.38%（差 -0.01%；C=32 下固定 T=144 +8.63% vs 动态 +9.04%）。",
-        solution: "核心洞见与简化：C=64 时 64 条请求求和大数定律生效，最优总预算恒定在 T=256 附近；99% 的收益来自“跨请求把名额从低置信度序列挪给高置信度序列”。直接锁死每档并发最佳固定桶 T*(B)，可彻底免除向上取整到 Graph 桶边界的 Padding 浪费（平均每轮少算 28 行）。",
-        boundary: "严谨定界：该结论对大并发稳态（C=32/64）成立；小并发（C=8）或请求同质突发时动态 T 仍有边际灵活性。"
-      },
-      {
-        fact: "已证实事实（2026-11-08-M6-闸门诊断.md）：开启 Prefix Cache 有两个独立效应——① 省掉 prefill 停顿税（消除对投机解码的不公平稀释，拉高加速比 ρ）；② 即使在完全不含 prefill 的 decode/verify 阶段，S1024 下 64 条请求的 block_table[0..3] 指向同 4 个物理块（144 MiB vs 9.2 GiB），共享物理块使 C=64 k0 单步快 26.8%（21.37→15.65 ms）、dspark_k7 verify 快 18.3%（37.41→30.57 ms）。",
-        solution: "双向对冲机制：两者在 decode/verify 阶段都省了 ~6 ms 显存读 KV 时间，但因为 verify 还有 23.91 ms 算力受限的矩阵乘，分母 k0 提速比例（+27%）大于分子 dspark（+14%），从而在纯 decode 段下拉相对倍数 ρ，与“省 prefill 拉高 ρ”形成双向对冲！",
-        boundary: "G-prefix 闸门教训：草稿 logits 换 batch 的自身浮点噪声底为 1.36–1.72，不能套用 0.5 的 argmax 翻转门槛（v2.6 已修正）。"
-      }
-    ];
-
-    const archData = [
-      {
-        consensus: "共识做法：Draft 和 Target 各自建独立 BlockManager；拒绝草稿时显式清零 KV 或拷贝回退。",
-        ours: "我们的非共识决策：DFlashDrafter 与 Target 共用同一张 block_table（同 block_id），拒绝位置只改 seq.num_tokens 账本，显存留给下一轮 anchor..anchor+k 原地覆写。",
-        why: "证据：speculative.py:88-95 & scheduler.py:114。零额外块分配器、零回滚 kernel 开销，而且结合 block_manager.py:67 留最后一块私有，天然支持 Prefix Cache 双池同步命中而不脏写共享块。",
-        tradeoff: "代价：Draft 的块大小和块数被绑死在 Target 上；Decode 阶段生成的块若要进 Prefix Cache，必须严守 block_end <= len(seq) - 1 才允许哈希。"
-      },
-      {
-        consensus: "共识做法：变长验证每步总 token 数动态变化，退回 Eager 模式跑，或按每行长度组合录图。",
-        ours: "我们的非共识决策：保留 flash_attn_varlen_func 的逐行真实长度 cu_seqlens_q，但将整个 batch 的总验证 token 数向上对齐到固定桶，剩余槽位塞进指向零块（PAD_SLOT = -1）的 Padding 行，全程跑在 CUDA Graph 里。",
-        why: "证据：batch_metadata.py:149-181。同一节点 C=32 下 Eager verify 要 41.03 ms，而 Graph 只要 22.18 ms——退回 Eager 会直接把变长省下的 2–8 ms 亏光！",
-        tradeoff: "代价：对齐桶边界时会多算几个 Padding token（写入 PAD_SLOT=-1 被 kernel 跳过，不污染显存）。"
-      },
-      {
-        consensus: "共识做法：DSpark 7 个位置的 Markov 串行修正采样放在 Graph 外，用 torch.multinomial 逐步抽。",
-        ours: "我们的非共识决策：先在前 84 个候选（top-k 20 + TIE_MARGIN 64）上截断，再用指数竞赛（p_i / E_i 的 argmax）把随机数生成剥离到 Graph 外，7 步串行 Markov 头 + 采样整段录进一张 CUDA Graph。",
-        why: "证据：spec_sampler.py & speculative.py:38-57。T6 前在 15 万全词表上采样，C=2–16 根本判不出 DSpark 比 DFlash 快；改完后 C=64 提 draft 比全词表的 DFlash 反快 3.01 ms，187,383 行实测 0 溢出。",
-        tradeoff: "代价：按 (max_top_k, has_top_p, all_top_k) 分桶缓存 Graph，设 MAX_SAMPLING_KEYS=4 防显存无限增长。"
-      },
-      {
-        consensus: "共识做法：做过的实验和写好的代码全都塞进主分支 PR，功能越多显得工作量越大。",
-        ours: "我们的非共识决策：① 主干彻底删掉 0.6B 小模型草稿（冻在 baseline 分支做同作业对照）；② M5 跑完轮流调度和 vLLM 诊断后，拍板不合入主线，只留结果文档。",
-        why: "证据：PR #20/#22 净删双 KV 池角色分支；M5 实测轮流调度在 C=32 下 ITL p99 比值 0.69/0.72 未全过 ≤0.70 的冻结判据，且 C=64 吞吐掉 3–4%。",
-        tradeoff: "收获：主分支代码极度干净（32 个线性 commit），同时手里握有‘为什么不做混合步/轮流调度’的完整实测证伪数据。"
-      }
-    ];
-
-    const agentData = [
-      {
-        symptom: "初版只测到 B=8 下的 1.17×，就把它当成了稳定的加速比。",
-        detect: "换卡用 3 个 seed 重跑只有 1.09–1.15×；深挖代码发现它是 4 次测量挑最高值、TPOT 把排队算了进去、分布检验只测了 k=1。",
-        fix: "推翻旧基准，设计 bench-v2 协议——只取满批稳态窗口 Q_steady，上卡前先测重复计时噪声 N_t（M4 为 0.14%），判快要求 3 个 seed 同号且中位数 > 2·N_t，确认集 K128b 每个引擎版本只准跑一次。",
-        file: "证据：docs/audit/2026-10-16-口径审计.md"
-      },
-      {
-        symptom: "在 Colab G4 上复测时，没有固定编译缓存。Job B 的四次输出都跟集群里的结果对不上。",
-        detect: "G1-wide、G2 全过唯独逐 token 等价不过，锁定是冷缓存下 Inductor 编译出的 kernel 归约顺序与集群不同。",
-        fix: "① m4-prep.sh 强制恢复并校验 compile-caches.tar.gz，Job D 前跑 preflight 比对；② 如果对结果有分歧，固定条件重跑对照实验。",
-        file: "证据：docs/design/2026-11-04-自动化工作流.zh-CN.md §审计意见怎么裁决"
-      },
-      {
-        symptom: "M4 Job A 的 seed 17011 出现一轮 301 ms 作废，在第二台虚拟机上补跑时，加了 TORCH_LOGS=recompiles 想看有没有重编译。",
-        detect: "核对发现加了这个诊断环境变量后，编译结果和生成输出直接变了（第六台 VM 复现证实）。",
-        fix: "当场判第二台 VM 的补跑无效，在第五台干净环境重跑（输出与原记录逐 token 相同，SHA256 完全一致）；正式测量和诊断分开跑。",
-        file: "证据：docs/results/2026-11-04-M4-G4-JobA结果.md"
-      },
-      {
-        symptom: "M2/M3 确认集第一次跑 DFlash C=1 时，分别在第 3549 轮（M2，K128）和第 3544 轮（M3，K128b），约 57.3 秒处，出现一轮 177–199 ms 尖峰（正常 15.7 ms），多出的时间全记在 ctx_store（正常 0.26 ms）头上。",
-        detect: "同 seed 背靠背重跑输出逐 token 相同，尖峰却消失，说明与输入数据无关；加探针证实是每轮主机建列表与 cuda.Event 累积 68 万个长寿对象，触发 CPython Gen2 全量垃圾回收（相邻停顿步数比恰好 = 1.252×）！",
-        fix: "闭环主线保持不改测量代码（撞上按预注册规则整组补跑），开环压测在预热后 gc.collect() 并抬高 Gen2 阈值，实测 0 次全量回收。",
-        file: "证据：docs/audit/2026-10-31-ctx_store慢轮诊断.md"
-      }
-    ];
-
-    function switchTab(tab) {
-      ['sol', 'deep', 'arch', 'agent'].forEach(t => {
-        document.getElementById('view-' + t).classList.toggle('hidden', t !== tab);
-        document.getElementById('tab-' + t).className = t === tab ? "tab-btn active" : "tab-btn";
-      });
-    }
-
-    function selectC(c) {
-      [1, 8, 32, 64].forEach(val => {
-        document.getElementById('btn-c-' + val).className = val === c ? "c-btn active" : "c-btn";
-      });
-      const d = solData[c];
-      document.getElementById('sol-badge').textContent = d.badge;
-      document.getElementById('sol-verify-tokens').textContent = d.verifyTokens;
-      document.getElementById('txt-k0-ms').textContent = d.k0Ms;
-      document.getElementById('txt-k7-ms').textContent = d.k7Ms;
-      document.getElementById('txt-var-ms').textContent = d.varMs;
-      document.getElementById('bar-k0-sol').style.width = d.bars.k0Sol + '%';
-      document.getElementById('bar-k0-rest').style.width = d.bars.k0Rest + '%';
-      document.getElementById('bar-k7-propose').style.width = d.bars.k7P + '%';
-      document.getElementById('bar-k7-verify').style.width = d.bars.k7V + '%';
-      document.getElementById('bar-k7-other').style.width = d.bars.k7O + '%';
-      document.getElementById('bar-var-propose').style.width = d.bars.varP + '%';
-      document.getElementById('bar-var-verify').style.width = d.bars.varV + '%';
-      document.getElementById('bar-var-other').style.width = d.bars.varO + '%';
-      document.getElementById('sol-title').textContent = d.title;
-      document.getElementById('sol-gain').textContent = d.gain;
-      document.getElementById('sol-desc').textContent = d.desc;
-      document.getElementById('sol-quote').textContent = d.quote;
-    }
-
-    function selectDeep(idx) {
-      [0, 1, 2, 3].forEach(i => {
-        document.getElementById('btn-deep-' + i).className = i === idx ? "c-btn active" : "c-btn";
-      });
-      const item = deepData[idx];
-      document.getElementById('deep-card').innerHTML = `
-        <div class="col-6">
-          <div class="box">
-            <div class="box-title" style="color:var(--amber);">📊 已证实的实测与源码事实</div>
-            <div>${item.fact}</div>
-          </div>
-        </div>
-        <div class="col-6">
-          <div class="box">
-            <div class="box-title" style="color:var(--emerald);">🚀 底层机制与破局方案</div>
-            <div>${item.solution}</div>
-          </div>
-          <div class="box" style="margin-bottom:0;">
-            <div class="box-title" style="color:var(--sky);">⚖️ 审计定界（事实 vs 待实测）</div>
-            <div style="color:var(--muted);">${item.boundary}</div>
-          </div>
-        </div>
-      `;
-    }
-
-    function selectArch(idx) {
-      [0, 1, 2, 3].forEach(i => {
-        document.getElementById('btn-arch-' + i).className = i === idx ? "c-btn active" : "c-btn";
-      });
-      const item = archData[idx];
-      document.getElementById('arch-card').innerHTML = `
-        <div class="col-6">
-          <div class="box">
-            <div class="box-title" style="color:var(--muted);">❌ 常见共识做法</div>
-            <div>${item.consensus}</div>
-          </div>
-          <div class="box" style="margin-bottom:0;">
-            <div class="box-title" style="color:var(--emerald);">✅ 我们的非共识选择</div>
-            <div>${item.ours}</div>
-          </div>
-        </div>
-        <div class="col-6">
-          <div class="box">
-            <div class="box-title" style="color:var(--sky);">📊 源码依据与实测判据</div>
-            <div>${item.why}</div>
-          </div>
-          <div class="box" style="margin-bottom:0;">
-            <div class="box-title" style="color:var(--amber);">⚖️ 架构代价与边界</div>
-            <div style="color:var(--muted);">${item.tradeoff}</div>
-          </div>
-        </div>
-      `;
-    }
-
-    function selectAgent(idx) {
-      [0, 1, 2, 3].forEach(i => {
-        document.getElementById('btn-agent-' + i).className = i === idx ? "c-btn active" : "c-btn";
-      });
-      const item = agentData[idx];
-      document.getElementById('agent-card').innerHTML = `
-        <div class="col-6">
-          <div class="box">
-            <div class="box-title" style="color:var(--rose);">当时看到了什么</div>
-            <div>${item.symptom}</div>
-          </div>
-          <div class="box" style="margin-bottom:0;">
-            <div class="box-title" style="color:var(--amber);">怎么查的</div>
-            <div>${item.detect}</div>
-          </div>
-        </div>
-        <div class="col-6">
-          <div class="box">
-            <div class="box-title" style="color:var(--emerald);">后来怎么改</div>
-            <div>${item.fix}</div>
-          </div>
-          <div class="box mono" style="margin-bottom:0;color:var(--muted);">
-            ${item.file}
-          </div>
-        </div>
-      `;
-    }
-
-    selectDeep(0);
-    selectArch(0);
-    selectAgent(0);
-  </script>
+  </details>
+  <details id="view-arch">
+    <summary>读源码，看看引擎做了哪些取舍</summary>
+    <div class="read">
+      <details><summary>拒绝草稿后，为什么不用清空整块缓存？</summary>
+        <p>草稿和目标模型共用一份块编号表，各自存放数据。把有效长度退回去，下一轮覆盖后面的内容即可。代价是两边要配合使用相同的块布局。可从 <code>speculative.py</code> 和 <code>scheduler.py</code> 读起。</p>
+      </details>
+      <details><summary>每轮长度都变，怎样复用录好的计算图？</summary>
+        <p>给常见的总长度分别录图。实际提交时补齐到能容纳这一轮的档位，同时保留每条请求的真实长度。<code>batch_metadata.py</code> 里可以看到这些位置怎样标记。补得越多，多算的工作也越多。</p>
+      </details>
+      <details><summary>拟稿时，怎样少发几次采样指令？</summary>
+        <p>在较小的候选集上完成采样，把一串重复的操作录进计算图。这样可以一次提交。请求的采样设置不同时，图的缓存也要分开管理。见 <code>spec_sampler.py</code>。</p>
+      </details>
+      <details><summary>做过的方案为什么没全留下？</summary>
+        <p>独立小模型在高并发时拖慢了生成。另一版轮流调度改善了部分长等待，吞吐却有损失。把两项代价放进同一张表，才容易决定哪种方案值得维护。</p>
+      </details>
+    </div>
+  </details>
+  <details id="view-agent">
+    <summary>复盘四次容易看错的测量</summary>
+    <div class="read">
+      <details><summary>四次测量里，只挑最好的一次</summary>
+        <p>先前把最高值当成了典型速度。复测时固定输入和对照条件，先估计重复计时的波动，再看不同随机种子的结果能否互相印证。</p>
+        <small>见《2026-10-16 口径审计》。</small>
+      </details>
+      <details><summary>换台机器，输出就对不上了</summary>
+        <p>编译缓存不同，计算顺序也可能改变。后来把编译缓存和代码一起固定，正式跑之前先逐个对比输出的词元。</p>
+        <small>见《2026-11-04 自动化工作流》。</small>
+      </details>
+      <details><summary>为查慢请求加了日志，结果也跟着变了</summary>
+        <p>打开 <code>TORCH_LOGS=recompiles</code> 后，补跑的结果和原记录对不上。换回相同环境才复现原输出。后来把诊断和正式计时分开。</p>
+        <small>见《2026-11-04 M4 在 Colab G4 上的 Job A 结果》。</small>
+      </details>
+      <details><summary>保存上下文偶尔变慢，问题出在显卡上吗？</summary>
+        <p>同一批请求再跑，输出没变，停顿却消失了。把主线程的垃圾回收记录放到旁边，才发现保存阶段还等了主线程。</p>
+        <a href="./pytorch-profiler-nsight.html#panel-source">看两条时间线是怎么对上的 →</a>
+      </details>
+    </div>
+  </details>
+</main>
+<script>
+  const $ = id => document.getElementById(id);
+  // Fixed-context verification. Keep the measured and the modeled durations on the same axis.
+  const readings = [
+    [1,10.08,12.35,10.49,1.17,.49,'只有一条请求，读权重占了大头。','显卡读完权重就能一次检查多个位置。把并发调到 8，看看增加的时间有多少。'],
+    [8,10.97,14.85,11.56,2.56,.59,'请求增到八倍，时间只多了两毫秒半。','同一批请求可以共用读进来的权重。每条请求还得看自己的历史，注意力计算开始占用更多时间。'],
+    [32,13.99,22.48,14.28,7.21,.86,'这一轮，注意力计算用了 7.21 毫秒。','32 条请求都要回看自己的历史。再把请求数翻倍，留意实测时间和估算下限之间的空隙。'],
+    [64,19.18,38.11,23.91,13.26,1.29,'实际验证时间接近估算下限的两倍。','这一批要验证 512 个位置。矩阵乘法和读取历史都在花时间。如果少验几个猜不准的位置，能快多少？']
+  ];
+  // Paired throughput results on variable-length prompts. Do not divide rounded phase totals.
+  const paired = [
+    [1,16.10,16.51,8,'−2.66%','两种方案都验 8 个位置，变长方案还要多做一次调度。'],
+    [8,19.26,19.21,6.68,'+2.23%','三组结果有快有慢，还分不出谁占优。'],
+    [32,29.43,26.30,4.62,'+2.21%','变长方案每轮平均留下 2.79 个词元，比定长的 2.95 个少。每轮虽短了，吞吐增幅却小得多。'],
+    [64,49.88,39.51,4.43,'+8.91%','只看验证阶段，耗时从 36.51 降到 27.96 毫秒。虽然每轮留下的词元也少了，单位时间内的产出仍然增加。']
+  ];
+  const tableRow = cells => '<tr>' + cells.map(s => '<td>' + s + '</td>').join('') + '</tr>';
+  $('timings').innerHTML = readings.map(([n,...row]) => tableRow([n,...row.slice(0,5).map(x=>x.toFixed(2))])).join('');
+  $('paired-rows').innerHTML = paired.map(([n,f,v,avg,change]) => tableRow([n,f.toFixed(2)+' ms',v.toFixed(2)+' ms',avg.toFixed(2),change])).join('');
+  const choices = document.querySelectorAll('[data-count]');
+  function choose(i) {
+    const [n,floor,time, , , ,title,explain] = readings[i];
+    choices.forEach((btn,j) => btn.setAttribute('aria-pressed', String(i === j)));
+    for (const id of ['timings','paired-rows']) Array.from($(id).rows).forEach((r,j)=>r.classList.toggle('picked',i===j));
+    $('limit').style.width = (floor/40*100) + '%';
+    $('actual').style.width = (time/40*100) + '%';
+    $('floor').textContent = floor.toFixed(2) + ' ms';
+    $('ms').textContent = time.toFixed(2) + ' ms';
+    $('delta').textContent = '比估算下限多 ' + (time-floor).toFixed(2) + ' ms';
+    $('finding').textContent = title;
+    $('explain').textContent = explain;
+    $('paired').textContent = n + ' 路并发，变长相对定长的吞吐变化为 ' + paired[i][4];
+    $('decision').textContent = paired[i][5];
+  }
+  choices.forEach((btn,i)=>btn.onclick = () => choose(i));
+  choose(0);
+</script>
 </body>
 </html>

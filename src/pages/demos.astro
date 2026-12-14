@@ -4,15 +4,15 @@ import MachineRoom from "@components/MachineRoom.svelte";
 import Miniature from "@components/Miniature.astro";
 
 const demos = [
-	["hcs-cloud-architecture-3d","rack","金融云","一台云主机，究竟在哪座机房？","从机柜往上看，沿着网络一直找到租户和业务系统。"],
-	["cloud-to-ai-infra-drill","cluster","智算中心","少了一柜服务器，业务还跑得动吗？","从银行的演练走到算力集群，试着改一次部署方案。"],
+	["hcs-cloud-architecture-3d","rack","金融云","一台云主机，究竟在哪座机房？","从企业项目一路看到机柜，点开六层架构图，看看一台云主机落在哪里。"],
+	["cloud-to-ai-infra-drill","cluster","智算中心","少了一柜服务器，业务还跑得动吗？","关掉一柜服务器，试试怎样调配机器才能扛住晚高峰。"],
 	["nanovllm-source-learning","source","源码精读","发给模型的第一句话，先到了哪儿？","把请求送进 nano-vLLM，看调度器什么时候让它上卡。"],
 	["nanovllm-speculative-decoding-3b1b","draft","投机解码","小模型猜错了，后面的字怎么办？","跟一轮草稿，看看大模型如何验证、保留和回退。"],
 	["nanovllm-pd-disagg-3b1b","pair","双卡推理","两张卡一起跑，为什么还有一张在等？","跟着一批缓存跨过两张卡，对照修复前后的停顿。"],
 	["model-arch-qwen3-vs-v41","model","模型架构","每一层都要记住整段对话吗？","对照 Qwen3 和 DeepSeek 的计算与缓存布局。"],
-	["hbm-fullstack-inference","memory","硬件","显存装得下，为什么还会慢？","从一颗显存芯片出发，看看数据要搬多远。"],
+	["hbm-fullstack-inference","memory","硬件","显存装得下，为什么还会慢？","换一张显卡，读完同一份模型权重要多久？"],
 	["pytorch-profiler-nsight","trace","性能分析","时间线里空着的那段，谁在等谁？","从一段推理记录里，分清发起任务和执行任务各花了多久。"],
-	["nanovllm-sol-evolution","speed","推理引擎","离硬件能跑到的上限还有多远？","给计算和访存各算一笔账，再决定先优化哪一段。"]
+	["nanovllm-sol-evolution","speed","推理引擎","离硬件能跑到的上限还有多远？","把并发从 1 路调到 64 路，看看实测耗时比估算多了多少。"]
 ];
 ---
 <MainGridLayout title="交互图解" description="在银行机房里试一次断电，或者追踪一个字怎样从推理引擎里生成。">

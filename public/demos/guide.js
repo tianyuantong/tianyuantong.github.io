@@ -21,7 +21,7 @@ const captions = {
 			"看看谁先写完",
 		],
 		[
-			"一个收工，一个继续",
+			"一个写完，一个继续",
 			"第一条先写完，调度器把它从运行队列移走，释放它占用的缓存块。另一条请求还在继续写诗。",
 			"收回这批答案",
 		],
@@ -76,7 +76,7 @@ const captions = {
 		],
 		[
 			"只叫来用得上的专家",
-			"图里每一排都摆着许多组参数。每个词只会选中其中一部分，选中的组才参与这次计算。",
+			"图里深绿色的格子是这次选中的专家。每个词只用到部分专家，换一个词，选中的格子也可能不同。",
 			"看看还能放在哪儿",
 		],
 		[
@@ -122,8 +122,8 @@ const captions = {
 			"把两次交接放在一起",
 		],
 		[
-			"这次，谁还要等？",
-			"现在由第一张卡主动发送，第二张卡可以先忙手里的任务。缓冲区满了，第一张卡仍然得等。我们只是把等待挪到了影响较小的地方。",
+			"这次，谁还得等？",
+			"现在由第一张卡主动发送，第二张卡可以先忙手里的任务。缓冲区满了，第一张卡仍然得等。这时等待发生在发送端。",
 			"再看一次",
 		],
 	],
@@ -345,7 +345,7 @@ function model(i) {
 			),
 		);
 	const title = [
-		"每层都存下历史信息",
+		"每层都保存历史记录",
 		"读入和生成分开",
 		"只激活一部分专家",
 		"把一部分记忆放到主机上",
@@ -354,9 +354,13 @@ function model(i) {
 	][i];
 	return (
 		stack(99, 6, "#6ba69b") +
-		(i === 0 ? word(518, 79, "逐层存储", sea, 20) : stack(416, 4, "#dc9b56")) +
+		(i === 0 ? word(518, 72, "每一层都存", sea, 22) : stack(416, 4, "#dc9b56")) +
 		path(i === 0 ? "M200 336V56" : "M200 336V80Q200 52 247 52H447Q511 52 511 84V127", sea) +
-		(i === 0 ? times(6, (j) => word(520, 289 - j * 34, "KV", ink, 18)) : "") +
+		(i === 0 ? times(6, (j) =>
+			place(0, 282 - j * 34,
+				'<path d="M306 0H460" stroke="#70a896" stroke-dasharray="5 6" stroke-width="2"/>' +
+				'<rect x="463" y="-14" width="114" height="28" rx="6" fill="#c8e4d8"/>' +
+				word(520, 7, "键和值", ink, 21))) : "") +
 		(i === 2
 			? times(5, (j) =>
 					place(
@@ -374,6 +378,8 @@ function model(i) {
 						`<circle cx="88" cy="${291 - j * 34}" r="7" fill="${sea}"/><circle cx="633" cy="${291 - j * 34}" r="7" fill="${j % 3 === 0 ? ochre : "#cfdbd5"}"/>`,
 				)
 			: "") +
+		(i === 1 ? word(191, 99, "读输入", sea, 22) + word(511, 154, "写回答", ochre, 22) : "") +
+		(i >= 4 ? word(179, 89, "每层保留", sea, 22) + word(527, 89, "部分层保留", ochre, 22) : "") +
 		word(360, 382, title, ink, 23)
 	);
 }
@@ -432,10 +438,15 @@ const snippets = [
 	["scheduler", 2],
 	["finalResult", 0],
 ];
+const diagram = document.querySelector(".canvas-detail");
 let page = 0;
 function render() {
 	const [title, body, action] = scenes[page];
 	stage.innerHTML = pictures[kind](page);
+	if (diagram) {
+		diagram.dataset.step = page + 1;
+		diagram.dispatchEvent(new Event("guide-step"));
+	}
 	if (sourceLink) {
 		const [node, index] = snippets[page];
 		const code = references[node][index];

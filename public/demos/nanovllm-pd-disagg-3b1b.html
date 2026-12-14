@@ -49,12 +49,6 @@
       border-color: var(--primary);
       font-weight: 600;
     }
-    .act-btn[aria-pressed="true"] {
-      border-color: var(--primary);
-      background: color-mix(in srgb, var(--primary) 16%, var(--card));
-      color: var(--foreground);
-      font-weight: 600;
-    }
     .mono-num {
       font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
       font-variant-numeric: tabular-nums;
@@ -76,10 +70,91 @@
       <div class="cabin-controls"><button class="guide-next">下一步 →</button><button class="guide-back" hidden>上一步</button></div>
     </div>
   </section>
-  <p class="cabin-tip">两张卡上任务的长短只表示先后顺序，实测时间见完整图。</p>
-  <details class="canvas-detail">
-    <summary>展开完整双卡时间线与参数</summary>
-    <p class="cabin-tip">完整图可以左右滑动，点图里的部件看细节。</p>
+  <p class="cabin-tip">图上只标先后顺序。想看停了多久，打开双卡交接图的第六步。</p>
+  <details class="canvas-detail" id="technical">
+    <summary>打开双卡交接图</summary>
+    <div class="chapter-strip">
+      <button type="button" id="prev-act" aria-label="上一幕">←</button>
+      <select id="act" aria-label="选择详图步骤">
+          <option value="1">1 / 6　两张卡的分工</option>
+          <option value="2">2 / 6　修复前的停顿</option>
+          <option value="3">3 / 6　打包后发送</option>
+          <option value="4">4 / 6　缓冲区满了</option>
+          <option value="5">5 / 6　接收与归还</option>
+          <option value="6">6 / 6　修复前后对照</option>
+      </select>
+      <button type="button" id="next-act" aria-label="下一幕">→</button>
+      <button type="button" id="btn-play-story">自动演示</button>
+    </div>
+    <div class="space-y-3">
+      <div class="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_355px] gap-4 items-start">
+        <figure class="m-0 bg-[var(--card)] border border-[var(--border)] rounded-xl overflow-hidden">
+          <div class="pan-area" tabindex="0" aria-label="图面，窄屏可以左右滑动"><canvas
+            id="stage-canvas"
+            class="stage-canvas"
+            role="img"
+            aria-label="双卡交接图，可以通过步骤和下方的部件列表阅读。"
+          ></canvas></div>
+
+          <div aria-live="polite" class="px-4 py-2.5 border-t border-[var(--border)] bg-[var(--background)] text-xs leading-relaxed flex flex-wrap items-center justify-between gap-2">
+            <span id="subtitle-text" class="text-[var(--foreground)] font-medium"></span>
+          </div>
+
+          <small class="pan-tip">左右滑动看全图</small>
+        </figure>
+
+        <!-- Right-side Code & Spec Inspector -->
+        <aside class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 space-y-3" aria-label="源码行号与根因检视">
+          <div class="space-y-1.5">
+            <label for="module-select">点图或选择部件</label>
+            <select id="module-select" class="w-full min-h-9 px-2.5 py-1.5 text-xs rounded-lg border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)] cursor-pointer"></select>
+          </div>
+          <p id="component-note" aria-live="polite"></p>
+          <details id="component-more">
+            <summary>原理与实现</summary>
+            <div id="inspector-body"></div>
+          </details>
+        </aside>
+      </div>
+
+      <!-- Accessible Semantic Reference Table: 4 CUDA Events + Pre/Post Fix Numbers -->
+      <details class="view-settings">
+        <summary>调视角、选路径</summary>
+          <div class="flex flex-wrap items-center gap-2 text-xs">
+            <div class="flex items-center gap-1" role="group" aria-label="版本对比开关">
+              <button type="button" class="pill-btn min-h-8 px-2.5 py-1 rounded-lg border border-[var(--border)] bg-[var(--background)] cursor-pointer" data-ver="fixed" aria-pressed="true">修复后</button>
+              <button type="button" class="pill-btn min-h-8 px-2.5 py-1 rounded-lg border border-[var(--border)] bg-[var(--background)] cursor-pointer" data-ver="broken" aria-pressed="false">修复前</button>
+            </div>
+            <label for="spread-range" class="flex items-center gap-1.5 text-[var(--muted-foreground)]">
+              <span>间距</span>
+              <input id="spread-range" type="range" min="0.85" max="1.28" step="0.01" value="1.00" class="w-16 accent-[var(--primary)] cursor-pointer">
+              <span id="spread-readout" class="mono-num text-[var(--foreground)] w-9">1.00×</span>
+            </label>
+            <div class="flex items-center gap-1">
+              <button type="button" id="btn-zoom-out" class="min-h-8 min-w-8 px-2 py-1 rounded-lg border border-[var(--border)] bg-[var(--background)] cursor-pointer" aria-label="缩小视图">−</button>
+              <button type="button" id="btn-zoom-in" class="min-h-8 min-w-8 px-2 py-1 rounded-lg border border-[var(--border)] bg-[var(--background)] cursor-pointer" aria-label="放大视图">+</button>
+              <button type="button" id="btn-reset-view" class="min-h-8 px-2 py-1 rounded-lg border border-[var(--border)] bg-[var(--background)] cursor-pointer">重置</button>
+              <button type="button" id="btn-toggle-anim" class="min-h-8 px-2.5 py-1 rounded-lg border border-[var(--border)] bg-[var(--background)] cursor-pointer">暂停动效</button>
+            </div>
+          </div>
+
+        <div class="flex flex-wrap items-center gap-1.5 pt-2 border-t border-[var(--border)] text-xs" role="group" aria-label="专题焦点">
+          <span class="text-[var(--muted-foreground)] mr-1">专题透视：</span>
+          <button type="button" class="pill-btn min-h-7 px-2.5 py-0.5 rounded-md border border-[var(--border)] bg-[var(--background)] cursor-pointer" data-lens="all" aria-pressed="true">全部路径</button>
+          <button type="button" class="pill-btn min-h-7 px-2.5 py-0.5 rounded-md border border-[var(--border)] bg-[var(--background)] cursor-pointer" data-lens="events" aria-pressed="false">四个完成信号</button>
+          <button type="button" class="pill-btn min-h-7 px-2.5 py-0.5 rounded-md border border-[var(--border)] bg-[var(--background)] cursor-pointer" data-lens="ring" aria-pressed="false">缓冲区占满</button>
+          <button type="button" class="pill-btn min-h-7 px-2.5 py-0.5 rounded-md border border-[var(--border)] bg-[var(--background)] cursor-pointer" data-lens="query-tradeoff" aria-pressed="false">何时读取数据</button>
+        </div>
+        <p>拖动画面平移，用加减号缩放。按住 Alt 滚动也能缩放。</p>
+      </details>
+      <details class="map-key">
+        <summary>读图例与参数说明</summary>
+        <figure><figcaption class="px-4 py-2 border-t border-[var(--border)] flex flex-wrap items-center gap-4 text-[11px] text-[var(--muted-foreground)]">
+            <span class="inline-flex items-center gap-1.5"><span class="inline-block w-4 h-0.5 bg-[#58C4DD]"></span>cuda:0 (P 卡) 打包 / 连续 P2P DMA 推环</span>
+            <span class="inline-flex items-center gap-1.5"><span class="inline-block w-4 h-0.5 bg-[#83C167]"></span>cuda:1 (D 卡) d_stream 解包 &amp; Decode 轮</span>
+            <span class="inline-flex items-center gap-1.5"><span class="inline-block w-4 h-0 border-t-2 border-dashed border-[#F0AC5F]"></span>4 个 CUDA Event 同步接力棒</span>
+            <span class="inline-flex items-center gap-1.5"><span class="inline-block w-4 h-0 border-t-2 border-dashed border-[#FC6255]"></span>修复前 CUcontext 驱动锁 / 碎 kernel 阻塞</span>
+          </figcaption></figure>
     <header class="bg-[var(--card)] border border-[var(--border)] rounded-xl px-4 py-3 space-y-2.5">
       <div class="flex flex-wrap items-center justify-between gap-2">
         <div class="flex flex-wrap items-center gap-2.5">
@@ -106,89 +181,9 @@
         </li>
       </ul>
     </header>
-
-    <div class="space-y-3">
-      <!-- Story Scrubber + Mode Toggle -->
-      <section aria-label="六幕分镜与修复前后切换" class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-3 space-y-2.5">
-        <div class="flex flex-wrap items-center justify-between gap-2">
-          <div class="flex flex-wrap items-center gap-1.5" role="group" aria-label="1P1D 六幕分镜演进">
-            <button type="button" id="btn-play-story" class="min-h-8 px-3 py-1 text-xs rounded-lg border border-[var(--primary)] bg-[var(--primary)] text-[var(--primary-foreground)] font-medium cursor-pointer">
-              ▶ 自动逐幕演示
-            </button>
-            <button type="button" class="act-btn min-h-8 px-2.5 py-1 text-xs rounded-lg border border-[var(--border)] bg-[var(--background)] cursor-pointer" data-act="1" aria-pressed="false">1 双卡四流布局</button>
-            <button type="button" class="act-btn min-h-8 px-2.5 py-1 text-xs rounded-lg border border-[var(--border)] bg-[var(--background)] cursor-pointer" data-act="2" aria-pressed="false">2 故障重现(ed1f665)</button>
-            <button type="button" class="act-btn min-h-8 px-2.5 py-1 text-xs rounded-lg border border-[var(--border)] bg-[var(--background)] cursor-pointer" data-act="3" aria-pressed="false">3 P推式打包DMA</button>
-            <button type="button" class="act-btn min-h-8 px-2.5 py-1 text-xs rounded-lg border border-[var(--border)] bg-[var(--background)] cursor-pointer" data-act="4" aria-pressed="false">4 96格环与背压</button>
-            <button type="button" class="act-btn min-h-8 px-2.5 py-1 text-xs rounded-lg border border-[var(--border)] bg-[var(--background)] cursor-pointer" data-act="5" aria-pressed="false">5 D无阻塞解包</button>
-            <button type="button" class="act-btn min-h-8 px-2.5 py-1 text-xs rounded-lg border border-[var(--border)] bg-[var(--background)] cursor-pointer" data-act="6" aria-pressed="true">6 全流水与战果</button>
-          </div>
-
-          <div class="flex flex-wrap items-center gap-2 text-xs">
-            <div class="flex items-center gap-1" role="group" aria-label="版本对比开关">
-              <button type="button" class="pill-btn min-h-8 px-2.5 py-1 rounded-lg border border-[var(--border)] bg-[var(--background)] cursor-pointer" data-ver="fixed" aria-pressed="true">修复后 (77fd7ed P推环)</button>
-              <button type="button" class="pill-btn min-h-8 px-2.5 py-1 rounded-lg border border-[var(--border)] bg-[var(--background)] cursor-pointer" data-ver="broken" aria-pressed="false">修复前 (ed1f665 D拉卡死)</button>
-            </div>
-            <label for="spread-range" class="flex items-center gap-1.5 text-[var(--muted-foreground)]">
-              <span>间距</span>
-              <input id="spread-range" type="range" min="0.85" max="1.28" step="0.01" value="1.00" class="w-16 accent-[var(--primary)] cursor-pointer">
-              <span id="spread-readout" class="mono-num text-[var(--foreground)] w-9">1.00×</span>
-            </label>
-            <div class="flex items-center gap-1">
-              <button type="button" id="btn-zoom-out" class="min-h-8 min-w-8 px-2 py-1 rounded-lg border border-[var(--border)] bg-[var(--background)] cursor-pointer" aria-label="缩小视图">−</button>
-              <button type="button" id="btn-zoom-in" class="min-h-8 min-w-8 px-2 py-1 rounded-lg border border-[var(--border)] bg-[var(--background)] cursor-pointer" aria-label="放大视图">+</button>
-              <button type="button" id="btn-reset-view" class="min-h-8 px-2 py-1 rounded-lg border border-[var(--border)] bg-[var(--background)] cursor-pointer">重置</button>
-              <button type="button" id="btn-toggle-anim" class="min-h-8 px-2.5 py-1 rounded-lg border border-[var(--border)] bg-[var(--background)] cursor-pointer">暂停动效</button>
-            </div>
-          </div>
-        </div>
-
-        <div class="flex flex-wrap items-center gap-1.5 pt-2 border-t border-[var(--border)] text-xs" role="group" aria-label="专题焦点">
-          <span class="text-[var(--muted-foreground)] mr-1">专题透视：</span>
-          <button type="button" class="pill-btn min-h-7 px-2.5 py-0.5 rounded-md border border-[var(--border)] bg-[var(--background)] cursor-pointer" data-lens="all" aria-pressed="true">全景流水线</button>
-          <button type="button" class="pill-btn min-h-7 px-2.5 py-0.5 rounded-md border border-[var(--border)] bg-[var(--background)] cursor-pointer" data-lens="events" aria-pressed="false">4 个 CUDA Event 接力棒</button>
-          <button type="button" class="pill-btn min-h-7 px-2.5 py-0.5 rounded-md border border-[var(--border)] bg-[var(--background)] cursor-pointer" data-lens="ring" aria-pressed="false">96 格环背压 &amp; 静默踩环防护</button>
-          <button type="button" class="pill-btn min-h-7 px-2.5 py-0.5 rounded-md border border-[var(--border)] bg-[var(--background)] cursor-pointer" data-lens="query-tradeoff" aria-pressed="false">为什么进批前必先 dma_done.query()?</button>
-        </div>
-      </section>
-
-      <!-- Main Twin-GPU 2.5D Stage + Inspector -->
-      <div class="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_355px] gap-4 items-start">
-        <figure class="m-0 bg-[var(--card)] border border-[var(--border)] rounded-xl overflow-hidden">
-          <canvas
-            id="stage-canvas"
-            class="stage-canvas"
-            role="img"
-            aria-label="nano-vLLM 双卡 1P1D PD 分离与 P2P 停顿根因修复 3b1b 2.5D 交互动画：左侧 cuda:0 运行 pd-prefill 线程、p_stream 与 transfer_stream（16 块连续打包缓冲 _p_pack），右侧 cuda:1 运行 pd-decode 线程、96 格环形暂存区 _d_stage、d_transfer_stream 与 d_stream；支持对比修复前 D 线程拉 KV 撞上 cuda:0 CUcontext 驱动锁导致 3.6 秒零解码，与修复后 P 线程单次连续 cudaMemcpyAsync 推环、D 线程先 query 再解包的全流水线。"
-          ></canvas>
-
-          <div aria-live="polite" class="px-4 py-2.5 border-t border-[var(--border)] bg-[var(--background)] text-xs leading-relaxed flex flex-wrap items-center justify-between gap-2">
-            <span id="subtitle-text" class="text-[var(--foreground)] font-medium"></span>
-            <span class="text-[11px] text-[var(--muted-foreground)] shrink-0">拖拽平移 · 滚轮缩放 · 点击任意模块查源码行号</span>
-          </div>
-
-          <figcaption class="px-4 py-2 border-t border-[var(--border)] flex flex-wrap items-center gap-4 text-[11px] text-[var(--muted-foreground)]">
-            <span class="inline-flex items-center gap-1.5"><span class="inline-block w-4 h-0.5 bg-[#58C4DD]"></span>cuda:0 (P 卡) 打包 / 连续 P2P DMA 推环</span>
-            <span class="inline-flex items-center gap-1.5"><span class="inline-block w-4 h-0.5 bg-[#83C167]"></span>cuda:1 (D 卡) d_stream 解包 &amp; Decode 轮</span>
-            <span class="inline-flex items-center gap-1.5"><span class="inline-block w-4 h-0 border-t-2 border-dashed border-[#F0AC5F]"></span>4 个 CUDA Event 同步接力棒</span>
-            <span class="inline-flex items-center gap-1.5"><span class="inline-block w-4 h-0 border-t-2 border-dashed border-[#FC6255]"></span>修复前 CUcontext 驱动锁 / 碎 kernel 阻塞</span>
-          </figcaption>
-        </figure>
-
-        <!-- Right-side Code & Spec Inspector -->
-        <aside class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 space-y-3" aria-label="源码行号与根因检视">
-          <div class="space-y-1.5">
-            <label for="module-select" class="block text-xs font-medium text-[var(--muted-foreground)]">点击立体构件，或切换核心源码节点：</label>
-            <select id="module-select" class="w-full min-h-9 px-2.5 py-1.5 text-xs rounded-lg border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)] cursor-pointer"></select>
-          </div>
-          <div id="inspector-body" aria-live="polite" class="space-y-3 pt-2 border-t border-[var(--border)] text-xs leading-relaxed"></div>
-        </aside>
-      </div>
-
-      <!-- Accessible Semantic Reference Table: 4 CUDA Events + Pre/Post Fix Numbers -->
-      <details class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-4">
-        <summary class="text-sm font-medium cursor-pointer select-none">
-          展开查看：四个 CUDA Event 责任表 &amp; 修复前后（ed1f665 → ae3c96e/77fd7ed）实测对照
-        </summary>
+      </details>
+      <details>
+        <summary>查看四个信号和修复前后的测量</summary>
         <div class="mt-3 overflow-x-auto space-y-4">
           <table class="w-full border-collapse text-xs text-left">
             <caption class="text-left text-[var(--muted-foreground)] pb-2">
@@ -291,39 +286,40 @@
         1: {
           ver: 'fixed',
           mod: 'arch-overview',
-          subtitle: '第 1 幕 · 单进程双线程双卡四流：P 线程驻 cuda:0（p_stream + transfer_stream），D 线程驻 cuda:1（d_transfer_stream + d_stream）；P 做完 prefill 记下 prefill_done，首 token 的 KV 留到 D 第一轮补算（I1）。'
+          subtitle: '左边读输入，右边写答案。两张卡都在计算时，还要给它们之间的缓存交接留时间。'
         },
         2: {
           ver: 'broken',
           mod: 'bug-ed1f665',
-          subtitle: '第 2 幕 · 修复前（ed1f665）事故重现：P 的 .tolist() 占住 cuda:0 CUcontext 驱动锁 ~900 ms！D 线程发 1,088 次碎 kernel（10 ms > 9.5 ms 空窗）撞锁排队，在 while True 里连撞 4 批整整 3.6 s 零解码！'
+          subtitle: '右边的线程去左边取数据，等驱动返回的这段时间里，它也没法提交下一轮生成。'
         },
         3: {
           ver: 'fixed',
           mod: 'p-push-dma',
-          subtitle: '第 3 幕 · 修复后① P 线程推式打包 DMA（77fd7ed）：P 在两步 prefill 间隙自己执行 begin_handoff——64-bit index_select 打包进 16 块 _p_pack，单次连续 cudaMemcpyAsync（Copy Engine 0 占 SM）推进 D 卡环，记 p_done 与 dma_done！'
+          subtitle: '左边先把分散的缓存打成一包，再把它送到右边的暂存区。'
         },
         4: {
           ver: 'fixed',
           mod: 'staging-ring',
-          subtitle: '第 4 幕 · 修复后② 96 格环形暂存区与背压绕回：演示经典算例 A 占 [0,3)、B 占 [3,5)；C 要连续 4 格（尾剩 3 格、绕回 0 撞 A）自动触发背压留在 _pending_handoffs，待 A/B 解包释放后 C 绕回 [0,4)！'
+          subtitle: '每个格子暂存一包数据。接收方还没读完时，发送方不能覆盖这一格。'
         },
         5: {
           ver: 'fixed',
           mod: 'd-unpack-reclaim',
-          subtitle: '第 5 幕 · 修复后③ D 线程零触碰 cuda:0：每轮开头先查 dma_done.query()（防老请求整批陪等 26 ms），再在 d_stream 上 index_copy_ 解包进离散 D 块并记 unpack_done；CPU 亲眼看到 unpack_done 完成才放环格！'
+          subtitle: '先查数据有没有到，再安排解包。读完之后，发送方才能重复使用这个位置。'
         },
         6: {
           ver: 'fixed',
           mod: 'results-compare',
-          subtitle: '第 6 幕 · 全流水线并跑与实测战果：C=64 起步等待 3/3 → 0/3，普通解码最长停顿从 891–1,035 ms 骤降至 25 ms，DSpark 全程 ITL p99 压至单卡默认的 0.24–0.31×！'
+          subtitle: '把不同版本放到同一批请求上，看生成端最长的一次停顿缩短了多少。'
         }
       };
 
       const MODULES = {
         'arch-overview': {
           badge: '架构全景 · 单进程双线程双卡四流',
-          title: 'DisaggLLM 双卡 1P1D 流水线总览',
+          title: '两张卡如何分工',
+          note: '左边先读完输入，右边接着生成回答。绿色的路径表示两边要交接的缓存。',
           ref: 'nanovllm/disagg/disagg_engine.py:61-66 & 364-389@77fd7ed',
           points: [
             '单进程双线程：pd-prefill 专注 cuda:0，pd-decode 专注 cuda:1；线程本地上下文（context.py:20）隔离注意力状态，Python 锁只包队列头尾簿记、绝不包 GPU 调用。',
@@ -334,7 +330,8 @@
         },
         'bug-ed1f665': {
           badge: '故障复盘 · 修复前三级根因 (ed1f665)',
-          title: '为什么 D 线程会在起步 3.6 秒一轮未跑？',
+          title: '生成端为什么停住',
+          note: '负责生成的线程同时承担了取数据的工作。一旦取数据需要等待，它手里的其他请求也会被拖慢。',
           ref: 'disagg_engine.py:185-207 & kv_transfer.py:109-126@ed1f665',
           points: [
             '根因 1（源头）：P 线程在 ModelRunner.run 末尾调 .tolist() 做同步拷贝，期间持有 cuda:0 的 CUcontext 驱动锁长达 ~900 ms；D 线程拉 KV 时凡触碰 cuda:0（wait_event / wait_stream / copy_ / 销毁 event）全部被挡死！',
@@ -346,7 +343,8 @@
         },
         'p-push-dma': {
           badge: '核心修复 · P 线程推式交接 (77fd7ed)',
-          title: 'begin_handoff：占环 → 1 次打包 → 1 次连续 DMA',
+          title: '先打包再发送',
+          note: '把不相邻的数据块排成连续的一包，交给传输队列。右边可以继续处理其他请求。',
           ref: 'nanovllm/disagg/kv_transfer.py:223-286@77fd7ed (0d8c827 更正 API 名)',
           points: [
             '调用时机：夹在 P 线程两步 prefill 之间（_stage_pending_handoffs），此时 P 不在 .tolist() 里，绝不撞自己的 cuda:0 锁。',
@@ -358,7 +356,8 @@
         },
         'staging-ring': {
           badge: '关键载体 · D 卡 96 格环形暂存区 (~3.84 GiB)',
-          title: '为什么一定要在 D 卡多造一个 96 格环？（四大理由）',
+          title: '环形缓冲区',
+          note: '这排位置由两张卡轮流使用。接收方读完之前，发送方得保留原来的内容。',
           ref: 'nanovllm/disagg/kv_transfer.py:98-150@77fd7ed',
           points: [
             '① 线程归属解耦：D 的块管理器 d_bm 无锁且每轮被 D 修改，P 不能直接分 D 块；环在构造时固定分配、有独立占用表锁，P 可随时占格推数据。',
@@ -370,7 +369,8 @@
         },
         'd-unpack-reclaim': {
           badge: 'D 侧闭环 · 无阻塞进批 + unpack_done 回收',
-          title: 'end_handoff：为什么先 query() 且等 unpack_done 才放环？',
+          title: '接收数据与归还位置',
+          note: '数据到了才能解包，解包结束才可以重用同一个位置。提前归还会覆盖还没读完的内容。',
           ref: 'disagg_engine.py:240-252 & kv_transfer.py:174-190 & 288-320@77fd7ed',
           points: [
             '单向零触碰：D 线程在 decode_step 开头只查 cuda:1 上的 dma_done.query() 与 d_bm 空闲块，全程不碰 cuda:0。',
@@ -381,16 +381,17 @@
           why: '每条防线各司其职：wait_event 保正确、dma_done.query() 保老请求尾延迟、unpack_done 保异步流不踩数据。'
         },
         'results-compare': {
-          badge: '实测战果 · 2× RTX PRO 6000 (C=8–64)',
-          title: '修复前后尾延迟与停顿对比',
+          badge: '实测结果 · 2× RTX PRO 6000 (C=8–64)',
+          title: '修复前后的表现',
+          note: '生成线程不用再跨卡取数据。看最久的一次停顿，就知道读者等下一段回答时会卡多久。',
           ref: 'docs/RESULTS.md & release results-pd-disagg (ed1f665 → ae3c96e)',
           points: [
             '起步等待完整 Prefill 波（C=64）：3/3 次等满 4.58 s → 0/3 次，首波一到 D 立即开跑！',
             '普通解码最长轮间停顿（C=64）：891 / 959 / 1,035 ms → 25 ms（逼近单轮 p99 23.2 ms，无额外卡顿）。',
             'DSpark 解码最长停顿（C=64）：197–263 ms → 81 ms（逼近单轮 p99 80.1 ms）；C=8–64 全程 ITL p99 压降至 31.6–81.4 ms（单卡默认的 0.24–0.31×，post-arrival 压至 21.6–81.4 ms）。',
-            '诚实边界（隔离是单向的）：D 彻底不碰 cuda:0，但 P 推 DMA 时仍需在 d_transfer_stream 记 dma_done（环满时查 unpack_done），慢的是交接而不是 D 的 token 间隔。'
+            'D 彻底不碰 cuda:0，但 P 推 DMA 时仍需在 d_transfer_stream 记 dma_done（环满时查 unpack_done），慢的是交接而不是 D 的 token 间隔。'
           ],
-          why: '既压碎了 1P1D 的最大工程暗雷，又把单卡高并发下被 Prefill 拖烂的 ITL 尾延迟直接砍掉七成以上。'
+          why: '由输入线程发送缓存后，生成线程能按时提交下一轮。缓冲区满了，等待发生在发送端。'
         }
       };
 
@@ -480,13 +481,15 @@
       function getCamera() {
         const baseS = Math.min(canvasW / (39.5 * state.spread), canvasH / 20.0);
         const S = baseS * state.zoom;
-        return { S, cx: canvasW * 0.50 + state.panX, cy: canvasH * 0.72 + state.panY };
+        // Keep the thread and device rows apart on a narrow screen.
+        const Z = canvasW < 640 ? canvasH / 19 * state.zoom : S;
+        return { S, Z, cx: canvasW * 0.50 + state.panX, cy: canvasH * 0.72 + state.panY };
       }
 
       function iso(x, y, z, cam) {
         return {
           x: cam.cx + (x - y) * AX_X * cam.S * state.spread,
-          y: cam.cy + (x + y) * AX_Y * cam.S - z * cam.S
+          y: cam.cy + (x + y) * AX_Y * cam.S - z * cam.Z
         };
       }
 
@@ -606,10 +609,8 @@
         hitRegions.push({ id, pts });
 
         // Dynamic ring phase status tag
-        const phaseTxt = phase === 0
-          ? '环: A[0,3) B[3,5) · C(4格) 背压等待'
-          : (phase === 1 ? '环: A已释放 · 仍无连续4格 (C继续等)' : '环: B释放 → C绕回占 [0,4)!');
-        drawTag(center2D.x, center2D.y + ryO + 16, phaseTxt, pal, {
+        const phaseTxt = ['等待空位', '空位不连续', '从头写入'][phase];
+        if (state.act === 4 || state.lens === 'ring') drawTag(center2D.x, center2D.y + ryO + 16, phaseTxt, pal, {
           dot: phase === 2 ? pal.lav : (phase === 1 ? pal.coral : pal.gold), size: 10, alpha: a
         });
       }
@@ -700,7 +701,7 @@
         if (a <= 0.04) return;
         ctx.save();
         ctx.globalAlpha = a;
-        const fs = Math.max(10.5, Math.min(12.5, opts.size || 11));
+        const fs = Math.max(12, Math.min(14, opts.size || 12));
         ctx.font = `600 ${fs}px -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif`;
         const w = ctx.measureText(text).width + (opts.dot ? 19 : 12);
         const h = fs + 7;
@@ -763,14 +764,14 @@
           id: isBroken ? 'bug-ed1f665' : 'p-push-dma', glow: state.act === 3, hi: pal.hi
         });
         const pThPt = iso(-5.7, 6.0, 11.35, cam);
-        drawTag(pThPt.x, pThPt.y, isBroken ? 'P 线程 (停在 .tolist() 持 cuda:0 锁 900ms!)' : 'P 线程 pd-prefill (两步间隙推 DMA)', pal, {
+        drawTag(pThPt.x, pThPt.y, isBroken ? '占用驱动' : '输入线程', pal, {
           dot: isBroken ? pal.coral : pal.teal
         });
 
         // Center CPU Queues (_pending_handoffs & _ready_for_decode)
         drawBox(cam, -1.6, -1.6, 10.2, 1.6, 1.6, 10.65, pal.slateSlab, { id: 'arch-overview', hi: pal.hi });
         const qPt = iso(0, 0, 11.2, cam);
-        drawTag(qPt.x, qPt.y, isBroken ? '_pending_handoffs (P 不断补货)' : '_pending → _ready_for_decode', pal, {
+        drawTag(qPt.x, qPt.y, '等待交接', pal, {
           dot: pal.gold, size: 10.5
         });
 
@@ -779,7 +780,7 @@
           id: isBroken ? 'bug-ed1f665' : 'd-unpack-reclaim', glow: isBroken || state.act === 5, hi: pal.hi
         });
         const dThPt = iso(5.7, -6.0, 11.35, cam);
-        drawTag(dThPt.x, dThPt.y, isBroken ? 'D 线程 (卡死在 _flush_handoffs while True!)' : 'D 线程 pd-decode (零触碰 cuda:0!)', pal, {
+        drawTag(dThPt.x, dThPt.y, isBroken ? '等待驱动' : '生成线程', pal, {
           dot: isBroken ? pal.coral : pal.green
         });
 
@@ -821,9 +822,9 @@
             color: pal.gold, width: 1.8, dash: [3, 3], glow: state.lens === 'events'
           });
           const pPackPt = iso(-4.25, 6.0, 4.9, cam);
-          drawTag(pPackPt.x, pPackPt.y, '_p_pack (16块连续 · index_select)', pal, { dot: pal.gold, size: 10 });
+          if (state.act === 3 || state.lens === 'events') drawTag(pPackPt.x, pPackPt.y, '打包缓存', pal, { dot: pal.gold, size: 10 });
           const ev1Pt = iso(-6.6, 4.4, 4.85, cam);
-          drawTag(ev1Pt.x, ev1Pt.y, '① prefill_done · ② p_done(还P块)', pal, {
+          if (state.act === 3 || state.lens === 'events') drawTag(ev1Pt.x - 30, ev1Pt.y - 19, '输入算完', pal, {
             dot: pal.gold, size: 10, alpha: state.lens === 'events' ? 1.0 : 0.85
           });
         } else {
@@ -832,7 +833,7 @@
             id: 'bug-ed1f665', glow: true, hi: pal.hi
           });
           const lockPt = iso(-3.85, 6.1, 7.05, cam);
-          drawTag(lockPt.x, lockPt.y, '🔒 cuda:0 CUcontext 驱动锁 (~900ms!)', pal, {
+          drawTag(lockPt.x, lockPt.y, '驱动锁', pal, {
             dot: pal.coral, border: pal.coral, borderWidth: 1.6
           });
         }
@@ -841,8 +842,8 @@
         drawFlow(cam, [[-5.7, 6.0, 10.2], [-6.8, 5.5, 4.2]], {
           color: pal.teal, width: 1.6, dash: [3, 4], arrow: true
         });
-        const gpu0Lbl = iso(-6.1, 9.5, 1.8, cam);
-        drawTag(gpu0Lbl.x, gpu0Lbl.y, 'GPU 0 (cuda:0) · Prefill 卡 (Target 2×36 + Draft 2×5)', pal, { dot: pal.teal });
+        const gpu0Lbl = iso(-6, 6, 1.1, cam);
+        drawTag(gpu0Lbl.x, gpu0Lbl.y, '卡 0 · 读输入', pal, { dot: pal.teal });
 
         // ============================================================
         // RIGHT GPU ISLAND: cuda:1 (Decode GPU) x ∈ [3.2, 9.0], y ∈ [-9.0, -3.2]
@@ -855,7 +856,7 @@
         if (!isBroken) {
           drawStagingRing3D(cam, 4.85, -4.85, 3.85, 1.75, 0.92, pal, { alpha: 1 });
           const ringTitle = iso(4.85, -4.85, 5.25, cam);
-          drawTag(ringTitle.x, ringTitle.y, '_d_stage 96格环 (~3.84 GiB) · ③ dma_done', pal, {
+          if (state.act === 4 || state.act === 5 || state.lens === 'ring') drawTag(ringTitle.x, ringTitle.y, '环形缓冲区', pal, {
             dot: pal.gold, size: 10.5, alpha: modAlpha('staging-ring')
           });
 
@@ -865,7 +866,7 @@
             beads: true, beadCount: 3, speed: 0.28
           });
           const dmaMid = iso(0.0, 0.5, 6.4, cam);
-          drawTag(dmaMid.x, dmaMid.y, '单次连续 cudaMemcpyAsync (Copy Engine · 0 占 SM!)', pal, {
+          drawTag(dmaMid.x, dmaMid.y, '整批复制', pal, {
             dot: pal.teal, size: 11
           });
 
@@ -884,7 +885,7 @@
             });
           }
           const badMid = iso(0.2, 0.2, 6.9, cam);
-          drawTag(badMid.x, badMid.y, '💥 D 线程逐块拉 KV: 1,088 个碎 kernel (10ms > 9.5ms) 撞死在锁上!', pal, {
+          drawTag(badMid.x, badMid.y, '逐块复制受阻', pal, {
             dot: pal.coral, border: pal.coral, borderWidth: 1.5, size: 10.5
           });
         }
@@ -907,38 +908,20 @@
         });
         if (!isBroken) {
           const dEvPt = iso(7.7, -7.3, 5.15, cam);
-          drawTag(dEvPt.x, dEvPt.y, '先 dma_done.query() → 解包 → ④ unpack_done', pal, {
+          if (state.act === 5 || state.lens === 'events') drawTag(dEvPt.x, dEvPt.y - 29, '解包完成', pal, {
             dot: pal.green, size: 10, alpha: modAlpha('d-unpack-reclaim')
           });
         }
-        const gpu1Lbl = iso(6.1, -2.7, 1.8, cam);
-        drawTag(gpu1Lbl.x, gpu1Lbl.y, 'GPU 1 (cuda:1) · Decode 卡 (d_stream 专跑 DSpark)', pal, { dot: pal.green });
+        const gpu1Lbl = iso(6, -6, 1.1, cam);
+        drawTag(gpu1Lbl.x, gpu1Lbl.y, '卡 1 · 生成', pal, { dot: pal.green });
 
         // ============================================================
-        // BOTTOM STAGE (Act 6): 3D Before vs After Max-Stall Bars!
-        // ============================================================
-        const showBars = state.act === 6 || state.selectedId === 'results-compare';
-        const barA = showBars ? modAlpha('results-compare') : 0.35;
-        const bars = [
-          { lbl: '修复前普通停顿 (959ms)', h: 2.35, st: pal.coralSlab },
-          { lbl: '修复后普通停顿 (25ms!)', h: 0.25, st: pal.greenSlab },
-          { lbl: '修复前 DSpark 停顿 (263ms)', h: 1.25, st: pal.goldSlab },
-          { lbl: '修复后 DSpark 停顿 (81ms!)', h: 0.55, st: pal.tealSlab }
-        ];
-        const bZ = -0.35;
-        for (let i = 0; i < bars.length; i++) {
-          const bx = -4.2 + i * 2.25;
-          const by = 4.2 - i * 2.25;
-          drawBox(cam, bx, by, bZ, bx + 1.15, by + 1.15, bZ + bars[i].h, bars[i].st, {
-            id: 'results-compare', alpha: barA, glow: i === 1 || i === 3, hi: pal.hi
-          });
-          const pT = iso(bx + 0.58, by + 0.58, bZ + bars[i].h + 0.45, cam);
-          drawTag(pT.x, pT.y, bars[i].lbl, pal, { size: 10, alpha: barA });
-        }
-        const barCap = iso(0.0, 0.2, bZ - 0.65, cam);
-        drawTag(barCap.x, barCap.y, 'C=64 实测最大停顿骤降：普通解码 959 → 25 ms ｜ DSpark 全程 ITL p99 压至单卡 0.24–0.31×', pal, {
-          dot: pal.green, size: 10.5, alpha: barA
-        });
+        // Show both ranges before the change, using the same units.
+        if (state.act !== 6 && state.selectedId !== 'results-compare') return;
+        const y = canvasH - 76;
+        drawTag(canvasW / 2, y, '最长停顿 · 修复前 → 修复后', pal);
+        drawTag(canvasW / 2, y + 26, '普通解码　891–1,035 → 25 ms', pal, {dot: pal.teal});
+        drawTag(canvasW / 2, y + 52, 'DSpark　197–263 → 81 ms', pal, {dot: pal.gold});
       }
 
       // ============================================================
@@ -963,7 +946,7 @@
       function updateSubtitle() {
         const el = document.getElementById('subtitle-text');
         if (state.ver === 'broken' && state.act !== 2) {
-          el.textContent = '已切换至修复前（ed1f665）：D 线程在 while True 中逐块拉 cuda:0（1,088 次碎 kernel）撞死在 P 的 CUcontext 锁（~900 ms），导致起步 3.6 秒零解码！';
+          el.textContent = '修复前，生成线程主动去另一张卡取数据，等待期间无法提交下一轮计算。';
         } else {
           el.textContent = ACTS[state.act].subtitle;
         }
@@ -990,6 +973,7 @@
         ref.textContent = m.ref;
         head.append(badge, h2, ref);
         box.appendChild(head);
+        document.getElementById('component-note').textContent = m.note;
 
         const ul = document.createElement('ul');
         ul.className = 'list-disc pl-4 space-y-1.5 text-[var(--muted-foreground)] m-0';
@@ -1004,7 +988,7 @@
         whyCard.className = 'rounded-lg border border-[var(--border)] bg-[var(--background)] p-2.5 space-y-1';
         const wH = document.createElement('h3');
         wH.className = 'text-xs font-semibold text-[var(--foreground)] m-0';
-        wH.textContent = '工程取舍与面试核心';
+        wH.textContent = '为什么这样改';
         const wP = document.createElement('p');
         wP.className = 'text-xs text-[var(--muted-foreground)] m-0';
         wP.textContent = m.why;
@@ -1020,7 +1004,7 @@
         state.act = n;
         state.ver = ACTS[n].ver;
         syncVerBtns();
-        document.querySelectorAll('.act-btn').forEach(b => b.setAttribute('aria-pressed', String(Number(b.dataset.act) === n)));
+        syncAct();
         state.selectedId = ACTS[n].mod;
         renderInspector(state.selectedId);
         updateSubtitle();
@@ -1035,7 +1019,25 @@
         canvas.width = Math.round(canvasW * dpr);
         canvas.height = Math.round(canvasH * dpr);
         ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        centerStage();
         draw();
+      }
+
+      const act = document.getElementById('act');
+      const prevAct = document.getElementById('prev-act');
+      const nextAct = document.getElementById('next-act');
+      function centerStage() {
+        const pane = canvas.parentElement;
+        const anchor = [.5, .5, .22, .77, .81, .5][state.act - 1];
+        pane.scrollLeft = canvas.offsetWidth * anchor - pane.clientWidth / 2;
+      }
+
+      function syncAct() {
+        canvas.parentElement.classList.toggle('compare-cards', [1, 2, 6].includes(state.act));
+        centerStage();
+        act.value = String(state.act);
+        prevAct.disabled = state.act === 1;
+        nextAct.disabled = state.act === 6;
       }
 
       function initControls() {
@@ -1053,14 +1055,22 @@
         });
 
         const playBtn = document.getElementById('btn-play-story');
-        const syncPlay = () => { playBtn.textContent = state.storyPlaying ? '⏸ 暂停演示' : '▶ 自动逐幕演示'; };
+        const syncPlay = () => { playBtn.textContent = state.storyPlaying ? '暂停演示' : '自动演示'; };
 
-        document.querySelectorAll('.act-btn').forEach(btn => {
-          btn.addEventListener('click', () => {
-            state.storyPlaying = false;
-            syncPlay();
-            setAct(Number(btn.dataset.act));
+        function pickAct(n) {
+          state.storyPlaying = false;
+          syncPlay();
+          state.lens = 'all';
+          document.querySelectorAll('[data-lens]').forEach(b => {
+            b.setAttribute('aria-pressed', String(b.dataset.lens === state.lens));
           });
+          setAct(n);
+        }
+        act.onchange = () => pickAct(Number(act.value));
+        prevAct.onclick = () => pickAct(state.act - 1);
+        nextAct.onclick = () => pickAct(state.act + 1);
+        detail.addEventListener('guide-step', () => {
+          pickAct(Number(detail.dataset.step));
         });
 
         playBtn.addEventListener('click', () => {
@@ -1138,6 +1148,10 @@
           syncAnim();
         });
 
+        canvas.addEventListener('pointercancel', () => {
+          state.dragging = false;
+          canvas.classList.remove('dragging');
+        });
         canvas.addEventListener('pointerdown', ev => {
           state.dragging = true; state.dragMoved = false;
           state.dragStartX = ev.clientX; state.dragStartY = ev.clientY;
@@ -1146,6 +1160,7 @@
           canvas.classList.add('dragging');
         });
         canvas.addEventListener('pointermove', ev => {
+          if (ev.pointerType === 'touch' && canvas.parentElement.clientWidth < canvas.offsetWidth) return;
           const r = canvas.getBoundingClientRect();
           if (state.dragging) {
             const dx = ev.clientX - state.dragStartX, dy = ev.clientY - state.dragStartY;
@@ -1170,6 +1185,7 @@
           }
         });
         canvas.addEventListener('wheel', ev => {
+          if (!ev.altKey) return;
           ev.preventDefault();
           state.zoom = Math.max(0.65, Math.min(2.2, state.zoom * (ev.deltaY < 0 ? 1.08 : 0.925)));
           draw();
@@ -1192,7 +1208,7 @@
           if (state.storyTimer >= 4.0) {
             state.storyTimer = 0;
             if (state.act < 6) setAct(state.act + 1);
-            else { state.storyPlaying = false; document.getElementById('btn-play-story').textContent = '▶ 自动逐幕演示'; }
+            else { state.storyPlaying = false; document.getElementById('btn-play-story').textContent = '自动演示'; }
           }
         }
         draw();
@@ -1205,10 +1221,13 @@
         if (!detail.open) return;
         if (!initialized) {
           initControls();
-          setAct(6);
+          setAct(Number(detail.dataset.step || 1));
           initialized = true;
         }
         resizeCanvas();
+        if (detail.getBoundingClientRect().top > innerHeight / 3) {
+          detail.scrollIntoView({block: 'start'});
+        }
         if (state.animating) requestAnimationFrame(tick);
       });
     })();
